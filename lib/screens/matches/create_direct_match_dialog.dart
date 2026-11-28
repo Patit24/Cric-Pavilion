@@ -137,16 +137,17 @@ class _CreateDirectMatchDialogState extends State<CreateDirectMatchDialog> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(
-                    color: GlassTokens.inkPrimary,
+                    color: Colors.white,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: GlassTokens.glassHairline),
                   ),
                   child: DropdownButtonHideUnderline(
                     child: DropdownButton<PlayerRole>(
                       value: role,
-                      dropdownColor: GlassTokens.bgLightBlue,
+                      dropdownColor: Colors.white,
+                      iconEnabledColor: GlassTokens.inkPrimary,
                       isExpanded: true,
-                      style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
+                      style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13, fontWeight: FontWeight.w600),
                       items: const [
                         DropdownMenuItem(value: PlayerRole.batsman, child: Text('Batter')),
                         DropdownMenuItem(value: PlayerRole.bowler, child: Text('Bowler')),
@@ -341,16 +342,17 @@ class _CreateDirectMatchDialogState extends State<CreateDirectMatchDialog> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
-                  color: GlassTokens.inkPrimary,
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: GlassTokens.glassHairline),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<PlayerRole>(
                     value: selectedRole,
-                    dropdownColor: GlassTokens.bgLightBlue,
+                    dropdownColor: Colors.white,
+                    iconEnabledColor: GlassTokens.inkPrimary,
                     isExpanded: true,
-                    style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
+                    style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13, fontWeight: FontWeight.w600),
                     items: const [
                       DropdownMenuItem(value: PlayerRole.batsman, child: Text('Batter')),
                       DropdownMenuItem(value: PlayerRole.bowler, child: Text('Bowler')),
@@ -1255,8 +1257,8 @@ class _CreateDirectMatchDialogState extends State<CreateDirectMatchDialog> {
                 margin: const EdgeInsets.only(bottom: 6),
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                 decoration: BoxDecoration(
-                  color: GlassTokens.inkPrimary,
-                  borderRadius: BorderRadius.circular(8),
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: GlassTokens.glassHairline),
                 ),
                 child: Row(
