@@ -177,7 +177,7 @@ class _ScorerScreenState extends State<ScorerScreen> {
               child: DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
                   value: selectedMatchId,
-                  isExpanded: true,
+                  isExpanded: false,
                   isDense: true,
                   dropdownColor: Colors.white,
                   icon: const Icon(Icons.keyboard_arrow_down, color: GlassTokens.mintGreen, size: 18),

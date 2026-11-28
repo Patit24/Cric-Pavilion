@@ -98,9 +98,9 @@ class _TossWizardSheetState extends State<TossWizardSheet> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xF7F5F8FC),
+        color: Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border.all(color: Colors.white, width: 1.4),
+        border: Border.all(color: GlassTokens.glassHairline, width: 1.2),
         boxShadow: GlassTokens.softShadow(),
       ),
       child: SingleChildScrollView(
@@ -313,54 +313,88 @@ class _TossWizardSheetState extends State<TossWizardSheet> {
               Row(
                 children: [
                   Expanded(
-                    child: ChoiceChip(
-                      label: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.sports_cricket, size: 14),
-                          SizedBox(width: 6),
-                          Text('Elected to BAT', style: TextStyle(fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                      selected: tossDecision == 'bat',
-                      selectedColor: NeoGlassTheme.neonEmerald,
-                      backgroundColor: Colors.white,
-                      labelStyle: TextStyle(
-                        color: tossDecision == 'bat' ? Colors.black : GlassTokens.inkSecondary,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      onSelected: (val) {
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () {
                         setState(() {
                           tossDecision = 'bat';
                           _updateCreaseDefaults();
                         });
                       },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        curve: Curves.easeOutCubic,
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        decoration: BoxDecoration(
+                          color: tossDecision == 'bat' ? GlassTokens.mintGreen : GlassTokens.bgIcyWhite,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: tossDecision == 'bat' ? GlassTokens.mintGreen : GlassTokens.glassHairline,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.sports_cricket,
+                              size: 15,
+                              color: tossDecision == 'bat' ? Colors.white : GlassTokens.inkPrimary,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Elected to BAT',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                                color: tossDecision == 'bat' ? Colors.white : GlassTokens.inkPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: ChoiceChip(
-                      label: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.shield, size: 14),
-                          SizedBox(width: 6),
-                          Text('Elected to BOWL', style: TextStyle(fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                      selected: tossDecision == 'bowl',
-                      selectedColor: NeoGlassTheme.neonCyan,
-                      backgroundColor: Colors.white,
-                      labelStyle: TextStyle(
-                        color: tossDecision == 'bowl' ? Colors.black : GlassTokens.inkSecondary,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      onSelected: (val) {
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () {
                         setState(() {
                           tossDecision = 'bowl';
                           _updateCreaseDefaults();
                         });
                       },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        curve: Curves.easeOutCubic,
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        decoration: BoxDecoration(
+                          color: tossDecision == 'bowl' ? GlassTokens.electricBlue : GlassTokens.bgIcyWhite,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: tossDecision == 'bowl' ? GlassTokens.electricBlue : GlassTokens.glassHairline,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.shield,
+                              size: 15,
+                              color: tossDecision == 'bowl' ? Colors.white : GlassTokens.inkPrimary,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Elected to BOWL',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                                color: tossDecision == 'bowl' ? Colors.white : GlassTokens.inkPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ],
