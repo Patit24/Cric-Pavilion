@@ -511,10 +511,10 @@ class _TossWizardSheetState extends State<TossWizardSheet> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: GlassTokens.inkPrimary,
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.amber.withValues(alpha: 0.5), width: 1.5),
-                  boxShadow: [NeoGlassTheme.neoDarkShadow],
+                  border: Border.all(color: Colors.amber.withValues(alpha: 0.6), width: 1.5),
+                  boxShadow: GlassTokens.softShadow(),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -592,10 +592,10 @@ class _TossWizardSheetState extends State<TossWizardSheet> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: GlassTokens.inkPrimary,
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: GlassTokens.glassHairline),
-                  boxShadow: [NeoGlassTheme.neoDarkShadow],
+                  boxShadow: GlassTokens.softShadow(),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -698,10 +698,10 @@ class _TossWizardSheetState extends State<TossWizardSheet> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: GlassTokens.inkPrimary,
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: NeoGlassTheme.neonEmerald.withValues(alpha: 0.6)),
-                  boxShadow: [NeoGlassTheme.neoDarkShadow],
+                  border: Border.all(color: GlassTokens.mintGreen.withValues(alpha: 0.6)),
+                  boxShadow: GlassTokens.softShadow(),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

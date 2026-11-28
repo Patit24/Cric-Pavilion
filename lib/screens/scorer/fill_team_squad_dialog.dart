@@ -181,7 +181,7 @@ class _FillTeamSquadDialogState extends State<FillTeamSquadDialog> with SingleTi
             // Tabs for Team A and Team B
             Container(
               decoration: BoxDecoration(
-                color: GlassTokens.inkPrimary,
+                color: GlassTokens.bgLightBlue,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: GlassTokens.glassHairline),
               ),
@@ -439,7 +439,7 @@ class _FillTeamSquadDialogState extends State<FillTeamSquadDialog> with SingleTi
               return Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: GlassTokens.inkPrimary,
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: GlassTokens.glassHairline),
                 ),

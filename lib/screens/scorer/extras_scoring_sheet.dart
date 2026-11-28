@@ -116,9 +116,9 @@ class _ExtrasScoringSheetState extends State<ExtrasScoringSheet> {
         bottom: MediaQuery.of(context).viewInsets.bottom + 20,
       ),
       decoration: const BoxDecoration(
-        color: GlassTokens.inkPrimary,
+        color: Color(0xFFF5F8FC),
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(top: BorderSide(color: Color(0xFF00F5A0), width: 1.5)),
+        border: Border(top: BorderSide(color: GlassTokens.mintGreen, width: 1.5)),
       ),
       child: SingleChildScrollView(
         child: Column(
