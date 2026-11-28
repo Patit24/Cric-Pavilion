@@ -10,12 +10,10 @@ import '../../widgets/cricbeat_logo.dart';
 import 'scorer/scorer_screen.dart';
 import 'scorer/full_scorecard_dialog.dart';
 import 'tournaments/create_tournament_dialog.dart';
-import 'auction/create_auction_dialog.dart';
 import 'auction/auction_screen.dart';
 import 'matches/match_detail_screen.dart';
 import 'matches/create_direct_match_dialog.dart';
 import '../../widgets/activity_audit_dialog.dart';
-import 'public/join_auction_screen.dart';
 import '../../widgets/organize_hub_modal.dart';
 import '../../widgets/auth_modal_dialog.dart';
 import '../../widgets/cloud_sync_dialog.dart';
@@ -551,7 +549,7 @@ class _HomeScreenState extends State<HomeScreen> {
               _buildPillTab('live', 'Live ($liveCount)'),
               _buildPillTab('upcoming', 'Upcoming ($upcomingCount)'),
               _buildPillTab('recent', 'Recent ($recentCount)'),
-              _buildPillTab('auctions', 'Auctions ($auctionCount)'),
+              _buildPillTab('auctions', 'Auctions (Soon)'),
             ],
           ),
         ),
@@ -1062,56 +1060,71 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     if (selectedFilter == 'auctions') {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Quick Join with PIN bar
-          InkWell(
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const JoinAuctionScreen()),
-              );
-            },
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xF5FFFFFF), Color(0xE8EAF2FF)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Colors.white, width: 1.2),
+          boxShadow: const [
+            BoxShadow(color: Color(0x1017233C), blurRadius: 16, offset: Offset(0, 6)),
+          ],
+        ),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFF1E293B),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+                color: const Color(0xFFFEF3C7),
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.45)),
               ),
-              child: const Row(
-                children: [
-                  Icon(Icons.vpn_key, color: Colors.amberAccent, size: 16),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Have a 6-digit PIN? Join live franchise auction here',
-                      style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                  Icon(Icons.chevron_right, color: Colors.amberAccent, size: 16),
-                ],
+              child: const Icon(Icons.gavel_rounded, size: 32, color: Color(0xFFB45309)),
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF3C7),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.4)),
+              ),
+              child: const Text(
+                'COMING SOON',
+                style: TextStyle(
+                  color: Color(0xFF92400E),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.0,
+                ),
               ),
             ),
-          ),
-          if (db.auctions.isEmpty)
-            _buildEmptyStateCard(
-              title: 'No Player Auctions Created',
-              subtitle: 'Host an auction with 8 franchise teams, budget limits, player wheel spin, and live bidding.',
-              actionLabel: '+ Host New Auction',
-              onAction: () {
-                showDialog(
-                  context: context,
-                  builder: (ctx) => CreateAuctionDialog(db: db),
-                );
-              },
-            )
-          else
-            ...db.auctions.map((auc) => _buildAuctionDirectoryCard(context, db, auc)),
-        ],
+            const SizedBox(height: 10),
+            const Text(
+              'Live Player Auctions',
+              style: TextStyle(
+                color: Color(0xFF0F172A),
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Franchise bidding rooms, team purse tracking, and automated auctioneer controls are currently being finalized and will launch soon.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Color(0xFF64748B),
+                fontSize: 12.5,
+                height: 1.45,
+              ),
+            ),
+          ],
+        ),
       );
     }
 
@@ -1946,73 +1959,6 @@ class _HomeScreenState extends State<HomeScreen> {
               icon: const Icon(Icons.table_chart, size: 14, color: Color(0xFF009270)),
               label: const Text('View Full Scorecard →', style: TextStyle(color: Color(0xFF009270), fontSize: 11.5, fontWeight: FontWeight.bold)),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // =========================================================================
-  // AUCTION DIRECTORY CARD
-  // =========================================================================
-  Widget _buildAuctionDirectoryCard(BuildContext context, MockDatabase db, Auction auc) {
-    final tourn = db.getTournament(auc.tournamentId);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1F2937),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF374151)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(auc.title, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: auc.status == AuctionStatus.live ? const Color(0xFFEF4444) : Colors.amber.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  auc.status.name.toUpperCase(),
-                  style: TextStyle(
-                    color: auc.status == AuctionStatus.live ? Colors.white : Colors.amberAccent,
-                    fontSize: 8.5,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Tournament: ${tourn?.name ?? "Franchise Cricket"} • ${auc.requiredTeamsCount} Teams • Purse: ₹${(auc.maxPursePerTeam / 10000000).toStringAsFixed(1)} Cr',
-            style: const TextStyle(color: Colors.white60, fontSize: 11),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              ElevatedButton.icon(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const AuctionScreen()),
-                  );
-                },
-                icon: const Icon(Icons.gavel, size: 14, color: Colors.black),
-                label: const Text('Enter Auction Arena', style: TextStyle(color: Colors.black, fontSize: 11, fontWeight: FontWeight.bold)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.amberAccent,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                ),
-              ),
-            ],
           ),
         ],
       ),

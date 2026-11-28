@@ -3293,15 +3293,105 @@ class MockDatabase extends ChangeNotifier {
   }
 
   void undoLastDelivery(String inningsId) {
-    if (deliveries.isEmpty) return;
-    final last = deliveries.lastWhere((d) => d.inningsId == inningsId && !d.isUndone, orElse: () => deliveries.last);
+    final idx = deliveries.lastIndexWhere((d) => d.inningsId == inningsId && !d.isUndone);
+    if (idx == -1) return;
+    final last = deliveries[idx];
     last.isUndone = true;
 
     final inn = inningsList.firstWhere((i) => i.id == inningsId);
-    inn.totalRuns -= last.totalRuns;
-    if (last.isLegal) inn.legalBalls--;
-    if (last.isWicket) inn.wickets--;
+    inn.totalRuns = (inn.totalRuns - last.totalRuns).clamp(0, 99999);
+    if (last.isLegal && inn.legalBalls > 0) inn.legalBalls--;
+    if (last.isWicket && inn.wickets > 0) inn.wickets--;
     inn.oversStr = CricketRulesEngine.formatOvers(inn.legalBalls);
+
+    switch (last.extrasType) {
+      case ExtrasType.wide:
+        inn.extrasWides = (inn.extrasWides - last.extrasRuns).clamp(0, 9999);
+        inn.totalExtras = (inn.totalExtras - last.extrasRuns).clamp(0, 9999);
+        break;
+      case ExtrasType.noBall:
+        inn.extrasNoBalls = (inn.extrasNoBalls - last.extrasRuns).clamp(0, 9999);
+        inn.totalExtras = (inn.totalExtras - last.extrasRuns).clamp(0, 9999);
+        break;
+      case ExtrasType.bye:
+        inn.extrasByes = (inn.extrasByes - last.extrasRuns).clamp(0, 9999);
+        inn.totalExtras = (inn.totalExtras - last.extrasRuns).clamp(0, 9999);
+        break;
+      case ExtrasType.legBye:
+        inn.extrasLegByes = (inn.extrasLegByes - last.extrasRuns).clamp(0, 9999);
+        inn.totalExtras = (inn.totalExtras - last.extrasRuns).clamp(0, 9999);
+        break;
+      case ExtrasType.penalty:
+      case ExtrasType.none:
+        break;
+    }
+
+    // Restore crease & bowler state to before the undone delivery
+    inn.currentStrikerId = last.strikerId;
+    inn.currentNonStrikerId = last.nonStrikerId;
+    inn.currentBowlerId = last.bowlerId;
+    inn.isCompleted = false;
+
+    // Revert Striker BattingScorecard
+    final strikerCard = battingScorecards
+        .where((b) => b.inningsId == inningsId && b.playerId == last.strikerId)
+        .firstOrNull;
+    if (strikerCard != null) {
+      strikerCard.runs = (strikerCard.runs - last.runsBatter).clamp(0, 99999);
+      if (last.extrasType != ExtrasType.wide && strikerCard.balls > 0) {
+        strikerCard.balls--;
+      }
+      if (last.runsBatter == 4 && strikerCard.fours > 0) strikerCard.fours--;
+      if (last.runsBatter == 6 && strikerCard.sixes > 0) strikerCard.sixes--;
+      strikerCard.strikeRate =
+          strikerCard.balls > 0 ? (strikerCard.runs / strikerCard.balls) * 100.0 : 0.0;
+    }
+
+    // Revert Wicket on dismissed batter's BattingScorecard
+    if (last.isWicket) {
+      final outPlayerId = last.dismissedPlayerId ?? last.strikerId;
+      final outCard = battingScorecards
+          .where((b) => b.inningsId == inningsId && b.playerId == outPlayerId)
+          .firstOrNull;
+      if (outCard != null) {
+        outCard.isOut = false;
+        outCard.dismissalText = 'not out';
+      }
+    }
+
+    // Revert Bowler BowlingScorecard
+    final bowlerCard = bowlingScorecards
+        .where((b) => b.inningsId == inningsId && b.playerId == last.bowlerId)
+        .firstOrNull;
+    if (bowlerCard != null) {
+      if (last.isLegal && bowlerCard.legalBalls > 0) bowlerCard.legalBalls--;
+      bowlerCard.oversStr = CricketRulesEngine.formatOvers(bowlerCard.legalBalls);
+      final bowlerCharges =
+          (last.extrasType == ExtrasType.bye || last.extrasType == ExtrasType.legBye)
+              ? last.runsBatter
+              : last.totalRuns;
+      bowlerCard.runsConceded = (bowlerCard.runsConceded - bowlerCharges).clamp(0, 99999);
+      if (last.totalRuns == 0 && last.isLegal && bowlerCard.dots > 0) bowlerCard.dots--;
+      if (last.isWicket &&
+          last.dismissalType != DismissalType.runOut &&
+          last.dismissalType != DismissalType.retiredOut &&
+          bowlerCard.wickets > 0) {
+        bowlerCard.wickets--;
+      }
+      bowlerCard.economy = bowlerCard.legalBalls > 0
+          ? (bowlerCard.runsConceded / (bowlerCard.legalBalls / 6.0))
+          : 0.0;
+    }
+
+    // If the undone delivery had ended the match, restore live state
+    final match = matches.where((m) => m.id == inn.matchId).firstOrNull;
+    if (match != null && match.status == MatchStatus.completed) {
+      match.status = MatchStatus.live;
+      match.winnerId = null;
+      match.winMargin = null;
+      match.playerOfTheMatchId = null;
+      match.playerOfTheMatchName = null;
+    }
 
     notifyListeners();
   }

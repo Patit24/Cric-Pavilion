@@ -1356,7 +1356,7 @@ class _ScorerScreenState extends State<ScorerScreen> {
                             ],
                           ),
                           Text(
-                            'Max ${match.overs} Ov (4 ov/bowler)',
+                            'Max ${match.overs} Ov',
                             style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 11, fontWeight: FontWeight.w600),
                           ),
                         ],

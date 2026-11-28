@@ -247,5 +247,59 @@ void main() {
       expect(kol.netRunRate, 4.500);
       expect(bar.netRunRate, -4.500);
     });
+
+    test('undoLastDelivery reverts team score, batter balls/runs, and bowler overs/runs', () {
+      final db = MockDatabase();
+      final match = MatchModel(
+        id: 'm_undo_test',
+        tournamentId: 'standalone',
+        stage: 'Undo Test',
+        teamAId: 't_ua',
+        teamBId: 't_ub',
+        venue: 'Test',
+        dateTime: DateTime.now(),
+        overs: 2,
+      );
+      db.matches.add(match);
+      db.teams.addAll([
+        Team(id: 't_ua', tournamentId: 'standalone', name: 'Team A', shortName: 'TA', uniqueTeamCode: 'TA1', passcode: '1234', ownerMobileNumber: '9000000020', ownerName: 'Owner', primaryColor: const Color(0xFF000000), logoUrl: '', maxPurse: 1000, purseRemaining: 1000, squadCount: 11),
+        Team(id: 't_ub', tournamentId: 'standalone', name: 'Team B', shortName: 'TB', uniqueTeamCode: 'TB1', passcode: '1234', ownerMobileNumber: '9000000021', ownerName: 'Owner', primaryColor: const Color(0xFF000000), logoUrl: '', maxPurse: 1000, purseRemaining: 1000, squadCount: 11),
+      ]);
+      db.players.addAll([
+        Player(id: 'ua1', teamId: 't_ua', fullName: 'Sumit', displayName: 'Sumit', role: PlayerRole.batsman),
+        Player(id: 'ua2', teamId: 't_ua', fullName: 'Vulu', displayName: 'Vulu', role: PlayerRole.batsman),
+        Player(id: 'ub1', teamId: 't_ub', fullName: 'KK', displayName: 'KK', role: PlayerRole.bowler),
+      ]);
+
+      db.startMatchWithToss(
+        matchId: match.id,
+        tossWonBy: 't_ua',
+        tossDecision: 'bat',
+        strikerId: 'ua1',
+        nonStrikerId: 'ua2',
+        bowlerId: 'ub1',
+      );
+      final inn = db.inningsList.firstWhere((i) => i.matchId == match.id);
+
+      db.recordDelivery(inningsId: inn.id, runsBatter: 6);
+      db.recordDelivery(inningsId: inn.id, runsBatter: 6);
+      expect(inn.totalRuns, 12);
+      expect(inn.legalBalls, 2);
+
+      db.undoLastDelivery(inn.id);
+      db.undoLastDelivery(inn.id);
+
+      final batCard = db.battingScorecards.firstWhere((b) => b.inningsId == inn.id && b.playerId == 'ua1');
+      final bowlCard = db.bowlingScorecards.firstWhere((b) => b.inningsId == inn.id && b.playerId == 'ub1');
+
+      expect(inn.totalRuns, 0);
+      expect(inn.legalBalls, 0);
+      expect(batCard.runs, 0);
+      expect(batCard.balls, 0);
+      expect(batCard.sixes, 0);
+      expect(bowlCard.runsConceded, 0);
+      expect(bowlCard.legalBalls, 0);
+      expect(bowlCard.oversStr, '0.0');
+    });
   });
 }
