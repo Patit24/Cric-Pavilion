@@ -287,20 +287,14 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         gradient: const LinearGradient(
-          colors: [Color(0xFF064E3B), Colors.white],
+          colors: [Color(0xF5FFFFFF), Color(0xE8EAF2FF)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        border: Border.all(color: const Color(0xFF059669).withValues(alpha: 0.6)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.3),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 1.2),
+        boxShadow: GlassTokens.softShadow(),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -309,25 +303,35 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
           Stack(
             children: [
               ClipRRect(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(19)),
                 child: Image.network(
                   activeTourn.bannerUrl,
-                  height: 110,
+                  height: 116,
                   width: double.infinity,
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => Container(
-                    height: 110,
-                    color: const Color(0xFF064E3B),
+                    height: 116,
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [Color(0xFF0F172A), Color(0xFF1E3A5F)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                    ),
                     child: const Center(child: Icon(Icons.emoji_events, size: 40, color: Color(0xFF34D399))),
                   ),
                 ),
               ),
               Container(
-                height: 110,
+                height: 116,
                 decoration: BoxDecoration(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(19)),
                   gradient: LinearGradient(
-                    colors: [Colors.black.withValues(alpha: 0.8), Colors.transparent, Colors.black.withValues(alpha: 0.85)],
+                    colors: [
+                      const Color(0xFF0F172A).withValues(alpha: 0.55),
+                      const Color(0xFF0F172A).withValues(alpha: 0.35),
+                      const Color(0xFF0F172A).withValues(alpha: 0.88),
+                    ],
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                   ),
@@ -335,7 +339,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
               ),
               Positioned(
                 left: 14,
-                bottom: 10,
+                bottom: 12,
                 right: 14,
                 child: Row(
                   children: [
@@ -343,31 +347,44 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF009270),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: Colors.white, width: 2),
+                        gradient: GlassTokens.mintGradient,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.white, width: 1.8),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.25),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
                       child: Center(
                         child: Text(
                           activeTourn.shortName.length > 3 ? activeTourn.shortName.substring(0, 3) : activeTourn.shortName,
-                          style: const TextStyle(color: GlassTokens.inkPrimary, fontWeight: FontWeight.w900, fontSize: 13),
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             activeTourn.name,
-                            style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 15, fontWeight: FontWeight.w900),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -0.2,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
+                          const SizedBox(height: 2),
                           Text(
                             '${activeTourn.location} • Match Format: ${activeTourn.overs} Overs',
-                            style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 10),
+                            style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 11, fontWeight: FontWeight.w500),
                           ),
                         ],
                       ),
@@ -376,14 +393,14 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                 ),
               ),
               Positioned(
-                top: 8,
-                right: 8,
+                top: 10,
+                right: 10,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.7),
+                    color: const Color(0xFF0F172A).withValues(alpha: 0.78),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFF34D399)),
+                    border: Border.all(color: const Color(0xFF34D399).withValues(alpha: 0.7)),
                   ),
                   child: Row(
                     children: [
@@ -391,12 +408,12 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                       const SizedBox(width: 4),
                       Text(
                         'Room: ${activeTourn.roomId.isNotEmpty ? activeTourn.roomId : "TOURN-${activeTourn.shortName}"}',
-                        style: const TextStyle(color: Color(0xFF34D399), fontSize: 9, fontWeight: FontWeight.bold),
+                        style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(width: 4),
                       Text(
                         '• PIN: ${activeTourn.passcode}',
-                        style: const TextStyle(color: Color(0xFFD97706), fontSize: 9, fontWeight: FontWeight.bold),
+                        style: const TextStyle(color: Color(0xFFFBBF24), fontSize: 9.5, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -413,18 +430,20 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: canScore ? const Color(0xFF059669).withValues(alpha: 0.3) : GlassTokens.glassHairline,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: canScore ? const Color(0xFF34D399) : GlassTokens.inkMuted),
+                        color: canScore ? const Color(0xFFECFDF5) : GlassTokens.bgIcyWhite,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: canScore ? GlassTokens.mintGreen.withValues(alpha: 0.6) : GlassTokens.glassHairline,
+                        ),
                       ),
                       child: Row(
                         children: [
                           Icon(
                             canScore ? Icons.verified_user : Icons.visibility,
-                            size: 12,
-                            color: canScore ? const Color(0xFF34D399) : GlassTokens.inkSecondary,
+                            size: 13,
+                            color: canScore ? const Color(0xFF047857) : GlassTokens.inkSecondary,
                           ),
                           const SizedBox(width: 5),
                           Text(
@@ -434,9 +453,9 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                                     ? 'Scorer Access Authorized'
                                     : 'Public Spectator (View Only)',
                             style: TextStyle(
-                              color: canScore ? const Color(0xFF34D399) : GlassTokens.inkSecondary,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
+                              color: canScore ? const Color(0xFF047857) : GlassTokens.inkSecondary,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ],
@@ -447,11 +466,12 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                       ElevatedButton.icon(
                         onPressed: () => _showUnlockDialog(context, db, activeTourn),
                         icon: const Icon(Icons.vpn_key, size: 12),
-                        label: const Text('Unlock Scorer Mode', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                        label: const Text('Unlock Scorer Mode', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.amber,
-                          foregroundColor: Colors.black,
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          backgroundColor: const Color(0xFFFEF3C7),
+                          foregroundColor: const Color(0xFF92400E),
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         ),
                       )
                     else
@@ -461,11 +481,12 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                         children: [
                           OutlinedButton.icon(
                             onPressed: () => _showEditTournamentDialog(context, db, activeTourn),
-                            icon: const Icon(Icons.tune, size: 11, color: Color(0xFFD97706)),
-                            label: const Text('Edit Format', style: TextStyle(color: Color(0xFFD97706), fontSize: 10, fontWeight: FontWeight.bold)),
+                            icon: const Icon(Icons.tune, size: 12, color: Color(0xFFB45309)),
+                            label: const Text('Edit Format', style: TextStyle(color: Color(0xFFB45309), fontSize: 10.5, fontWeight: FontWeight.bold)),
                             style: OutlinedButton.styleFrom(
-                              side: const BorderSide(color: Color(0xFFD97706)),
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              backgroundColor: const Color(0xFFFEF3C7).withValues(alpha: 0.45),
+                              side: BorderSide(color: const Color(0xFFF59E0B).withValues(alpha: 0.5)),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             ),
                           ),
                           OutlinedButton.icon(
@@ -635,23 +656,19 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: isCompleted
-                          ? GlassTokens.glassHairline
-                          : const Color(0xFF0284C7).withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(6),
+                      color: isCompleted ? GlassTokens.bgIcyWhite : const Color(0xFFE0F2FE),
+                      borderRadius: BorderRadius.circular(8),
                       border: Border.all(
                         color: isCompleted
-                            ? GlassTokens.inkMuted
-                            : const Color(0xFF38BDF8),
+                            ? GlassTokens.glassHairline
+                            : const Color(0xFF0284C7).withValues(alpha: 0.35),
                       ),
                     ),
                     child: Text(
                       isCompleted ? 'RESULT' : 'UPCOMING',
                       style: TextStyle(
-                        color: isCompleted
-                            ? GlassTokens.inkSecondary
-                            : const Color(0xFF38BDF8),
-                        fontSize: 9,
+                        color: isCompleted ? GlassTokens.inkSecondary : const Color(0xFF0369A1),
+                        fontSize: 9.5,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
@@ -780,10 +797,11 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                     icon: const Icon(Icons.scoreboard_outlined, size: 14),
                     label: const Text('View Scorecard', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: GlassTokens.inkMuted),
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      foregroundColor: GlassTokens.inkPrimary,
+                      backgroundColor: Colors.white,
+                      side: const BorderSide(color: GlassTokens.glassHairline),
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                   ),
                 ),
