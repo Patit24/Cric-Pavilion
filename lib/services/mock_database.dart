@@ -35,26 +35,39 @@ class MockDatabase extends ChangeNotifier {
     FirestoreDatabaseService.pushStateInBackground(this);
   }
 
-  /// Hydrates database from permanent storage if saved data exists
-  Future<void> initPersistence() async {
+  /// Hydrates database from permanent storage if saved data exists.
+  /// When [awaitRemoteSync] is false (used at app startup), local storage
+  /// loads immediately so the UI renders without waiting on network calls,
+  /// while server & Cloud Firestore sync hydrate in the background.
+  Future<void> initPersistence({bool awaitRemoteSync = true}) async {
     final loaded = await DatabasePersistenceService.loadDatabase(this);
     if (!loaded) {
       await DatabasePersistenceService.saveDatabase(this);
     }
-    // Attempt automatic sync with central server
-    try {
-      await ServerSyncService.syncWithServer(this);
-      ServerSyncService.startAutoSyncPolling(this);
-    } catch (_) {}
 
-    // Initialize real-time Cloud Firestore synchronization
-    try {
-      await FirestoreDatabaseService.init(this);
-    } catch (e) {
-      debugPrint('FirestoreDatabaseService init notice: $e');
+    Future<void> syncRemote() async {
+      // Attempt automatic sync with central server
+      try {
+        await ServerSyncService.syncWithServer(this);
+        ServerSyncService.startAutoSyncPolling(this);
+      } catch (_) {}
+
+      // Initialize real-time Cloud Firestore synchronization
+      try {
+        await FirestoreDatabaseService.init(this);
+      } catch (e) {
+        debugPrint('FirestoreDatabaseService init notice: $e');
+      }
+      super.notifyListeners();
     }
 
-    super.notifyListeners();
+    if (awaitRemoteSync) {
+      await syncRemote();
+    } else {
+      super.notifyListeners();
+      // Kick off remote sync without blocking first frame
+      syncRemote();
+    }
   }
 
   late List<Tournament> tournaments;

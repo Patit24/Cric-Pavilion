@@ -34,26 +34,39 @@ void main() async {
   }
 
   final db = MockDatabase(loadDemoSeed: false);
-  await db.initPersistence();
+  await db.initPersistence(awaitRemoteSync: false);
   db.purgeAllDemoData();
 
-  // Complete any pending Web Google Sign-In Redirect flow (without overwriting an existing restored session)
-  try {
-    final redirectAuth = await GoogleAuthService.checkWebRedirectResult(
-      onlyIfRedirected: db.currentUser != null,
-    );
-    if (redirectAuth != null && redirectAuth.success && redirectAuth.email != null) {
-      final user = db.signInWithGoogle(
-        email: redirectAuth.email!,
-        displayName: redirectAuth.displayName ?? redirectAuth.email!.split('@').first,
-        photoUrl: redirectAuth.photoUrl,
+  // Render the app immediately after fast local hydration; run redirect & auth
+  // listeners in the background so the Home page opens without network delay.
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<MockDatabase>.value(value: db),
+      ],
+      child: const CricPavilionApp(),
+    ),
+  );
+
+  // Complete any pending Web Google Sign-In Redirect flow asynchronously
+  () async {
+    try {
+      final redirectAuth = await GoogleAuthService.checkWebRedirectResult(
+        onlyIfRedirected: db.currentUser != null,
       );
-      await FirestoreDatabaseService.fetchAndMergeCurrentUser(db);
-      FirestoreDatabaseService.pushUserProfile(db.currentUser ?? user);
+      if (redirectAuth != null && redirectAuth.success && redirectAuth.email != null) {
+        final user = db.signInWithGoogle(
+          email: redirectAuth.email!,
+          displayName: redirectAuth.displayName ?? redirectAuth.email!.split('@').first,
+          photoUrl: redirectAuth.photoUrl,
+        );
+        await FirestoreDatabaseService.fetchAndMergeCurrentUser(db);
+        FirestoreDatabaseService.pushUserProfile(db.currentUser ?? user);
+      }
+    } catch (e) {
+      debugPrint('Redirect auth completion notice: $e');
     }
-  } catch (e) {
-    debugPrint('Redirect auth completion notice: $e');
-  }
+  }();
 
   // Listen for asynchronous Firebase Auth hydration on Web/Mobile
   if (FirestoreDatabaseService.isFirebaseAvailable) {
@@ -72,15 +85,6 @@ void main() async {
       FirestoreDatabaseService.pushUserProfile(db.currentUser ?? user);
     });
   }
-
-  runApp(
-    MultiProvider(
-      providers: [
-        ChangeNotifierProvider<MockDatabase>.value(value: db),
-      ],
-      child: const CricPavilionApp(),
-    ),
-  );
 }
 
 class CricPavilionApp extends StatelessWidget {

@@ -18,7 +18,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="CricPavilion">
-  <meta name="theme-color" content="#0C1322">
+  <meta name="theme-color" content="#F5F8FC">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
@@ -33,8 +33,8 @@
       padding: 0;
       width: 100%;
       height: 100%;
-      background-color: #0C1322;
-      color: #FFFFFF;
+      background-color: #F5F8FC;
+      color: #17233C;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       overflow: hidden;
     }
@@ -44,38 +44,38 @@
       left: 0;
       width: 100vw;
       height: 100vh;
-      background: radial-gradient(circle at 50% 35%, #131E33 0%, #0A0F1D 100%);
+      background: linear-gradient(135deg, #F5F8FC 0%, #EAF2FF 55%, #F1EEFF 100%);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       z-index: 99999;
       pointer-events: none;
-      transition: opacity 0.5s ease-out;
+      transition: opacity 0.2s ease-out;
     }
     .brand-title {
       font-size: 24px;
       font-weight: 900;
       letter-spacing: 1.5px;
-      margin-bottom: 24px;
-      background: linear-gradient(135deg, #00F5A0 0%, #00D9F5 100%);
+      margin-bottom: 20px;
+      background: linear-gradient(135deg, #477BFF 0%, #39C9A5 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
     .spinner {
-      width: 44px;
-      height: 44px;
-      border: 3.5px solid rgba(0, 245, 160, 0.15);
-      border-top-color: #00F5A0;
+      width: 38px;
+      height: 38px;
+      border: 3px solid rgba(71, 123, 255, 0.16);
+      border-top-color: #477BFF;
       border-radius: 50%;
-      animation: cric-spin 0.85s cubic-bezier(0.5, 0.1, 0.5, 0.9) infinite;
+      animation: cric-spin 0.75s cubic-bezier(0.5, 0.1, 0.5, 0.9) infinite;
     }
     .loading-text {
-      margin-top: 18px;
+      margin-top: 14px;
       font-size: 13px;
-      letter-spacing: 0.8px;
-      color: rgba(255, 255, 255, 0.6);
-      font-weight: 500;
+      letter-spacing: 0.4px;
+      color: #72809A;
+      font-weight: 600;
     }
     @keyframes cric-spin {
       to { transform: rotate(360deg); }
@@ -95,7 +95,7 @@
       var splash = document.getElementById('loading-splash');
       if (splash) {
         splash.style.opacity = '0';
-        setTimeout(function() { splash.remove(); }, 500);
+        setTimeout(function() { splash.remove(); }, 200);
       }
     });
   </script>
