@@ -71,14 +71,16 @@ class _WicketDialogState extends State<WicketDialog> {
 
     final isAllOutAfterThis = widget.currentWickets + 1 >= 10 || availableDugout.isEmpty;
 
-    return NeoGlassDialog(
-      glowColor: NeoGlassTheme.neonRose,
-      padding: const EdgeInsets.all(20),
+    return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.82,
+          maxWidth: 560,
+          maxHeight: MediaQuery.of(context).size.height * 0.85,
         ),
-        child: Column(
+        child: NeoGlassDialog(
+          glowColor: NeoGlassTheme.neonRose,
+          padding: const EdgeInsets.all(20),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -128,15 +130,21 @@ class _WicketDialogState extends State<WicketDialog> {
                       label: Text(
                         '★ ${_playerName(widget.striker)} (Striker)',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.bold,
-                          color: dismissedBatterId == widget.striker.id ? Colors.black : Colors.white,
+                          color: dismissedBatterId == widget.striker.id ? Colors.white : GlassTokens.inkPrimary,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
                       selected: dismissedBatterId == widget.striker.id,
-                      selectedColor: NeoGlassTheme.neonEmerald,
+                      selectedColor: GlassTokens.mintGreen,
+                      checkmarkColor: Colors.white,
                       backgroundColor: Colors.white,
+                      side: BorderSide(
+                        color: dismissedBatterId == widget.striker.id
+                            ? GlassTokens.mintGreen
+                            : GlassTokens.glassHairline,
+                      ),
                       onSelected: (val) {
                         setState(() => dismissedBatterId = widget.striker.id);
                       },
@@ -148,15 +156,21 @@ class _WicketDialogState extends State<WicketDialog> {
                       label: Text(
                         '• ${_playerName(widget.nonStriker)} (Non-Striker)',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.bold,
-                          color: dismissedBatterId == widget.nonStriker.id ? Colors.black : Colors.white,
+                          color: dismissedBatterId == widget.nonStriker.id ? Colors.white : GlassTokens.inkPrimary,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
                       selected: dismissedBatterId == widget.nonStriker.id,
-                      selectedColor: NeoGlassTheme.neonEmerald,
+                      selectedColor: GlassTokens.mintGreen,
+                      checkmarkColor: Colors.white,
                       backgroundColor: Colors.white,
+                      side: BorderSide(
+                        color: dismissedBatterId == widget.nonStriker.id
+                            ? GlassTokens.mintGreen
+                            : GlassTokens.glassHairline,
+                      ),
                       onSelected: (val) {
                         setState(() => dismissedBatterId = widget.nonStriker.id);
                       },
@@ -269,17 +283,13 @@ class _WicketDialogState extends State<WicketDialog> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
-                          color: isSelected ? const Color(0x3310B981) : const Color(0x330F172A),
+                          color: isSelected ? const Color(0xFFECFDF5) : Colors.white,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: isSelected ? NeoGlassTheme.neonEmerald : GlassTokens.glassHairline,
+                            color: isSelected ? GlassTokens.mintGreen : GlassTokens.glassHairline,
                             width: isSelected ? 1.5 : 1.0,
                           ),
-                          boxShadow: [
-                            NeoGlassTheme.neoDarkShadow,
-                            if (isSelected)
-                              NeoGlassTheme.neoGlowShadow(NeoGlassTheme.neonEmerald, opacity: 0.2),
-                          ],
+                          boxShadow: GlassTokens.softShadow(),
                         ),
                         child: Row(
                           children: [
@@ -348,6 +358,7 @@ class _WicketDialogState extends State<WicketDialog> {
               ),
             ],
           ],
+        ),
         ),
       ),
     );
