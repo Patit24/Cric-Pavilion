@@ -21,26 +21,41 @@ class FullScorecardDialog extends StatelessWidget {
 
     return Dialog.fullscreen(
       child: Scaffold(
+        backgroundColor: GlassTokens.bgIcyWhite,
         appBar: AppBar(
-          title: Text('${match.stage} • Official Scorecard'),
-          backgroundColor: Colors.white,
-          foregroundColor: Colors.white,
+          title: Text(
+            '${match.stage} • Official Scorecard',
+            style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 16, fontWeight: FontWeight.w800),
+          ),
+          backgroundColor: GlassTokens.glassFillHigh,
+          foregroundColor: GlassTokens.inkPrimary,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Container(height: 1, color: GlassTokens.glassHairline),
+          ),
           leading: IconButton(
-            icon: const Icon(Icons.close),
+            icon: const Icon(Icons.close, color: GlassTokens.inkPrimary),
             onPressed: () => Navigator.pop(context),
           ),
         ),
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (inn1 != null) _buildInningsScorecard(context, inn1, '1st Innings'),
-              if (inn2 != null) ...[
-                const SizedBox(height: 24),
-                _buildInningsScorecard(context, inn2, '2nd Innings (Target: ${inn2.targetRuns ?? "-"})'),
-              ],
-            ],
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 880),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (inn1 != null) _buildInningsScorecard(context, inn1, '1st Innings'),
+                  if (inn2 != null) ...[
+                    const SizedBox(height: 24),
+                    _buildInningsScorecard(context, inn2, '2nd Innings (Target: ${inn2.targetRuns ?? "-"})'),
+                  ],
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -58,10 +73,16 @@ class FullScorecardDialog extends StatelessWidget {
       children: [
         // Innings Header
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
-            color: GlassTokens.inkPrimary,
-            borderRadius: BorderRadius.circular(12),
+            gradient: const LinearGradient(
+              colors: [Color(0xF5FFFFFF), Color(0xE8EAF2FF)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: GlassTokens.glassHairline),
+            boxShadow: GlassTokens.softShadow(),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -69,13 +90,19 @@ class FullScorecardDialog extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(batTeam.name, style: const TextStyle(color: GlassTokens.inkPrimary, fontWeight: FontWeight.bold, fontSize: 14)),
-                  Text(title, style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 10)),
+                  Text(batTeam.name, style: const TextStyle(color: GlassTokens.inkPrimary, fontWeight: FontWeight.w900, fontSize: 15)),
+                  const SizedBox(height: 2),
+                  Text(title, style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 11, fontWeight: FontWeight.w600)),
                 ],
               ),
               Text(
                 '${inn.totalRuns}/${inn.wickets} (${inn.oversStr} Ov)',
-                style: const TextStyle(color: Color(0xFF34D399), fontWeight: FontWeight.w900, fontSize: 16),
+                style: const TextStyle(
+                  color: Color(0xFF047857),
+                  fontWeight: FontWeight.w900,
+                  fontSize: 17,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
               ),
             ],
           ),
