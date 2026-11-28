@@ -18,6 +18,7 @@ import '../../widgets/cloud_sync_dialog.dart';
 import 'extras_scoring_sheet.dart';
 import 'start_innings2_dialog.dart';
 import 'retire_batter_dialog.dart';
+import '../../widgets/match_player_points_card.dart';
 
 class ScorerScreen extends StatefulWidget {
   final String? initialMatchId;
@@ -919,91 +920,120 @@ class _ScorerScreenState extends State<ScorerScreen> {
   ) {
     final winner = db.teams.where((t) => t.id == match.winnerId).firstOrNull;
 
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.emoji_events, size: 64, color: Colors.amber),
-            const SizedBox(height: 16),
-            const Text('MATCH CONCLUDED', style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-            const SizedBox(height: 6),
-            Text(
-              '${winner?.name ?? "Winner"} won by ${match.winMargin ?? "runs"}',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 20, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 24),
-
-            // Innings Summaries
-            if (inn1 != null)
-              Container(
-                padding: const EdgeInsets.all(12),
-                margin: const EdgeInsets.only(bottom: 8),
-                decoration: BoxDecoration(color: GlassTokens.bgLightBlue, borderRadius: BorderRadius.circular(12)),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(db.getTeam(inn1.battingTeamId)?.name ?? "Team", style: const TextStyle(color: GlassTokens.inkPrimary, fontWeight: FontWeight.bold)),
-                    Text('${inn1.totalRuns}/${inn1.wickets} (${inn1.oversStr} ov)', style: const TextStyle(color: GlassTokens.inkPrimary, fontWeight: FontWeight.bold)),
-                  ],
-                ),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.emoji_events, size: 56, color: Color(0xFFF59E0B)),
+              const SizedBox(height: 12),
+              const Text('MATCH CONCLUDED', style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+              const SizedBox(height: 6),
+              Text(
+                '${winner?.name ?? "Winner"} won by ${match.winMargin ?? "runs"}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 20, fontWeight: FontWeight.w900),
               ),
-            if (inn2 != null)
-              Container(
-                padding: const EdgeInsets.all(12),
-                margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(color: GlassTokens.bgLightBlue, borderRadius: BorderRadius.circular(12)),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(db.getTeam(inn2.battingTeamId)?.name ?? "Team", style: const TextStyle(color: GlassTokens.inkPrimary, fontWeight: FontWeight.bold)),
-                    Text('${inn2.totalRuns}/${inn2.wickets} (${inn2.oversStr} ov)', style: const TextStyle(color: GlassTokens.inkPrimary, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-              ),
-
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                ElevatedButton(
-                  onPressed: () {
-                    showDialog(
-                      context: context,
-                      builder: (ctx) => FullScorecardDialog(match: match, db: db),
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF059669)),
-                  child: const Text('View Full Scorecard', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                ),
-                if (isScorer) ...[
-                  const SizedBox(width: 12),
-                  OutlinedButton(
-                    onPressed: () => _confirmResetMatch(context, db, match),
-                    style: OutlinedButton.styleFrom(foregroundColor: GlassTokens.inkSecondary),
-                    child: const Text('Reset Match'),
+              if ((match.playerOfTheMatchName ?? '').isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF3C7),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.5)),
                   ),
-                ],
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.emoji_events, size: 15, color: Color(0xFFB45309)),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Man of the Match: ${match.playerOfTheMatchName}',
+                        style: const TextStyle(color: Color(0xFF92400E), fontSize: 12, fontWeight: FontWeight.w800),
+                      ),
+                    ],
+                  ),
+                ),
               ],
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton.icon(
-              onPressed: () {
-                showDialog(
-                  context: context,
-                  builder: (ctx) => CreateDirectMatchDialog(db: db),
-                );
-              },
-              icon: const Icon(Icons.flash_on, color: Colors.black, size: 18),
-              label: const Text('CREATE ANOTHER QUICK MATCH', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 13)),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF00F5A0),
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              const SizedBox(height: 20),
+
+              // Innings Summaries
+              if (inn1 != null)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  margin: const EdgeInsets.only(bottom: 8),
+                  decoration: BoxDecoration(color: GlassTokens.bgLightBlue, borderRadius: BorderRadius.circular(12)),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(db.getTeam(inn1.battingTeamId)?.name ?? "Team", style: const TextStyle(color: GlassTokens.inkPrimary, fontWeight: FontWeight.bold)),
+                      Text('${inn1.totalRuns}/${inn1.wickets} (${inn1.oversStr} ov)', style: const TextStyle(color: GlassTokens.inkPrimary, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                ),
+              if (inn2 != null)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(color: GlassTokens.bgLightBlue, borderRadius: BorderRadius.circular(12)),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(db.getTeam(inn2.battingTeamId)?.name ?? "Team", style: const TextStyle(color: GlassTokens.inkPrimary, fontWeight: FontWeight.bold)),
+                      Text('${inn2.totalRuns}/${inn2.wickets} (${inn2.oversStr} ov)', style: const TextStyle(color: GlassTokens.inkPrimary, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                ),
+
+              // All Players Match Points (visible to both spectators & users)
+              MatchPlayerPointsCard(match: match, db: db),
+              const SizedBox(height: 18),
+
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  ElevatedButton(
+                    onPressed: () {
+                      showDialog(
+                        context: context,
+                        builder: (ctx) => FullScorecardDialog(match: match, db: db),
+                      );
+                    },
+                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF059669)),
+                    child: const Text('View Full Scorecard', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  ),
+                  if (isScorer) ...[
+                    const SizedBox(width: 12),
+                    OutlinedButton(
+                      onPressed: () => _confirmResetMatch(context, db, match),
+                      style: OutlinedButton.styleFrom(foregroundColor: GlassTokens.inkSecondary),
+                      child: const Text('Reset Match'),
+                    ),
+                  ],
+                ],
               ),
-            ),
-          ],
+              const SizedBox(height: 16),
+              ElevatedButton.icon(
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (ctx) => CreateDirectMatchDialog(db: db),
+                  );
+                },
+                icon: const Icon(Icons.flash_on, color: Colors.black, size: 18),
+                label: const Text('CREATE ANOTHER QUICK MATCH', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 13)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF00F5A0),
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

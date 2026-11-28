@@ -1401,4 +1401,42 @@ class TournamentMVP {
   });
 }
 
+class MatchPlayerPointsEntry {
+  final String playerId;
+  final String playerName;
+  final String teamId;
+  final String teamShortName;
+  final double totalPoints;
+  final double battingPoints;
+  final double bowlingPoints;
+  final double fieldingPoints;
+  final int runs;
+  final int balls;
+  final int wickets;
+  final int topOrderWickets;
+  final int middleOrderWickets;
+  final int lowerOrderWickets;
+  final int catches;
+  final bool isWinningTeam;
+
+  MatchPlayerPointsEntry({
+    required this.playerId,
+    required this.playerName,
+    required this.teamId,
+    required this.teamShortName,
+    required this.totalPoints,
+    required this.battingPoints,
+    required this.bowlingPoints,
+    required this.fieldingPoints,
+    required this.runs,
+    required this.balls,
+    required this.wickets,
+    required this.topOrderWickets,
+    required this.middleOrderWickets,
+    required this.lowerOrderWickets,
+    required this.catches,
+    required this.isWinningTeam,
+  });
+}
+
 

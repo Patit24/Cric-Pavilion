@@ -3032,56 +3032,216 @@ class MockDatabase extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Automatically computes and assigns Man of the Match from match scorecards
-  void _assignManOfTheMatch(MatchModel match) {
-    if ((match.playerOfTheMatchName ?? '').trim().isNotEmpty) return;
+  /// Computes per-player match points across both teams.
+  /// Top-order wickets (#1-#3 = 45 pts) always outweigh middle-order (#4-#6 = 25 pts)
+  /// and lower-order (#7+ = 10 pts), so 3 top-order wickets always score higher
+  /// than 5 lower-order wickets.
+  List<MatchPlayerPointsEntry> getMatchPlayerPoints(String matchId) {
+    final match = matches.where((m) => m.id == matchId).firstOrNull;
+    if (match == null) return [];
 
-    final Map<String, double> points = {};
-    final Map<String, String> names = {};
+    final matchInnings = inningsList.where((i) => i.matchId == matchId).toList();
+    final Map<String, Innings> inningsById = {for (final i in matchInnings) i.id: i};
 
-    for (final b in battingScorecards.where((c) => c.matchId == match.id)) {
-      names[b.playerId] = b.playerName;
+    final Map<String, String> playerNames = {};
+    final Map<String, String> playerTeamId = {};
+    final Map<String, double> batPts = {};
+    final Map<String, double> bowlPts = {};
+    final Map<String, double> fieldPts = {};
+    final Map<String, int> runsMap = {};
+    final Map<String, int> ballsMap = {};
+    final Map<String, int> wicketsMap = {};
+    final Map<String, int> topWktsMap = {};
+    final Map<String, int> midWktsMap = {};
+    final Map<String, int> lowWktsMap = {};
+    final Map<String, int> catchesMap = {};
+    final Map<String, int> deliveryWicketsByBowler = {};
+
+    void registerPlayer(String pid, {String? name, String? teamId}) {
+      if (pid.isEmpty) return;
+      if (name != null && name.isNotEmpty) {
+        playerNames[pid] = name;
+      } else {
+        playerNames.putIfAbsent(
+          pid,
+          () => players.where((p) => p.id == pid).firstOrNull?.fullName ?? 'Player',
+        );
+      }
+      if (teamId != null && teamId.isNotEmpty) {
+        playerTeamId[pid] = teamId;
+      } else if (!playerTeamId.containsKey(pid)) {
+        if (match.playingXIA.contains(pid)) {
+          playerTeamId[pid] = match.teamAId;
+        } else if (match.playingXIB.contains(pid)) {
+          playerTeamId[pid] = match.teamBId;
+        } else {
+          final p = players.where((x) => x.id == pid).firstOrNull;
+          if (p != null && p.teamId != null) playerTeamId[pid] = p.teamId!;
+        }
+      }
+    }
+
+    for (final pid in match.playingXIA) {
+      registerPlayer(pid, teamId: match.teamAId);
+    }
+    for (final pid in match.playingXIB) {
+      registerPlayer(pid, teamId: match.teamBId);
+    }
+
+    // Build batting order index (0-based) per innings so we know top/middle/lower order
+    final Map<String, Map<String, int>> battingOrderByInnings = {};
+    for (final inn in matchInnings) {
+      final orderList = battingScorecards
+          .where((c) => c.matchId == matchId && c.inningsId == inn.id)
+          .toList();
+      final orderMap = <String, int>{};
+      for (int idx = 0; idx < orderList.length; idx++) {
+        orderMap[orderList[idx].playerId] = idx;
+      }
+      battingOrderByInnings[inn.id] = orderMap;
+    }
+
+    // 1. Batting points
+    for (final b in battingScorecards.where((c) => c.matchId == matchId)) {
+      final inn = inningsById[b.inningsId];
+      registerPlayer(b.playerId, name: b.playerName, teamId: inn?.battingTeamId);
       double p = b.runs * 1.0 + b.fours * 1.0 + b.sixes * 2.0;
       if (b.runs >= 100) {
         p += 15.0;
       } else if (b.runs >= 50) {
         p += 10.0;
       }
-      points[b.playerId] = (points[b.playerId] ?? 0.0) + p;
+      batPts[b.playerId] = (batPts[b.playerId] ?? 0.0) + p;
+      runsMap[b.playerId] = (runsMap[b.playerId] ?? 0) + b.runs;
+      ballsMap[b.playerId] = (ballsMap[b.playerId] ?? 0) + b.balls;
     }
 
-    for (final bw in bowlingScorecards.where((c) => c.matchId == match.id)) {
-      names[bw.playerId] = bw.playerName;
-      final p = bw.wickets * 20.0 + bw.maidens * 5.0 + bw.dots * 0.5;
-      points[bw.playerId] = (points[bw.playerId] ?? 0.0) + p;
-    }
+    // 2. Delivery-level wicket order & fielding points
+    for (final d in deliveries.where((ev) => ev.matchId == matchId && !ev.isUndone && ev.isWicket)) {
+      final inn = inningsById[d.inningsId];
+      // Bowler wicket credit (exclude run-out / retired out)
+      if (d.dismissalType != DismissalType.runOut &&
+          d.dismissalType != DismissalType.retiredOut) {
+        registerPlayer(d.bowlerId, teamId: inn?.bowlingTeamId);
+        deliveryWicketsByBowler[d.bowlerId] = (deliveryWicketsByBowler[d.bowlerId] ?? 0) + 1;
 
-    if (points.isEmpty) return;
+        final dismissedId = d.dismissedPlayerId ?? d.strikerId;
+        final batIndex = battingOrderByInnings[d.inningsId]?[dismissedId];
+        if (batIndex != null && batIndex < 3) {
+          // Top order (#1 - #3)
+          bowlPts[d.bowlerId] = (bowlPts[d.bowlerId] ?? 0.0) + 45.0;
+          topWktsMap[d.bowlerId] = (topWktsMap[d.bowlerId] ?? 0) + 1;
+        } else if (batIndex != null && batIndex < 6) {
+          // Middle order (#4 - #6)
+          bowlPts[d.bowlerId] = (bowlPts[d.bowlerId] ?? 0.0) + 25.0;
+          midWktsMap[d.bowlerId] = (midWktsMap[d.bowlerId] ?? 0) + 1;
+        } else if (batIndex != null) {
+          // Lower order (#7 - #11)
+          bowlPts[d.bowlerId] = (bowlPts[d.bowlerId] ?? 0.0) + 10.0;
+          lowWktsMap[d.bowlerId] = (lowWktsMap[d.bowlerId] ?? 0) + 1;
+        } else {
+          // Fallback if batting order missing
+          bowlPts[d.bowlerId] = (bowlPts[d.bowlerId] ?? 0.0) + 25.0;
+          midWktsMap[d.bowlerId] = (midWktsMap[d.bowlerId] ?? 0) + 1;
+        }
+      }
 
-    // Slight tie-breaker bonus for players on the winning team
-    if (match.winnerId != null) {
-      for (final pid in points.keys.toList()) {
-        final pl = players.where((x) => x.id == pid).firstOrNull;
-        if (pl != null && pl.teamId == match.winnerId) {
-          points[pid] = points[pid]! + 5.0;
+      // Fielding points
+      final fielderId = d.fielderId;
+      if (fielderId != null &&
+          fielderId.isNotEmpty &&
+          (d.dismissalType == DismissalType.caught ||
+              d.dismissalType == DismissalType.stumped ||
+              d.dismissalType == DismissalType.runOut)) {
+        registerPlayer(fielderId, teamId: inn?.bowlingTeamId);
+        fieldPts[fielderId] = (fieldPts[fielderId] ?? 0.0) + 10.0;
+        if (d.dismissalType == DismissalType.caught) {
+          catchesMap[fielderId] = (catchesMap[fielderId] ?? 0) + 1;
         }
       }
     }
 
-    String? bestId;
-    double bestScore = -1.0;
-    points.forEach((pid, score) {
-      if (score > bestScore) {
-        bestScore = score;
-        bestId = pid;
-      }
-    });
+    // 3. Bowling scorecard bonuses (maidens, dots, plus fallback for legacy wickets without deliveries)
+    for (final bw in bowlingScorecards.where((c) => c.matchId == matchId)) {
+      final inn = inningsById[bw.inningsId];
+      registerPlayer(bw.playerId, name: bw.playerName, teamId: inn?.bowlingTeamId);
+      wicketsMap[bw.playerId] = (wicketsMap[bw.playerId] ?? 0) + bw.wickets;
 
-    if (bestId != null) {
-      match.playerOfTheMatchId = bestId;
-      match.playerOfTheMatchName = names[bestId!] ??
-          players.where((p) => p.id == bestId).firstOrNull?.fullName;
+      final accounted = deliveryWicketsByBowler[bw.playerId] ?? 0;
+      final remainingWickets = bw.wickets > accounted ? bw.wickets - accounted : 0;
+      if (remainingWickets > 0) {
+        deliveryWicketsByBowler[bw.playerId] = accounted + remainingWickets;
+      }
+
+      final bonus = (remainingWickets * 20.0) + (bw.maidens * 5.0) + (bw.dots * 0.5);
+      bowlPts[bw.playerId] = (bowlPts[bw.playerId] ?? 0.0) + bonus;
     }
+
+    final teamA = getTeam(match.teamAId);
+    final teamB = getTeam(match.teamBId);
+
+    final List<MatchPlayerPointsEntry> entries = [];
+    for (final pid in playerNames.keys) {
+      final tid = playerTeamId[pid] ?? '';
+      String shortName = 'TM';
+      if (tid == match.teamAId && teamA != null) {
+        shortName = teamA.shortName;
+      } else if (tid == match.teamBId && teamB != null) {
+        shortName = teamB.shortName;
+      } else {
+        shortName = getTeam(tid)?.shortName ?? 'TM';
+      }
+
+      final bp = batPts[pid] ?? 0.0;
+      final bwp = bowlPts[pid] ?? 0.0;
+      final fp = fieldPts[pid] ?? 0.0;
+      final total = double.parse((bp + bwp + fp).toStringAsFixed(1));
+
+      entries.add(
+        MatchPlayerPointsEntry(
+          playerId: pid,
+          playerName: playerNames[pid] ?? 'Player',
+          teamId: tid,
+          teamShortName: shortName,
+          totalPoints: total,
+          battingPoints: double.parse(bp.toStringAsFixed(1)),
+          bowlingPoints: double.parse(bwp.toStringAsFixed(1)),
+          fieldingPoints: double.parse(fp.toStringAsFixed(1)),
+          runs: runsMap[pid] ?? 0,
+          balls: ballsMap[pid] ?? 0,
+          wickets: wicketsMap[pid] ?? 0,
+          topOrderWickets: topWktsMap[pid] ?? 0,
+          middleOrderWickets: midWktsMap[pid] ?? 0,
+          lowerOrderWickets: lowWktsMap[pid] ?? 0,
+          catches: catchesMap[pid] ?? 0,
+          isWinningTeam: match.winnerId != null && match.winnerId!.isNotEmpty && tid == match.winnerId,
+        ),
+      );
+    }
+
+    entries.sort((a, b) {
+      final cmp = b.totalPoints.compareTo(a.totalPoints);
+      if (cmp != 0) return cmp;
+      return b.runs.compareTo(a.runs);
+    });
+    return entries;
+  }
+
+  /// Automatically computes and assigns Man of the Match strictly from the winning team
+  void _assignManOfTheMatch(MatchModel match) {
+    if ((match.playerOfTheMatchName ?? '').trim().isNotEmpty) return;
+
+    final entries = getMatchPlayerPoints(match.id);
+    if (entries.isEmpty) return;
+
+    MatchPlayerPointsEntry? winnerPick;
+    if (match.winnerId != null && match.winnerId!.isNotEmpty) {
+      winnerPick = entries.where((e) => e.isWinningTeam).firstOrNull;
+    }
+    winnerPick ??= entries.first;
+
+    match.playerOfTheMatchId = winnerPick.playerId;
+    match.playerOfTheMatchName = winnerPick.playerName;
   }
 
   void swapEnds(String inningsId) {

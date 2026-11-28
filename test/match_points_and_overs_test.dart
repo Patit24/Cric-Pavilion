@@ -1,0 +1,217 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:cricket_app/models/models.dart';
+import 'package:cricket_app/services/mock_database.dart';
+
+void main() {
+  group('Match Overs Override, Top-Order Wicket Points & Winning-Team MOTM', () {
+    test('startMatchWithToss allows overriding tournament match overs before start', () {
+      final db = MockDatabase();
+      final match = MatchModel(
+        id: 'm_ov_test',
+        tournamentId: 't_1',
+        stage: 'League Match',
+        teamAId: 'ta',
+        teamBId: 'tb',
+        venue: 'Test Ground',
+        dateTime: DateTime.now(),
+        overs: 10,
+      );
+      db.matches.add(match);
+
+      db.startMatchWithToss(
+        matchId: match.id,
+        tossWonBy: 'ta',
+        tossDecision: 'bat',
+        strikerId: 'pa1',
+        nonStrikerId: 'pa2',
+        bowlerId: 'pb1',
+        overs: 7,
+      );
+
+      expect(match.overs, 7);
+      expect(match.status, MatchStatus.live);
+    });
+
+    test('3 top-order wickets always score more points than 5 lower-order wickets', () {
+      final db = MockDatabase();
+      final match = MatchModel(
+        id: 'm_pts_test',
+        tournamentId: 'standalone',
+        stage: 'Points Test',
+        teamAId: 't_a',
+        teamBId: 't_b',
+        venue: 'Test Ground',
+        dateTime: DateTime.now(),
+        overs: 10,
+        status: MatchStatus.completed,
+        winnerId: 't_b',
+        winMargin: '5 wickets',
+      );
+      db.matches.add(match);
+      db.teams.addAll([
+        Team(id: 't_a', tournamentId: 'standalone', name: 'Alpha', shortName: 'ALP', uniqueTeamCode: 'A1', passcode: '1234', ownerMobileNumber: '9000000001', ownerName: 'Owner A', primaryColor: const Color(0xFF000000), logoUrl: '', maxPurse: 1000, purseRemaining: 1000, squadCount: 11),
+        Team(id: 't_b', tournamentId: 'standalone', name: 'Beta', shortName: 'BET', uniqueTeamCode: 'B1', passcode: '1234', ownerMobileNumber: '9000000002', ownerName: 'Owner B', primaryColor: const Color(0xFF000000), logoUrl: '', maxPurse: 1000, purseRemaining: 1000, squadCount: 11),
+      ]);
+
+      final inn = Innings(
+        id: 'inn_pts_1',
+        matchId: 'm_pts_test',
+        inningsNumber: 1,
+        battingTeamId: 't_a',
+        bowlingTeamId: 't_b',
+      );
+      db.inningsList.add(inn);
+
+      // 11 batters in exact batting order (#1..#11)
+      for (int i = 1; i <= 11; i++) {
+        db.battingScorecards.add(
+          BattingScorecard(
+            id: 'bat_$i',
+            matchId: 'm_pts_test',
+            inningsId: 'inn_pts_1',
+            playerId: 'bat_p$i',
+            playerName: 'Batter $i',
+          ),
+        );
+      }
+
+      // Bowler 1 takes 3 top-order wickets (#1, #2, #3)
+      // Bowler 2 takes 5 lower-order wickets (#7, #8, #9, #10, #11)
+      db.bowlingScorecards.addAll([
+        BowlingScorecard(
+          id: 'bw_top',
+          matchId: 'm_pts_test',
+          inningsId: 'inn_pts_1',
+          playerId: 'bowl_top',
+          playerName: 'Top Wicket Bowler',
+          wickets: 3,
+        ),
+        BowlingScorecard(
+          id: 'bw_low',
+          matchId: 'm_pts_test',
+          inningsId: 'inn_pts_1',
+          playerId: 'bowl_low',
+          playerName: 'Lower Wicket Bowler',
+          wickets: 5,
+          maidens: 2,
+          dots: 12,
+        ),
+      ]);
+
+      for (int i = 1; i <= 3; i++) {
+        db.deliveries.add(
+          Delivery(
+            id: 'd_top_$i',
+            matchId: 'm_pts_test',
+            inningsId: 'inn_pts_1',
+            overNumber: 1,
+            ballInOver: i,
+            strikerId: 'bat_p$i',
+            nonStrikerId: 'bat_p2',
+            bowlerId: 'bowl_top',
+            isWicket: true,
+            dismissalType: DismissalType.bowled,
+            dismissedPlayerId: 'bat_p$i',
+            commentaryText: 'Wicket',
+            deliverySequence: i,
+            timestamp: DateTime.now(),
+          ),
+        );
+      }
+      for (int i = 7; i <= 11; i++) {
+        db.deliveries.add(
+          Delivery(
+            id: 'd_low_$i',
+            matchId: 'm_pts_test',
+            inningsId: 'inn_pts_1',
+            overNumber: 5,
+            ballInOver: i - 6,
+            strikerId: 'bat_p$i',
+            nonStrikerId: 'bat_p8',
+            bowlerId: 'bowl_low',
+            isWicket: true,
+            dismissalType: DismissalType.bowled,
+            dismissedPlayerId: 'bat_p$i',
+            commentaryText: 'Wicket',
+            deliverySequence: i,
+            timestamp: DateTime.now(),
+          ),
+        );
+      }
+
+      final pts = db.getMatchPlayerPoints('m_pts_test');
+      final topBowler = pts.firstWhere((e) => e.playerId == 'bowl_top');
+      final lowBowler = pts.firstWhere((e) => e.playerId == 'bowl_low');
+
+      expect(topBowler.topOrderWickets, 3);
+      expect(lowBowler.lowerOrderWickets, 5);
+      expect(topBowler.totalPoints, greaterThan(lowBowler.totalPoints));
+    });
+
+    test('Man of the Match is always selected from the winning team', () {
+      final db = MockDatabase();
+      final inn1 = Innings(
+        id: 'inn_motm_1',
+        matchId: 'm_motm_test',
+        inningsNumber: 1,
+        battingTeamId: 't_lose',
+        bowlingTeamId: 't_win',
+      );
+      final m = MatchModel(
+        id: 'm_motm_test',
+        tournamentId: 'standalone',
+        stage: 'MOTM Test',
+        teamAId: 't_lose',
+        teamBId: 't_win',
+        venue: 'Eden Gardens',
+        dateTime: DateTime.now(),
+        overs: 10,
+      );
+      db.matches.add(m);
+      final inn2 = Innings(
+        id: 'inn_motm_2',
+        matchId: 'm_motm_test',
+        inningsNumber: 2,
+        battingTeamId: 't_win',
+        bowlingTeamId: 't_lose',
+        totalRuns: 130,
+        targetRuns: 125,
+      );
+      db.inningsList.addAll([inn1, inn2]);
+
+      // Losing team A batter scores 120 runs (huge points)
+      db.battingScorecards.add(
+        BattingScorecard(
+          id: 'bat_lose_star',
+          matchId: 'm_motm_test',
+          inningsId: 'inn_motm_1',
+          playerId: 'lose_star',
+          playerName: 'Losing Star',
+          runs: 120,
+          balls: 50,
+          fours: 10,
+          sixes: 8,
+        ),
+      );
+      // Winning team B bowler takes 1 wicket (fewer points, but on winning team)
+      db.bowlingScorecards.add(
+        BowlingScorecard(
+          id: 'bw_win_hero',
+          matchId: 'm_motm_test',
+          inningsId: 'inn_motm_1',
+          playerId: 'win_hero',
+          playerName: 'Winning Hero',
+          wickets: 1,
+        ),
+      );
+
+      db.endInningsEarly(inn2.id);
+
+      expect(m.status, MatchStatus.completed);
+      expect(m.winnerId, 't_win');
+      expect(m.playerOfTheMatchId, 'win_hero');
+      expect(m.playerOfTheMatchName, 'Winning Hero');
+    });
+  });
+}

@@ -9,6 +9,7 @@ import '../../services/mock_database.dart';
 import '../../theme/neo_glass_theme.dart';
 import '../../utils/web_share_helper.dart';
 import '../../widgets/app_animations.dart';
+import '../../widgets/match_player_points_card.dart';
 
 /// Public Read-Only Live Match Centre (Cricbuzz / CricHeroes style).
 /// Completely separate from ScorerScreen — never exposes scoring, edit, or admin controls.
@@ -566,6 +567,10 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
           _buildBattingAndBowlingCards(db, activeInn),
           const SizedBox(height: 12),
           _buildRecentBallsCard(activeDeliveries),
+          if (match.status == MatchStatus.completed) ...[
+            const SizedBox(height: 12),
+            MatchPlayerPointsCard(match: match, db: db),
+          ],
         ] else
           _buildUpcomingPreviewCard(match, teamA, teamB),
       ],

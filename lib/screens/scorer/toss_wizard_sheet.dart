@@ -371,6 +371,11 @@ class _TossWizardSheetState extends State<TossWizardSheet> {
                 '3. Overs per Innings (Both Teams)',
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: GlassTokens.inkPrimary),
               ),
+              const SizedBox(height: 2),
+              Text(
+                'Default is ${widget.match.overs} ov — increase or decrease before starting the match',
+                style: const TextStyle(fontSize: 11, color: GlassTokens.inkSecondary),
+              ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
