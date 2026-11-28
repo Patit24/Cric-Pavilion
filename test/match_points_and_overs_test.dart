@@ -213,5 +213,39 @@ void main() {
       expect(m.playerOfTheMatchId, 'win_hero');
       expect(m.playerOfTheMatchName, 'Winning Hero');
     });
+
+    test('getTournamentStandings computes ICC Net Run Rate accurately', () {
+      final db = MockDatabase();
+      db.teams.addAll([
+        Team(id: 'tk', tournamentId: 't_nrr', name: 'Kolkata', shortName: 'KOL', uniqueTeamCode: 'K1', passcode: '1234', ownerMobileNumber: '9000000010', ownerName: 'Owner', primaryColor: const Color(0xFF000000), logoUrl: '', maxPurse: 1000, purseRemaining: 1000, squadCount: 11),
+        Team(id: 'tb', tournamentId: 't_nrr', name: 'Barasat', shortName: 'BT', uniqueTeamCode: 'B1', passcode: '1234', ownerMobileNumber: '9000000011', ownerName: 'Owner', primaryColor: const Color(0xFF000000), logoUrl: '', maxPurse: 1000, purseRemaining: 1000, squadCount: 11),
+      ]);
+      db.matches.add(
+        MatchModel(
+          id: 'm_nrr_1',
+          tournamentId: 't_nrr',
+          stage: 'League 1',
+          teamAId: 'tk',
+          teamBId: 'tb',
+          venue: 'Test',
+          dateTime: DateTime.now(),
+          overs: 2,
+          status: MatchStatus.completed,
+          winnerId: 'tk',
+          winMargin: '9 runs',
+        ),
+      );
+      db.inningsList.addAll([
+        Innings(id: 'inn_nrr_1', matchId: 'm_nrr_1', inningsNumber: 1, battingTeamId: 'tk', bowlingTeamId: 'tb', totalRuns: 63, legalBalls: 12),
+        Innings(id: 'inn_nrr_2', matchId: 'm_nrr_1', inningsNumber: 2, battingTeamId: 'tb', bowlingTeamId: 'tk', totalRuns: 54, legalBalls: 12),
+      ]);
+
+      final standings = db.getTournamentStandings('t_nrr');
+      final kol = standings.firstWhere((s) => s.teamId == 'tk');
+      final bar = standings.firstWhere((s) => s.teamId == 'tb');
+
+      expect(kol.netRunRate, 4.500);
+      expect(bar.netRunRate, -4.500);
+    });
   });
 }

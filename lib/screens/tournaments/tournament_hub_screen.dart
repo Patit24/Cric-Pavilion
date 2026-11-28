@@ -1456,7 +1456,23 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                       Expanded(flex: 1, child: Text('${s.won}', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF34D399), fontSize: 11, fontWeight: FontWeight.bold))),
                       Expanded(flex: 1, child: Text('${s.lost}', textAlign: TextAlign.center, style: const TextStyle(color: Colors.redAccent, fontSize: 11))),
                       Expanded(flex: 2, child: Text('${s.points}', textAlign: TextAlign.center, style: const TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.bold))),
-                      Expanded(flex: 2, child: Text(s.netRunRate.toStringAsFixed(3), textAlign: TextAlign.right, style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 11))),
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          s.netRunRate > 0
+                              ? '+${s.netRunRate.toStringAsFixed(3)}'
+                              : s.netRunRate.toStringAsFixed(3),
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                            color: s.netRunRate > 0
+                                ? const Color(0xFF047857)
+                                : (s.netRunRate < 0 ? const Color(0xFFDC2626) : GlassTokens.inkSecondary),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 );

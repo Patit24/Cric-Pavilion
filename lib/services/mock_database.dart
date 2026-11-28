@@ -6713,13 +6713,37 @@ class MockDatabase extends ChangeNotifier {
 
       int won = 0;
       int lost = 0;
+      int runsFor = 0;
+      double oversFor = 0.0;
+      int runsAgainst = 0;
+      double oversAgainst = 0.0;
+
       for (final m in completed) {
         if (m.winnerId == t.id) {
           won++;
         } else if (m.winnerId != null && m.winnerId!.isNotEmpty) {
           lost++;
         }
+
+        final matchInns = inningsList.where((i) => i.matchId == m.id).toList();
+        for (final inn in matchInns) {
+          // ICC NRR rule: if a team is all out (10 wickets), count full match overs quota
+          final effectiveOvers = (inn.wickets >= 10 && m.overs > 0)
+              ? m.overs.toDouble()
+              : (inn.legalBalls / 6.0);
+          if (inn.battingTeamId == t.id) {
+            runsFor += inn.totalRuns;
+            oversFor += effectiveOvers;
+          } else if (inn.bowlingTeamId == t.id) {
+            runsAgainst += inn.totalRuns;
+            oversAgainst += effectiveOvers;
+          }
+        }
       }
+
+      final forRate = oversFor > 0 ? (runsFor / oversFor) : 0.0;
+      final againstRate = oversAgainst > 0 ? (runsAgainst / oversAgainst) : 0.0;
+      final nrr = (oversFor > 0 || oversAgainst > 0) ? (forRate - againstRate) : 0.0;
 
       list.add(
         TournamentStanding(
@@ -6731,7 +6755,7 @@ class MockDatabase extends ChangeNotifier {
           won: won,
           lost: lost,
           points: won * 2,
-          netRunRate: 0.0,
+          netRunRate: double.parse(nrr.toStringAsFixed(3)),
         ),
       );
     }
