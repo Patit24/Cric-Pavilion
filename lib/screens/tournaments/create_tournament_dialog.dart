@@ -858,7 +858,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
             children: [
               Icon(Icons.flash_on, color: Color(0xFF059669), size: 16),
               SizedBox(width: 8),
-              Text('All-Rounder', style: TextStyle(color: Colors.white, fontSize: 12)),
+              Text('All-Rounder', style: TextStyle(color: GlassTokens.inkPrimary, fontSize: 12)),
             ],
           ),
         ),
