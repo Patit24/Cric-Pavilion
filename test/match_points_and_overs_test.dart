@@ -33,7 +33,7 @@ void main() {
       expect(match.status, MatchStatus.live);
     });
 
-    test('3 top-order wickets always score more points than 5 lower-order wickets', () {
+    test('3 top-order wickets points equal 5 lower-order wickets', () {
       final db = MockDatabase();
       final match = MatchModel(
         id: 'm_pts_test',
@@ -94,8 +94,6 @@ void main() {
           playerId: 'bowl_low',
           playerName: 'Lower Wicket Bowler',
           wickets: 5,
-          maidens: 2,
-          dots: 12,
         ),
       ]);
 
@@ -146,7 +144,9 @@ void main() {
 
       expect(topBowler.topOrderWickets, 3);
       expect(lowBowler.lowerOrderWickets, 5);
-      expect(topBowler.totalPoints, greaterThan(lowBowler.totalPoints));
+      expect(topBowler.bowlingPoints, 75.0);
+      expect(lowBowler.bowlingPoints, 75.0);
+      expect(topBowler.totalPoints, lowBowler.totalPoints);
     });
 
     test('Man of the Match is always selected from the winning team', () {

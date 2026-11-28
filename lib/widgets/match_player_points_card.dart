@@ -61,7 +61,7 @@ class MatchPlayerPointsCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'Top-order wkts (45 pts) > Middle (25) > Lower (10)',
+                      'Top-order wkts (25 pts) > Middle (20) > Lower (15)',
                       style: TextStyle(
                         color: GlassTokens.inkSecondary,
                         fontSize: 10,

@@ -3033,9 +3033,9 @@ class MockDatabase extends ChangeNotifier {
   }
 
   /// Computes per-player match points across both teams.
-  /// Top-order wickets (#1-#3 = 45 pts) always outweigh middle-order (#4-#6 = 25 pts)
-  /// and lower-order (#7+ = 10 pts), so 3 top-order wickets always score higher
-  /// than 5 lower-order wickets.
+  /// Top-order wickets (#1-#3 = 25 pts), middle-order (#4-#6 = 20 pts),
+  /// lower-order (#7+ = 15 pts), so 3 top-order wickets (75 pts) equal
+  /// 5 lower-order wickets (75 pts).
   List<MatchPlayerPointsEntry> getMatchPlayerPoints(String matchId) {
     final match = matches.where((m) => m.id == matchId).firstOrNull;
     if (match == null) return [];
@@ -3128,20 +3128,20 @@ class MockDatabase extends ChangeNotifier {
         final dismissedId = d.dismissedPlayerId ?? d.strikerId;
         final batIndex = battingOrderByInnings[d.inningsId]?[dismissedId];
         if (batIndex != null && batIndex < 3) {
-          // Top order (#1 - #3)
-          bowlPts[d.bowlerId] = (bowlPts[d.bowlerId] ?? 0.0) + 45.0;
+          // Top order (#1 - #3): 3 * 25 = 75 pts
+          bowlPts[d.bowlerId] = (bowlPts[d.bowlerId] ?? 0.0) + 25.0;
           topWktsMap[d.bowlerId] = (topWktsMap[d.bowlerId] ?? 0) + 1;
         } else if (batIndex != null && batIndex < 6) {
           // Middle order (#4 - #6)
-          bowlPts[d.bowlerId] = (bowlPts[d.bowlerId] ?? 0.0) + 25.0;
+          bowlPts[d.bowlerId] = (bowlPts[d.bowlerId] ?? 0.0) + 20.0;
           midWktsMap[d.bowlerId] = (midWktsMap[d.bowlerId] ?? 0) + 1;
         } else if (batIndex != null) {
-          // Lower order (#7 - #11)
-          bowlPts[d.bowlerId] = (bowlPts[d.bowlerId] ?? 0.0) + 10.0;
+          // Lower order (#7 - #11): 5 * 15 = 75 pts
+          bowlPts[d.bowlerId] = (bowlPts[d.bowlerId] ?? 0.0) + 15.0;
           lowWktsMap[d.bowlerId] = (lowWktsMap[d.bowlerId] ?? 0) + 1;
         } else {
           // Fallback if batting order missing
-          bowlPts[d.bowlerId] = (bowlPts[d.bowlerId] ?? 0.0) + 25.0;
+          bowlPts[d.bowlerId] = (bowlPts[d.bowlerId] ?? 0.0) + 20.0;
           midWktsMap[d.bowlerId] = (midWktsMap[d.bowlerId] ?? 0) + 1;
         }
       }
