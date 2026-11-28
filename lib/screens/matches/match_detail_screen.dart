@@ -87,7 +87,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
         ? '${tournament.name} • '
         : '';
     final shareText =
-        '🏏 $tournPart${teamA.name} vs ${teamB.name}$scorePart — Watch live ball-by-ball on CricPavilion Pro: $url';
+        '🏏 $tournPart${teamA.name} vs ${teamB.name}$scorePart — Watch live ball-by-ball on CricBeat: $url';
 
     final usedNative = await tryNativeWebShare(
       title: '${teamA.name} vs ${teamB.name} • Live Match Centre',
@@ -222,7 +222,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
 
     if (kIsWeb) {
       final tName = tournament != null ? ' • ${tournament.shortName}' : '';
-      setWebDocumentTitle('${teamA.shortName} vs ${teamB.shortName}$tName • CricPavilion Live');
+      setWebDocumentTitle('${teamA.shortName} vs ${teamB.shortName}$tName • CricBeat Live');
     }
 
     final matchInnings = db.inningsList.where((i) => i.matchId == match.id).toList()
@@ -267,7 +267,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    tournament != null ? tournament.name : 'CricPavilion Match Centre',
+                    tournament != null ? tournament.name : 'CricBeat Match Centre',
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w800,

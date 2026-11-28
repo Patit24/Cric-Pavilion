@@ -6,6 +6,7 @@ import '../../services/mock_database.dart';
 import '../../theme/neo_glass_theme.dart';
 import '../../widgets/role_switcher_chip.dart';
 import '../../widgets/app_animations.dart';
+import '../../widgets/cricbeat_logo.dart';
 import 'scorer/scorer_screen.dart';
 import 'scorer/full_scorecard_dialog.dart';
 import 'tournaments/create_tournament_dialog.dart';
@@ -103,38 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: GlassNavbar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-              decoration: BoxDecoration(
-                gradient: GlassTokens.accentGradient,
-                borderRadius: BorderRadius.circular(8),
-                boxShadow: GlassTokens.softShadow(glow: GlassTokens.electricBlue),
-              ),
-              child: const Text(
-                'CRICPAVILION',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.2,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            const Text(
-              'PRO',
-              style: TextStyle(
-                color: GlassTokens.indigo,
-                fontSize: 11,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1,
-              ),
-            ),
-          ],
-        ),
+        title: const CricBeatLogo(height: 28, onEmeraldBadge: true),
         actions: [
           // Multi-Device Cloud Sync
           IconButton(
@@ -1027,7 +997,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 _buildEmptySearchResultsCard(context, searchQuery)
               else if (liveAuction == null)
                 _buildEmptyStateCard(
-                  title: 'Welcome to CricPavilion Pro',
+                  title: 'Welcome to CricBeat',
                   subtitle: 'No live matches or auctions at this moment. Match results and active auctions will appear here automatically.',
                   actionLabel: 'Organize Match / Tournament',
                   onAction: () => OrganizeHubModal.show(context),

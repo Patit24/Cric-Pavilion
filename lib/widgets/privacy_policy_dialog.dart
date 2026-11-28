@@ -65,7 +65,7 @@ class PrivacyPolicyDialog extends StatelessWidget {
                     children: [
                       _buildSectionTitle('1. Overview & Transparency'),
                       _buildParagraph(
-                        'CricPavilion ("we", "our", or "us") respects your privacy and is committed to protecting your personal data in accordance with Google Play Developer Program Policies. This privacy policy describes how we collect, store, and protect your information.',
+                        'CricBeat ("we", "our", or "us") respects your privacy and is committed to protecting your personal data in accordance with Google Play Developer Program Policies. This privacy policy describes how we collect, store, and protect your information.',
                       ),
                       const SizedBox(height: 14),
 

@@ -655,7 +655,7 @@ class _AddExistingPlayerDialogState extends State<AddExistingPlayerDialog> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        '📱 Once this match is scored, the player can log into Cricpavilion using their mobile number (+91 ${_mobileController.text.trim().isNotEmpty ? _mobileController.text.trim() : "XXXXXXXXXX"}) or Google to watch match results, full scorecards, and track their personal career stats.',
+                        '📱 Once this match is scored, the player can log into CricBeat using their mobile number (+91 ${_mobileController.text.trim().isNotEmpty ? _mobileController.text.trim() : "XXXXXXXXXX"}) or Google to watch match results, full scorecards, and track their personal career stats.',
                         style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 10.5, height: 1.35),
                       ),
                     ),

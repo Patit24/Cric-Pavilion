@@ -21,6 +21,7 @@ import 'widgets/organize_hub_modal.dart';
 import 'widgets/auth_modal_dialog.dart';
 import 'widgets/account_auth_pill.dart';
 import 'widgets/privacy_policy_dialog.dart';
+import 'widgets/cricbeat_logo.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -107,7 +108,7 @@ class CricPavilionApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'CricPavilion Pro',
+      title: 'CricBeat',
       debugShowCheckedModeBanner: false,
       theme: NeoGlassTheme.themeData,
       onGenerateRoute: (settings) {
@@ -323,33 +324,25 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  const Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          gradient: GlassTokens.accentGradient,
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: GlassTokens.softShadow(glow: GlassTokens.electricBlue),
-                        ),
-                        child: const Icon(Icons.sports_cricket, color: Colors.white, size: 22),
-                      ),
-                      const SizedBox(width: 12),
-                      const Column(
+                      CricBeatBallMark(size: 40),
+                      SizedBox(width: 12),
+                      Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'CricPavilion Pro',
+                            'CricBeat',
                             style: TextStyle(
                               color: GlassTokens.inkPrimary,
-                              fontSize: 16,
+                              fontSize: 17,
                               fontWeight: FontWeight.w900,
-                              letterSpacing: 0.3,
+                              letterSpacing: -0.2,
                             ),
                           ),
                           Text(
-                            'Public Cricket & Auction Platform',
-                            style: TextStyle(color: GlassTokens.electricBlue, fontSize: 10.5, fontWeight: FontWeight.w700),
+                            'Live Cricket & Tournament Platform',
+                            style: TextStyle(color: Color(0xFF009270), fontSize: 10.5, fontWeight: FontWeight.w700),
                           ),
                         ],
                       ),

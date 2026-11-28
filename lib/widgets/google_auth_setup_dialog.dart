@@ -144,7 +144,7 @@ class _GoogleAuthSetupDialogState extends State<GoogleAuthSetupDialog> {
     final otpAuthUri = TotpService.generateOtpAuthUri(
       email: widget.user.email,
       secret: _secret,
-      issuer: 'CricPavilion',
+      issuer: 'CricBeat',
     );
 
     return NeoGlassDialog(
@@ -326,7 +326,7 @@ class _GoogleAuthSetupDialogState extends State<GoogleAuthSetupDialog> {
                 children: [
                   const Text('Account Name:', style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 11)),
                   Text(
-                    'CricPavilion (${widget.user.email})',
+                    'CricBeat (${widget.user.email})',
                     style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 11, fontWeight: FontWeight.bold),
                   ),
                 ],

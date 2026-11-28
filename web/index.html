@@ -5,26 +5,26 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="CricPavilion Pro - Live Cricket Match Centre, Real-Time Ball-by-Ball Scoring & Tournament Management">
+  <meta name="description" content="CricBeat - Live Cricket Match Centre, Real-Time Ball-by-Ball Scoring & Tournament Management">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="CricPavilion Pro">
-  <meta property="og:title" content="CricPavilion Pro • Live Cricket Match Centre">
-  <meta property="og:description" content="Watch real-time ball-by-ball cricket live scores, commentary, and full scorecards on CricPavilion Pro.">
+  <meta property="og:site_name" content="CricBeat">
+  <meta property="og:title" content="CricBeat • Live Cricket Match Centre">
+  <meta property="og:description" content="Watch real-time ball-by-ball cricket live scores, commentary, and full scorecards on CricBeat.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="CricPavilion Pro • Live Cricket Match Centre">
+  <meta name="twitter:title" content="CricBeat • Live Cricket Match Centre">
   <meta name="twitter:description" content="Watch real-time ball-by-ball cricket live scores, commentary, and full scorecards.">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="CricPavilion">
-  <meta name="theme-color" content="#F5F8FC">
+  <meta name="apple-mobile-web-app-title" content="CricBeat">
+  <meta name="theme-color" content="#009270">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>CricPavilion Pro - Cricket Platform</title>
+  <title>CricBeat - Live Cricket Platform</title>
   <link rel="manifest" href="manifest.json">
 
   <style>
@@ -84,9 +84,22 @@
 </head>
 <body>
   <div id="loading-splash">
-    <div class="brand-title">CRICPAVILION</div>
-    <div class="spinner"></div>
-    <div class="loading-text">Loading Cricket Platform...</div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;">
+      <svg width="38" height="38" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="cbGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#009270"/>
+            <stop offset="100%" stop-color="#059669"/>
+          </linearGradient>
+        </defs>
+        <circle cx="20" cy="20" r="20" fill="url(#cbGrad)"/>
+        <path d="M 8 23 A 18 18 0 0 1 23 8" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="2" stroke-dasharray="3 2.5" stroke-linecap="round"/>
+        <text x="20" y="25" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-weight="900" font-size="16" font-style="italic">cb</text>
+      </svg>
+      <div class="brand-title" style="margin-bottom:0;background:linear-gradient(135deg,#17233C 0%,#009270 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">CricBeat</div>
+    </div>
+    <div class="spinner" style="border-top-color:#009270;"></div>
+    <div class="loading-text">Loading Live Cricket...</div>
   </div>
 
   <div id="recaptcha-container"></div>

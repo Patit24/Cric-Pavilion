@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import '../widgets/cricbeat_logo.dart';
 
 /// 2026 Light Glassmorphism Design Tokens (Apple Vision Pro / Modern Fintech / Sports)
 class GlassTokens {
@@ -594,32 +595,10 @@ class GlassSidebar extends StatelessWidget {
                   mainAxisAlignment: collapsed ? MainAxisAlignment.center : MainAxisAlignment.spaceBetween,
                   children: [
                     if (!collapsed)
-                      Expanded(
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 30,
-                              height: 30,
-                              decoration: BoxDecoration(
-                                gradient: GlassTokens.accentGradient,
-                                borderRadius: BorderRadius.circular(9),
-                              ),
-                              child: const Icon(Icons.sports_cricket, color: Colors.white, size: 17),
-                            ),
-                            const SizedBox(width: 9),
-                            const Flexible(
-                              child: Text(
-                                'CricPavilion',
-                                style: TextStyle(
-                                  color: GlassTokens.inkPrimary,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: -0.3,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
+                      const Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: CricBeatLogo(height: 28),
                         ),
                       ),
                     IconButton(
