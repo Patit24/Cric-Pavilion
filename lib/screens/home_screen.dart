@@ -1699,7 +1699,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildUpcomingFixtureCard(BuildContext context, MockDatabase db, MatchModel m) {
     final teamA = db.getTeam(m.teamAId) ?? MockDatabase.emptyTeam;
     final teamB = db.getTeam(m.teamBId) ?? MockDatabase.emptyTeam;
+    final tourn = db.tournaments.where((t) => t.id == m.tournamentId).firstOrNull;
     final canScore = db.isScoringUnlockedForMatch(m.id);
+    final dateStr = DateFormat('EEE, d MMM y • h:mm a').format(m.dateTime);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -1718,7 +1720,24 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(m.stage, style: const TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.w700)),
+              Expanded(
+                child: Row(
+                  children: [
+                    if (tourn != null) ...[
+                      const Icon(Icons.emoji_events_outlined, size: 13, color: Color(0xFF047857)),
+                      const SizedBox(width: 5),
+                    ],
+                    Expanded(
+                      child: Text(
+                        tourn != null ? '${tourn.name} • ${m.stage}' : m.stage,
+                        style: const TextStyle(color: Color(0xFF334155), fontSize: 11.5, fontWeight: FontWeight.w700),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
@@ -1730,10 +1749,44 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Text('${teamA.name} vs ${teamB.name}', style: const TextStyle(color: Color(0xFF0F172A), fontSize: 14.5, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 2),
-          Text('${m.venue} • ${m.overs} Overs Format', style: const TextStyle(color: Color(0xFF64748B), fontSize: 11.5)),
+          const SizedBox(height: 8),
+          Text('${teamA.name} vs ${teamB.name}', style: const TextStyle(color: Color(0xFF0F172A), fontSize: 15, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 5),
+          Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.location_on_outlined, size: 12.5, color: Color(0xFF64748B)),
+                  const SizedBox(width: 4),
+                  Text(
+                    tourn != null && tourn.location.isNotEmpty && tourn.location != m.venue
+                        ? '${m.venue} (${tourn.location})'
+                        : m.venue,
+                    style: const TextStyle(color: Color(0xFF64748B), fontSize: 11.5, fontWeight: FontWeight.w500),
+                  ),
+                ],
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.sports_cricket_outlined, size: 12.5, color: Color(0xFF64748B)),
+                  const SizedBox(width: 4),
+                  Text('${m.overs} Overs Format', style: const TextStyle(color: Color(0xFF64748B), fontSize: 11.5, fontWeight: FontWeight.w600)),
+                ],
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.schedule, size: 12.5, color: Color(0xFF64748B)),
+                  const SizedBox(width: 4),
+                  Text(dateStr, style: const TextStyle(color: Color(0xFF64748B), fontSize: 11.5)),
+                ],
+              ),
+            ],
+          ),
           const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
