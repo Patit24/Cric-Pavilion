@@ -6467,6 +6467,7 @@ class MockDatabase extends ChangeNotifier {
       final t = p != null ? teams.where((tm) => tm.id == p.teamId).firstOrNull : null;
 
       final totalWickets = pCards.fold<int>(0, (sum, c) => sum + c.wickets);
+      if (totalWickets <= 0) continue;
       final totalRunsConceded = pCards.fold<int>(0, (sum, c) => sum + c.runsConceded);
       final totalLegalBalls = pCards.fold<int>(0, (sum, c) => sum + c.legalBalls);
       final totalMaidens = pCards.fold<int>(0, (sum, c) => sum + c.maidens);
