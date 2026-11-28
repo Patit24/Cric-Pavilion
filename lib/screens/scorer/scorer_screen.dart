@@ -919,6 +919,24 @@ class _ScorerScreenState extends State<ScorerScreen> {
     bool isScorer,
   ) {
     final winner = db.teams.where((t) => t.id == match.winnerId).firstOrNull;
+    final isTournamentMatch = !match.isStandalone;
+    final tourn = isTournamentMatch
+        ? db.tournaments.where((t) => t.id == match.tournamentId).firstOrNull
+        : null;
+    final nextTournamentMatch = isTournamentMatch
+        ? db.matches
+            .where((m) =>
+                m.tournamentId == match.tournamentId &&
+                m.id != match.id &&
+                m.status != MatchStatus.completed)
+            .firstOrNull
+        : null;
+    final nextTeamA = nextTournamentMatch != null
+        ? db.getTeam(nextTournamentMatch.teamAId)
+        : null;
+    final nextTeamB = nextTournamentMatch != null
+        ? db.getTeam(nextTournamentMatch.teamBId)
+        : null;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
@@ -928,9 +946,42 @@ class _ScorerScreenState extends State<ScorerScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.emoji_events, size: 56, color: Color(0xFFF59E0B)),
-              const SizedBox(height: 12),
-              const Text('MATCH CONCLUDED', style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+              if (isTournamentMatch) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: GlassTokens.bgLightBlue,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: GlassTokens.electricBlue.withValues(alpha: 0.3)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.emoji_events_outlined, size: 14, color: GlassTokens.electricBlue),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          tourn != null ? '${tourn.name} • ${match.stage}' : match.stage,
+                          style: const TextStyle(
+                            color: GlassTokens.electricBlue,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ] else ...[
+                const Icon(Icons.emoji_events, size: 52, color: Color(0xFFF59E0B)),
+                const SizedBox(height: 10),
+              ],
+              Text(
+                isTournamentMatch ? 'TOURNAMENT MATCH CONCLUDED' : 'MATCH CONCLUDED',
+                style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2),
+              ),
               const SizedBox(height: 6),
               Text(
                 '${winner?.name ?? "Winner"} won by ${match.winMargin ?? "runs"}',
@@ -938,28 +989,10 @@ class _ScorerScreenState extends State<ScorerScreen> {
                 style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 20, fontWeight: FontWeight.w900),
               ),
               if ((match.playerOfTheMatchName ?? '').isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFEF3C7),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.5)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.emoji_events, size: 15, color: Color(0xFFB45309)),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Man of the Match: ${match.playerOfTheMatchName}',
-                        style: const TextStyle(color: Color(0xFF92400E), fontSize: 12, fontWeight: FontWeight.w800),
-                      ),
-                    ],
-                  ),
-                ),
+                const SizedBox(height: 14),
+                ManOfTheMatchSpotlightCard(match: match, db: db),
               ],
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
 
               // Innings Summaries
               if (inn1 != null)
@@ -1016,22 +1049,131 @@ class _ScorerScreenState extends State<ScorerScreen> {
                   ],
                 ],
               ),
-              const SizedBox(height: 16),
-              ElevatedButton.icon(
-                onPressed: () {
-                  showDialog(
-                    context: context,
-                    builder: (ctx) => CreateDirectMatchDialog(db: db),
-                  );
-                },
-                icon: const Icon(Icons.flash_on, color: Colors.black, size: 18),
-                label: const Text('CREATE ANOTHER QUICK MATCH', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 13)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF00F5A0),
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              const SizedBox(height: 18),
+
+              if (isTournamentMatch) ...[
+                // Dedicated Tournament Post-Match Next Fixture Card (never shows Quick Match)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xF5FFFFFF), Color(0xE8EAF2FF)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: GlassTokens.electricBlue.withValues(alpha: 0.3)),
+                    boxShadow: GlassTokens.softShadow(),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            nextTournamentMatch != null ? Icons.upcoming_rounded : Icons.emoji_events_rounded,
+                            size: 16,
+                            color: GlassTokens.electricBlue,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            nextTournamentMatch != null
+                                ? 'NEXT TOURNAMENT MATCH'
+                                : 'TOURNAMENT FIXTURES',
+                            style: const TextStyle(
+                              color: GlassTokens.electricBlue,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      if (nextTournamentMatch != null) ...[
+                        Text(
+                          '${nextTeamA?.name ?? "Team A"} vs ${nextTeamB?.name ?? "Team B"}',
+                          style: const TextStyle(
+                            color: GlassTokens.inkPrimary,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${nextTournamentMatch.stage} • ${nextTournamentMatch.venue} • ${nextTournamentMatch.overs} Overs',
+                          style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 11.5),
+                        ),
+                        const SizedBox(height: 12),
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            setState(() {
+                              selectedMatchId = nextTournamentMatch.id;
+                              selectedInningsNum = 1;
+                            });
+                          },
+                          icon: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 18),
+                          label: const Text(
+                            'START NEXT MATCH',
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: GlassTokens.electricBlue,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ] else ...[
+                        const Text(
+                          'All scheduled matches in this tournament are completed. Open the Tournament Hub to view standings or schedule a new match.',
+                          style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 11.5),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (ctx) => TournamentHubScreen(initialTournamentId: match.tournamentId),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.emoji_events_outlined, size: 15, color: GlassTokens.inkPrimary),
+                        label: const Text(
+                          'Open Tournament Hub',
+                          style: TextStyle(color: GlassTokens.inkPrimary, fontWeight: FontWeight.w700, fontSize: 12),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          side: const BorderSide(color: GlassTokens.glassHairline),
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ] else ...[
+                ElevatedButton.icon(
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (ctx) => CreateDirectMatchDialog(db: db),
+                    );
+                  },
+                  icon: const Icon(Icons.flash_on, color: Colors.black, size: 18),
+                  label: const Text('CREATE ANOTHER QUICK MATCH', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 13)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF00F5A0),
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

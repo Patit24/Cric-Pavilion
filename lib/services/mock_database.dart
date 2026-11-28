@@ -3032,6 +3032,33 @@ class MockDatabase extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Resolves the best available profile photo URL for a player, checking both
+  /// direct Player records and any linked registered UserAccount's player profile.
+  String resolvePlayerPhotoUrl(String? playerId, {String? playerName}) {
+    const fallback = 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=256';
+    if (playerId != null && playerId.isNotEmpty) {
+      final direct = players.where((p) => p.id == playerId).firstOrNull;
+      if (direct != null && direct.photoUrl.trim().isNotEmpty) {
+        return direct.photoUrl;
+      }
+      final linkedUser = users.where((u) => u.linkedPlayerId == playerId).firstOrNull;
+      if (linkedUser != null && (linkedUser.linkedPlayerId ?? '').isNotEmpty) {
+        final linkedPlayer = players.where((p) => p.id == linkedUser.linkedPlayerId).firstOrNull;
+        if (linkedPlayer != null && linkedPlayer.photoUrl.trim().isNotEmpty) {
+          return linkedPlayer.photoUrl;
+        }
+      }
+    }
+    if (playerName != null && playerName.trim().isNotEmpty) {
+      final lower = playerName.trim().toLowerCase();
+      final byName = players.where((p) => p.fullName.trim().toLowerCase() == lower).firstOrNull;
+      if (byName != null && byName.photoUrl.trim().isNotEmpty) {
+        return byName.photoUrl;
+      }
+    }
+    return fallback;
+  }
+
   /// Computes per-player match points across both teams.
   /// Top-order wickets (#1-#3 = 25 pts), middle-order (#4-#6 = 20 pts),
   /// lower-order (#7+ = 15 pts), so 3 top-order wickets (75 pts) equal

@@ -569,6 +569,8 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
           _buildRecentBallsCard(activeDeliveries),
           if (match.status == MatchStatus.completed) ...[
             const SizedBox(height: 12),
+            ManOfTheMatchSpotlightCard(match: match, db: db),
+            const SizedBox(height: 12),
             MatchPlayerPointsCard(match: match, db: db),
           ],
         ] else
