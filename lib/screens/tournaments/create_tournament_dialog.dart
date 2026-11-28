@@ -692,13 +692,13 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: GlassTokens.inkPrimary,
+                  color: GlassTokens.bgIcyWhite,
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: GlassTokens.glassHairline),
                 ),
                 child: const Text(
                   'Example:\n1. Rohit Sharma - 9876543201 (Batter)\n2. Jasprit Bumrah - 9876543202 (Bowler)\n3. KL Rahul - 9876543203 (WK)',
-                  style: TextStyle(color: GlassTokens.inkMuted, fontSize: 10, fontFamily: 'monospace'),
+                  style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 10, fontFamily: 'monospace'),
                 ),
               ),
               const SizedBox(height: 12),
@@ -1227,7 +1227,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
                   padding: const EdgeInsets.all(20),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: GlassTokens.inkPrimary,
+                    color: Colors.white,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: GlassTokens.glassHairline),
                   ),
@@ -1306,9 +1306,9 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
                     return Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: GlassTokens.inkPrimary,
+                        color: Colors.white,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: GlassTokens.inkPrimary.withValues(alpha: 0.1)),
+                        border: Border.all(color: GlassTokens.glassHairline),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1669,7 +1669,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: GlassTokens.inkPrimary,
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: GlassTokens.glassHairline),
                 ),
@@ -1684,11 +1684,11 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
                           decoration: BoxDecoration(
                             color: GlassTokens.bgLightBlue,
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: const Color(0xFF00D9F5).withValues(alpha: 0.5)),
+                            border: Border.all(color: GlassTokens.electricBlue.withValues(alpha: 0.35)),
                           ),
                           child: Text(
                             tourn.roomId,
-                            style: const TextStyle(color: Color(0xFF00D9F5), fontSize: 13, fontWeight: FontWeight.bold, letterSpacing: 1),
+                            style: const TextStyle(color: GlassTokens.electricBlue, fontSize: 13, fontWeight: FontWeight.bold, letterSpacing: 1),
                           ),
                         ),
                       ],
