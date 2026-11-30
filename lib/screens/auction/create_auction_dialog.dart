@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../models/models.dart';
 import '../../services/mock_database.dart';
 import '../../theme/neo_glass_theme.dart';
+import '../../utils/photo_picker_helper.dart';
 
+/// Full-page Auction Creation flow (replaces legacy popup dialog).
 class CreateAuctionDialog extends StatefulWidget {
   final MockDatabase db;
 
@@ -37,8 +40,18 @@ class _CreateAuctionDialogState extends State<CreateAuctionDialog> with SingleTi
 
   // Players entered by Host - starts with 2 clean empty slots
   final List<Map<String, dynamic>> playerEntries = [
-    {'nameController': TextEditingController(), 'role': PlayerRole.batsman, 'priceController': TextEditingController(text: '500')},
-    {'nameController': TextEditingController(), 'role': PlayerRole.bowler, 'priceController': TextEditingController(text: '500')},
+    {
+      'nameController': TextEditingController(),
+      'role': PlayerRole.batsman,
+      'priceController': TextEditingController(text: '500'),
+      'photoUrl': '',
+    },
+    {
+      'nameController': TextEditingController(),
+      'role': PlayerRole.bowler,
+      'priceController': TextEditingController(text: '500'),
+      'photoUrl': '',
+    },
   ];
 
   @override
@@ -97,6 +110,7 @@ class _CreateAuctionDialogState extends State<CreateAuctionDialog> with SingleTi
         'nameController': TextEditingController(),
         'role': PlayerRole.batsman,
         'priceController': TextEditingController(text: '500'),
+        'photoUrl': '',
       });
     });
   }
@@ -128,30 +142,22 @@ class _CreateAuctionDialogState extends State<CreateAuctionDialog> with SingleTi
 
   void _quickFillSample() {
     setState(() {
-      titleController.text = 'BPL 2026 Mega Auction';
+      titleController.text = 'Bengal Premier League 2026';
       adminPassController.text = 'admin123';
       purseController.text = '50000';
       minBidController.text = '500';
-
-      final sampleTeams = [
-        {'name': 'Barasat Blasters', 'mobile': '9876543201'},
-        {'name': 'Howrah Hurricanes', 'mobile': '9876543202'},
-        {'name': 'Kolkata Kings', 'mobile': '9876543203'},
-        {'name': 'Hooghly Heroes', 'mobile': '9876543204'},
-      ];
-      while (teamNameControllers.length < sampleTeams.length) {
-        teamNameControllers.add(TextEditingController());
+      _setTeamCountPreset(4);
+      final sampleTeams = ['Kolkata Knights', 'Howrah Strikers', 'Durgapur Royals', 'Siliguri Tigers'];
+      for (int i = 0; i < 4; i++) {
+        teamNameControllers[i].text = sampleTeams[i];
+        teamMobileControllers[i].text = '987654320${i + 1}';
       }
-      while (teamMobileControllers.length < sampleTeams.length) {
-        teamMobileControllers.add(TextEditingController());
+      for (final p in playerEntries) {
+        (p['nameController'] as TextEditingController).dispose();
+        (p['priceController'] as TextEditingController).dispose();
       }
-      for (int i = 0; i < sampleTeams.length; i++) {
-        teamNameControllers[i].text = sampleTeams[i]['name']!;
-        teamMobileControllers[i].text = sampleTeams[i]['mobile']!;
-      }
-
       final samplePlayers = [
-        {'name': 'Rahul Das', 'role': PlayerRole.batsman, 'price': '800'},
+        {'name': 'Anirban Sen', 'role': PlayerRole.batsman, 'price': '800'},
         {'name': 'Suman Biswas', 'role': PlayerRole.bowler, 'price': '650'},
         {'name': 'Tanmoy Das', 'role': PlayerRole.allRounder, 'price': '900'},
         {'name': 'Debayan Paul', 'role': PlayerRole.wicketKeeper, 'price': '500'},
@@ -162,488 +168,685 @@ class _CreateAuctionDialogState extends State<CreateAuctionDialog> with SingleTi
           'nameController': TextEditingController(text: sp['name'] as String),
           'role': sp['role'] as PlayerRole,
           'priceController': TextEditingController(text: sp['price'] as String),
+          'photoUrl': '',
         });
       }
     });
   }
 
+  Future<void> _uploadPlayerPhoto(int idx) async {
+    final dataUrl = await pickPlayerPhotoDataUrl();
+    if (!mounted) return;
+    if (dataUrl != null && dataUrl.isNotEmpty) {
+      setState(() {
+        playerEntries[idx]['photoUrl'] = dataUrl;
+      });
+      return;
+    }
+    // Fallback URL dialog (for non-web platforms or manual URL paste)
+    final urlCtrl = TextEditingController(text: (playerEntries[idx]['photoUrl'] as String?) ?? '');
+    final entered = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        title: const Text('Player Photo URL', style: TextStyle(color: GlassTokens.inkPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+        content: TextField(
+          controller: urlCtrl,
+          decoration: const InputDecoration(
+            hintText: 'https://example.com/player.jpg',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, urlCtrl.text.trim()),
+            style: ElevatedButton.styleFrom(backgroundColor: GlassTokens.electricBlue, foregroundColor: Colors.white),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    urlCtrl.dispose();
+    if (entered != null && mounted) {
+      setState(() {
+        playerEntries[idx]['photoUrl'] = entered;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return NeoGlassDialog(
-      glowColor: NeoGlassTheme.neonAmber,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 20),
-      padding: const EdgeInsets.all(16),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640, maxHeight: 720),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Scaffold(
+      backgroundColor: GlassTokens.bgIcyWhite,
+      appBar: GlassNavbar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded, color: GlassTokens.inkPrimary),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Row(
           children: [
-              // Header
-              Row(
+            Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFD97706)]),
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: const Icon(Icons.gavel_rounded, color: Colors.white, size: 16),
+            ),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFD97706)]),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(Icons.gavel, color: Colors.black, size: 18),
+                  Text(
+                    'Host New Player Auction',
+                    style: TextStyle(color: GlassTokens.inkPrimary, fontSize: 15, fontWeight: FontWeight.w900),
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
-                        Text(
-                          'Host New Player Auction',
-                          style: TextStyle(color: GlassTokens.inkPrimary, fontSize: 15, fontWeight: FontWeight.w900),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          'Draft setup, team budgets & player pool',
-                          style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 10.5),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                  InkWell(
-                    onTap: _quickFillSample,
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.amber.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.flash_on, size: 11, color: Color(0xFFD97706)),
-                          SizedBox(width: 4),
-                          Text('Sample', style: TextStyle(color: Color(0xFFD97706), fontSize: 10, fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  IconButton(
-                    icon: const Icon(Icons.close, color: GlassTokens.inkSecondary, size: 18),
-                    onPressed: () => Navigator.pop(context),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
+                  Text(
+                    'Full-page draft setup, team budgets & player pool',
+                    style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 10.5),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-
-              // Tab Bar
-              Container(
-                decoration: BoxDecoration(color: GlassTokens.inkPrimary, borderRadius: BorderRadius.circular(12)),
-                child: TabBar(
-                  controller: _tabController,
-                  indicatorColor: Colors.amber,
-                  indicatorSize: TabBarIndicatorSize.tab,
-                  labelColor: Colors.amber,
-                  unselectedLabelColor: GlassTokens.inkSecondary,
-                  labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                  tabs: [
-                    const Tab(icon: Icon(Icons.tune, size: 14), text: '1. Rules'),
-                    Tab(icon: const Icon(Icons.groups, size: 14), text: '2. Teams (${teamNameControllers.length})'),
-                    Tab(icon: const Icon(Icons.sports_cricket, size: 14), text: '3. Players (${playerEntries.length})'),
+            ),
+          ],
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: InkWell(
+              onTap: _quickFillSample,
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.45)),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.flash_on, size: 13, color: Color(0xFFB45309)),
+                    SizedBox(width: 4),
+                    Text('Fill Sample', style: TextStyle(color: Color(0xFF92400E), fontSize: 11, fontWeight: FontWeight.w800)),
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
+            ),
+          ),
+        ],
+      ),
+      body: GlassScaffoldBackground(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 860),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Clean Light Glass Segmented Tab Bar
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: GlassTokens.glassFillMid,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: GlassTokens.glassHairline),
+                    ),
+                    child: TabBar(
+                      controller: _tabController,
+                      dividerColor: Colors.transparent,
+                      indicator: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(10),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x1017233C), blurRadius: 8, offset: Offset(0, 2)),
+                        ],
+                      ),
+                      indicatorSize: TabBarIndicatorSize.tab,
+                      labelColor: GlassTokens.inkPrimary,
+                      unselectedLabelColor: GlassTokens.inkSecondary,
+                      labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                      tabs: [
+                        const Tab(icon: Icon(Icons.tune, size: 15), text: '1. Rules'),
+                        Tab(icon: const Icon(Icons.groups, size: 15), text: '2. Teams (${teamNameControllers.length})'),
+                        Tab(icon: const Icon(Icons.sports_cricket, size: 15), text: '3. Players (${playerEntries.length})'),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
 
-              // Tab View Content
-              Expanded(
-                child: TabBarView(
-                  controller: _tabController,
-                  children: [
-                    // ==========================================
-                    // TAB 1: AUCTION & RULES SETUP
-                    // ==========================================
-                    SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          TextField(
-                            controller: titleController,
-                            style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
-                            decoration: InputDecoration(
-                              labelText: 'Auction Title *',
-                              labelStyle: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 12),
-                              hintText: 'e.g. Bengal Premier League Auction 2026',
-                              hintStyle: const TextStyle(color: GlassTokens.inkMuted, fontSize: 11.5),
-                              filled: true,
-                              fillColor: Colors.white,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          LayoutBuilder(
-                            builder: (ctx, constraints) {
-                              if (constraints.maxWidth < 280) {
-                                return Column(
-                                  children: [
-                                    _buildPurseField(),
-                                    const SizedBox(height: 8),
-                                    _buildMinBidField(),
-                                  ],
-                                );
-                              }
-                              return Row(
-                                children: [
-                                  Expanded(child: _buildPurseField()),
-                                  const SizedBox(width: 8),
-                                  Expanded(child: _buildMinBidField()),
-                                ],
-                              );
-                            },
-                          ),
-                          const SizedBox(height: 10),
-                          TextField(
-                            controller: adminPassController,
-                            style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
-                            decoration: InputDecoration(
-                              labelText: 'Host Auctioneer Security PIN *',
-                              labelStyle: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 12),
-                              hintText: 'e.g. admin123',
-                              hintStyle: const TextStyle(color: GlassTokens.inkMuted, fontSize: 11.5),
-                              prefixIcon: const Icon(Icons.security, color: Colors.amber, size: 18),
-                              filled: true,
-                              fillColor: Colors.white,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.all(12),
+                  // Tab View Content
+                  Expanded(
+                    child: TabBarView(
+                      controller: _tabController,
+                      children: [
+                        // ==========================================
+                        // TAB 1: AUCTION & RULES SETUP
+                        // ==========================================
+                        SingleChildScrollView(
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF059669).withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFF059669).withValues(alpha: 0.4)),
+                              color: Colors.white.withValues(alpha: 0.9),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: GlassTokens.glassHairline),
+                              boxShadow: GlassTokens.softShadow(),
                             ),
-                            child: Row(
-                              children: const [
-                                Icon(Icons.check_circle_outline, color: Color(0xFF34D399), size: 18),
-                                SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    'Fresh Isolation: This auction starts with clean budgets and 0 acquired players. Only the teams and players you configure will be auctioned.',
-                                    style: TextStyle(color: Color(0xFF34D399), fontSize: 11),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                TextField(
+                                  controller: titleController,
+                                  style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13.5),
+                                  decoration: InputDecoration(
+                                    labelText: 'Auction Title *',
+                                    labelStyle: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 12),
+                                    hintText: 'e.g. Bengal Premier League Auction 2026',
+                                    hintStyle: const TextStyle(color: GlassTokens.inkMuted, fontSize: 12),
+                                    filled: true,
+                                    fillColor: GlassTokens.bgIcyWhite,
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                LayoutBuilder(
+                                  builder: (ctx, constraints) {
+                                    if (constraints.maxWidth < 320) {
+                                      return Column(
+                                        children: [
+                                          _buildPurseField(),
+                                          const SizedBox(height: 10),
+                                          _buildMinBidField(),
+                                        ],
+                                      );
+                                    }
+                                    return Row(
+                                      children: [
+                                        Expanded(child: _buildPurseField()),
+                                        const SizedBox(width: 10),
+                                        Expanded(child: _buildMinBidField()),
+                                      ],
+                                    );
+                                  },
+                                ),
+                                const SizedBox(height: 12),
+                                TextField(
+                                  controller: adminPassController,
+                                  style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13.5),
+                                  decoration: InputDecoration(
+                                    labelText: 'Host Auctioneer Security PIN *',
+                                    labelStyle: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 12),
+                                    hintText: 'e.g. admin123',
+                                    hintStyle: const TextStyle(color: GlassTokens.inkMuted, fontSize: 12),
+                                    prefixIcon: const Icon(Icons.security, color: Color(0xFFD97706), size: 18),
+                                    filled: true,
+                                    fillColor: GlassTokens.bgIcyWhite,
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFECFDF5),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: GlassTokens.mintGreen.withValues(alpha: 0.45)),
+                                  ),
+                                  child: const Row(
+                                    children: [
+                                      Icon(Icons.check_circle_outline, color: Color(0xFF047857), size: 18),
+                                      SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(
+                                          'Fresh Isolation: This auction starts with clean budgets and 0 acquired players. Only the teams and players you configure will be auctioned.',
+                                          style: TextStyle(color: Color(0xFF065F46), fontSize: 11.5, fontWeight: FontWeight.w600),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                        ],
-                      ),
-                    ),
+                        ),
 
-                    // ==========================================
-                    // TAB 2: ENTER TEAMS (Name + Owner Mobile)
-                    // ==========================================
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              const Text('Preset:', style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 11, fontWeight: FontWeight.bold)),
-                              const SizedBox(width: 6),
-                              ...[2, 4, 6, 8].map((n) {
-                                final isSelected = teamNameControllers.length == n;
-                                return Padding(
-                                  padding: const EdgeInsets.only(right: 6),
-                                  child: InkWell(
-                                    onTap: () => _setTeamCountPreset(n),
-                                    borderRadius: BorderRadius.circular(8),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                                      decoration: BoxDecoration(
-                                        color: isSelected ? Colors.amber : Colors.white,
+                        // ==========================================
+                        // TAB 2: ENTER TEAMS (Name + Owner Mobile)
+                        // ==========================================
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  const Text('Teams Preset:', style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 12, fontWeight: FontWeight.bold)),
+                                  const SizedBox(width: 8),
+                                  ...[2, 4, 6, 8].map((n) {
+                                    final isSelected = teamNameControllers.length == n;
+                                    return Padding(
+                                      padding: const EdgeInsets.only(right: 6),
+                                      child: InkWell(
+                                        onTap: () => _setTeamCountPreset(n),
                                         borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(color: isSelected ? Colors.amber : GlassTokens.glassHairline),
-                                      ),
-                                      child: Text(
-                                        '$n Teams',
-                                        style: TextStyle(
-                                          color: isSelected ? Colors.black : GlassTokens.inkSecondary,
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.bold,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                          decoration: BoxDecoration(
+                                            color: isSelected ? GlassTokens.electricBlue : Colors.white,
+                                            borderRadius: BorderRadius.circular(8),
+                                            border: Border.all(color: isSelected ? GlassTokens.electricBlue : GlassTokens.glassHairline),
+                                          ),
+                                          child: Text(
+                                            '$n Teams',
+                                            style: TextStyle(
+                                              color: isSelected ? Colors.white : GlassTokens.inkPrimary,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
                                         ),
                                       ),
+                                    );
+                                  }),
+                                  ElevatedButton.icon(
+                                    onPressed: _addTeamField,
+                                    icon: const Icon(Icons.add, size: 14),
+                                    label: const Text('Add Team', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: GlassTokens.mintGreen,
+                                      foregroundColor: Colors.white,
+                                      elevation: 0,
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                     ),
                                   ),
-                                );
-                              }),
-                              ElevatedButton.icon(
-                                onPressed: _addTeamField,
-                                icon: const Icon(Icons.add, size: 12),
-                                label: const Text('+ Team', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF009270),
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  minimumSize: Size.zero,
-                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                ),
+                                ],
                               ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Expanded(
-                          child: ListView.separated(
-                            itemCount: teamNameControllers.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 8),
-                            itemBuilder: (ctx, idx) {
-                              return Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: GlassTokens.inkPrimary,
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: GlassTokens.glassHairline),
-                                ),
-                                child: Column(
-                                  children: [
-                                    Row(
-                                      children: [
-                                        CircleAvatar(
-                                          radius: 10,
-                                          backgroundColor: Color(0xFFD97706).withValues(alpha: 0.2),
-                                          child: Text('${idx + 1}', style: const TextStyle(color: Color(0xFFD97706), fontSize: 10, fontWeight: FontWeight.bold)),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: TextField(
-                                            controller: teamNameControllers[idx],
-                                            style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12),
-                                            decoration: InputDecoration(
-                                              hintText: 'Enter Team ${idx + 1} Name *',
-                                              hintStyle: const TextStyle(color: GlassTokens.inkMuted, fontSize: 11),
-                                              isDense: true,
-                                              border: InputBorder.none,
-                                              contentPadding: const EdgeInsets.symmetric(vertical: 4),
-                                            ),
-                                          ),
-                                        ),
-                                        IconButton(
-                                          icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 18),
-                                          onPressed: () => _removeTeamField(idx),
-                                          padding: EdgeInsets.zero,
-                                          constraints: const BoxConstraints(),
-                                        ),
-                                      ],
-                                    ),
-                                    const Divider(color: GlassTokens.glassHairline, height: 8),
-                                    Row(
-                                      children: [
-                                        const Icon(Icons.phone, size: 13, color: Color(0xFF34D399)),
-                                        const SizedBox(width: 6),
-                                        Expanded(
-                                          child: TextField(
-                                            controller: idx < teamMobileControllers.length ? teamMobileControllers[idx] : null,
-                                            keyboardType: TextInputType.phone,
-                                            style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12),
-                                            decoration: const InputDecoration(
-                                              hintText: 'Owner Mobile * (for team owner login to bid)',
-                                              hintStyle: TextStyle(color: GlassTokens.inkMuted, fontSize: 10.5),
-                                              isDense: true,
-                                              border: InputBorder.none,
-                                              contentPadding: EdgeInsets.symmetric(vertical: 4),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    // ==========================================
-                    // TAB 3: ENTER PLAYERS
-                    // ==========================================
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Text(
-                              'Player Pool (${playerEntries.length} Lots)',
-                              style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 11.5, fontWeight: FontWeight.bold),
                             ),
-                            const Spacer(),
-                            ElevatedButton.icon(
-                              onPressed: _addPlayerField,
-                              icon: const Icon(Icons.add, size: 12),
-                              label: const Text('+ Player', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF009270),
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            const SizedBox(height: 10),
+                            Expanded(
+                              child: ListView.separated(
+                                itemCount: teamNameControllers.length,
+                                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                                itemBuilder: (ctx, idx) {
+                                  return Container(
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(color: GlassTokens.glassHairline),
+                                      boxShadow: GlassTokens.softShadow(),
+                                    ),
+                                    child: Column(
+                                      children: [
+                                        Row(
+                                          children: [
+                                            CircleAvatar(
+                                              radius: 12,
+                                              backgroundColor: const Color(0xFFFEF3C7),
+                                              child: Text('${idx + 1}', style: const TextStyle(color: Color(0xFFB45309), fontSize: 11, fontWeight: FontWeight.w800)),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: TextField(
+                                                controller: teamNameControllers[idx],
+                                                style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13, fontWeight: FontWeight.w600),
+                                                decoration: InputDecoration(
+                                                  hintText: 'Enter Team ${idx + 1} Name *',
+                                                  hintStyle: const TextStyle(color: GlassTokens.inkMuted, fontSize: 12),
+                                                  isDense: true,
+                                                  border: InputBorder.none,
+                                                  contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                                                ),
+                                              ),
+                                            ),
+                                            IconButton(
+                                              icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 19),
+                                              onPressed: () => _removeTeamField(idx),
+                                              padding: EdgeInsets.zero,
+                                              constraints: const BoxConstraints(),
+                                            ),
+                                          ],
+                                        ),
+                                        const Divider(color: GlassTokens.glassHairline, height: 12),
+                                        Row(
+                                          children: [
+                                            const Icon(Icons.phone, size: 14, color: Color(0xFF047857)),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: TextField(
+                                                controller: idx < teamMobileControllers.length ? teamMobileControllers[idx] : null,
+                                                keyboardType: TextInputType.phone,
+                                                style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12.5),
+                                                decoration: const InputDecoration(
+                                                  hintText: 'Owner Mobile * (for team owner login to bid)',
+                                                  hintStyle: TextStyle(color: GlassTokens.inkMuted, fontSize: 11.5),
+                                                  isDense: true,
+                                                  border: InputBorder.none,
+                                                  contentPadding: EdgeInsets.symmetric(vertical: 4),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 8),
-                        Expanded(
-                          child: ListView.separated(
-                            itemCount: playerEntries.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 6),
-                            itemBuilder: (ctx, idx) {
-                              final p = playerEntries[idx];
-                              final nameCtrl = p['nameController'] as TextEditingController;
-                              final priceCtrl = p['priceController'] as TextEditingController;
 
-                              return Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: GlassTokens.inkPrimary,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: GlassTokens.glassHairline),
+                        // ==========================================
+                        // TAB 3: ENTER PLAYERS (Photo Upload, Name, Role, Base Price)
+                        // ==========================================
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  'Player Pool (${playerEntries.length} Lots)',
+                                  style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13, fontWeight: FontWeight.w800),
                                 ),
-                                child: Row(
-                                  children: [
-                                    CircleAvatar(
-                                      radius: 11,
-                                      backgroundColor: Colors.amber.withValues(alpha: 0.2),
-                                      child: Text('${idx + 1}', style: const TextStyle(color: Colors.amber, fontSize: 9.5, fontWeight: FontWeight.bold)),
+                                const Spacer(),
+                                ElevatedButton.icon(
+                                  onPressed: _addPlayerField,
+                                  icon: const Icon(Icons.person_add_alt_1, size: 14),
+                                  label: const Text('Add Player', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: GlassTokens.mintGreen,
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Expanded(
+                              child: ListView.separated(
+                                itemCount: playerEntries.length,
+                                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                                itemBuilder: (ctx, idx) {
+                                  final p = playerEntries[idx];
+                                  final nameCtrl = p['nameController'] as TextEditingController;
+                                  final priceCtrl = p['priceController'] as TextEditingController;
+                                  final role = p['role'] as PlayerRole;
+                                  final photoUrl = (p['photoUrl'] as String?) ?? '';
+
+                                  return Container(
+                                    padding: const EdgeInsets.all(14),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(color: GlassTokens.glassHairline),
+                                      boxShadow: GlassTokens.softShadow(),
                                     ),
-                                    const SizedBox(width: 6),
-                                    // Player Name
-                                    Expanded(
-                                      flex: 5,
-                                      child: TextField(
-                                        controller: nameCtrl,
-                                        style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 11.5),
-                                        decoration: InputDecoration(
-                                          hintText: 'Player Name *',
-                                          hintStyle: const TextStyle(color: GlassTokens.inkMuted, fontSize: 10.5),
-                                          isDense: true,
-                                          filled: true,
-                                          fillColor: GlassTokens.bgLightBlue,
-                                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide.none),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    // Base Price
-                                    Expanded(
-                                      flex: 4,
-                                      child: TextField(
-                                        controller: priceCtrl,
-                                        keyboardType: TextInputType.number,
-                                        style: const TextStyle(color: Color(0xFFD97706), fontSize: 11.5, fontWeight: FontWeight.bold),
-                                        decoration: InputDecoration(
-                                          prefixText: '₹',
-                                          prefixStyle: const TextStyle(color: Color(0xFFD97706), fontSize: 10),
-                                          hintText: '500',
-                                          hintStyle: const TextStyle(color: GlassTokens.inkMuted, fontSize: 10.5),
-                                          isDense: true,
-                                          filled: true,
-                                          fillColor: GlassTokens.bgLightBlue,
-                                          contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
-                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide.none),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    // Role Dropdown
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                                      decoration: BoxDecoration(color: GlassTokens.bgLightBlue, borderRadius: BorderRadius.circular(6)),
-                                      child: DropdownButtonHideUnderline(
-                                        child: DropdownButton<PlayerRole>(
-                                          value: p['role'] as PlayerRole,
-                                          dropdownColor: GlassTokens.bgLightBlue,
-                                          style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 10),
-                                          items: const [
-                                            DropdownMenuItem(value: PlayerRole.batsman, child: Text('Bat')),
-                                            DropdownMenuItem(value: PlayerRole.bowler, child: Text('Bowl')),
-                                            DropdownMenuItem(value: PlayerRole.allRounder, child: Text('All')),
-                                            DropdownMenuItem(value: PlayerRole.wicketKeeper, child: Text('WK')),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                              decoration: BoxDecoration(
+                                                color: GlassTokens.bgLightBlue,
+                                                borderRadius: BorderRadius.circular(6),
+                                              ),
+                                              child: Text(
+                                                'LOT #${idx + 1}',
+                                                style: const TextStyle(
+                                                  color: GlassTokens.electricBlue,
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w900,
+                                                ),
+                                              ),
+                                            ),
+                                            const Spacer(),
+                                            if (playerEntries.length > 1)
+                                              IconButton(
+                                                tooltip: 'Remove player',
+                                                icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 19),
+                                                onPressed: () => _removePlayerField(idx),
+                                                padding: EdgeInsets.zero,
+                                                constraints: const BoxConstraints(),
+                                              ),
                                           ],
-                                          onChanged: (val) {
-                                            if (val != null) {
-                                              setState(() => p['role'] = val);
-                                            }
-                                          },
                                         ),
-                                      ),
+                                        const SizedBox(height: 10),
+                                        Row(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            // Photo Upload Column
+                                            Column(
+                                              children: [
+                                                InkWell(
+                                                  onTap: () => _uploadPlayerPhoto(idx),
+                                                  borderRadius: BorderRadius.circular(30),
+                                                  child: _AuctionPlayerAvatar(
+                                                    name: nameCtrl.text,
+                                                    photoUrl: photoUrl,
+                                                    radius: 26,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 6),
+                                                InkWell(
+                                                  onTap: () => _uploadPlayerPhoto(idx),
+                                                  borderRadius: BorderRadius.circular(8),
+                                                  child: Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                    decoration: BoxDecoration(
+                                                      color: GlassTokens.bgLightBlue,
+                                                      borderRadius: BorderRadius.circular(8),
+                                                      border: Border.all(color: GlassTokens.electricBlue.withValues(alpha: 0.3)),
+                                                    ),
+                                                    child: Row(
+                                                      mainAxisSize: MainAxisSize.min,
+                                                      children: [
+                                                        const Icon(Icons.add_a_photo_outlined, size: 12, color: GlassTokens.electricBlue),
+                                                        const SizedBox(width: 4),
+                                                        Text(
+                                                          photoUrl.isEmpty ? 'Upload' : 'Change',
+                                                          style: const TextStyle(
+                                                            color: GlassTokens.electricBlue,
+                                                            fontSize: 10,
+                                                            fontWeight: FontWeight.w800,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(width: 14),
+                                            // Name, Base Price, Role Inputs
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  const Text(
+                                                    'Player Full Name *',
+                                                    style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 11, fontWeight: FontWeight.w700),
+                                                  ),
+                                                  const SizedBox(height: 4),
+                                                  TextField(
+                                                    controller: nameCtrl,
+                                                    onChanged: (_) => setState(() {}),
+                                                    style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13, fontWeight: FontWeight.w600),
+                                                    decoration: InputDecoration(
+                                                      hintText: 'e.g. Virat Sharma',
+                                                      hintStyle: const TextStyle(color: GlassTokens.inkMuted, fontSize: 12),
+                                                      isDense: true,
+                                                      filled: true,
+                                                      fillColor: GlassTokens.bgIcyWhite,
+                                                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                                      border: OutlineInputBorder(
+                                                        borderRadius: BorderRadius.circular(10),
+                                                        borderSide: const BorderSide(color: GlassTokens.glassHairline),
+                                                      ),
+                                                      enabledBorder: OutlineInputBorder(
+                                                        borderRadius: BorderRadius.circular(10),
+                                                        borderSide: const BorderSide(color: GlassTokens.glassHairline),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 10),
+                                                  Row(
+                                                    children: [
+                                                      Expanded(
+                                                        flex: 4,
+                                                        child: Column(
+                                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                                          children: [
+                                                            const Text(
+                                                              'Base Price (₹)',
+                                                              style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 11, fontWeight: FontWeight.w700),
+                                                            ),
+                                                            const SizedBox(height: 4),
+                                                            TextField(
+                                                              controller: priceCtrl,
+                                                              keyboardType: TextInputType.number,
+                                                              style: const TextStyle(color: Color(0xFFB45309), fontSize: 13, fontWeight: FontWeight.w800),
+                                                              decoration: InputDecoration(
+                                                                prefixText: '₹ ',
+                                                                prefixStyle: const TextStyle(color: Color(0xFFB45309), fontSize: 12, fontWeight: FontWeight.bold),
+                                                                hintText: '500',
+                                                                isDense: true,
+                                                                filled: true,
+                                                                fillColor: GlassTokens.bgIcyWhite,
+                                                                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                                                border: OutlineInputBorder(
+                                                                  borderRadius: BorderRadius.circular(10),
+                                                                  borderSide: const BorderSide(color: GlassTokens.glassHairline),
+                                                                ),
+                                                                enabledBorder: OutlineInputBorder(
+                                                                  borderRadius: BorderRadius.circular(10),
+                                                                  borderSide: const BorderSide(color: GlassTokens.glassHairline),
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                      const SizedBox(width: 10),
+                                                      Expanded(
+                                                        flex: 6,
+                                                        child: Column(
+                                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                                          children: [
+                                                            const Text(
+                                                              'Player Role',
+                                                              style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 11, fontWeight: FontWeight.w700),
+                                                            ),
+                                                            const SizedBox(height: 4),
+                                                            Container(
+                                                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                                                              decoration: BoxDecoration(
+                                                                color: GlassTokens.bgIcyWhite,
+                                                                borderRadius: BorderRadius.circular(10),
+                                                                border: Border.all(color: GlassTokens.glassHairline),
+                                                              ),
+                                                              child: DropdownButtonHideUnderline(
+                                                                child: DropdownButton<PlayerRole>(
+                                                                  value: role,
+                                                                  isExpanded: true,
+                                                                  isDense: true,
+                                                                  dropdownColor: Colors.white,
+                                                                  iconEnabledColor: GlassTokens.inkPrimary,
+                                                                  style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12.5, fontWeight: FontWeight.w600),
+                                                                  items: const [
+                                                                    DropdownMenuItem(value: PlayerRole.batsman, child: Text('🏏 Batter')),
+                                                                    DropdownMenuItem(value: PlayerRole.bowler, child: Text('⚾ Bowler')),
+                                                                    DropdownMenuItem(value: PlayerRole.allRounder, child: Text('⚡ All-Rounder')),
+                                                                    DropdownMenuItem(value: PlayerRole.wicketKeeper, child: Text('🧤 Wicketkeeper')),
+                                                                  ],
+                                                                  onChanged: (val) {
+                                                                    if (val != null) {
+                                                                      setState(() => p['role'] = val);
+                                                                    }
+                                                                  },
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
                                     ),
-                                    const SizedBox(width: 4),
-                                    IconButton(
-                                      icon: const Icon(Icons.remove_circle_outline, color: Colors.redAccent, size: 16),
-                                      onPressed: () => _removePlayerField(idx),
-                                      padding: EdgeInsets.zero,
-                                      constraints: const BoxConstraints(),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // Bottom Actions (Responsive Wrap)
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Cancel', style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 12)),
                   ),
-                  NeoGlassButton(
-                    onPressed: _validateAndCreateAuction,
-                    icon: Icons.rocket_launch,
-                    gradient: NeoGlassTheme.amberGoldGradient,
-                    child: const Text('Create & Launch Auction', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 14),
+
+                  // Bottom Actions
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      OutlinedButton(
+                        onPressed: () => Navigator.pop(context),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: GlassTokens.inkSecondary,
+                          side: const BorderSide(color: GlassTokens.glassHairline),
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.bold)),
+                      ),
+                      NeoGlassButton(
+                        onPressed: _validateAndCreateAuction,
+                        icon: Icons.rocket_launch,
+                        gradient: NeoGlassTheme.amberGoldGradient,
+                        child: const Text('Create & Launch Auction', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900)),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
-      );
+      ),
+    );
   }
 
   Widget _buildPurseField() {
     return TextField(
       controller: purseController,
       keyboardType: TextInputType.number,
-      style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12.5),
+      style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
       decoration: InputDecoration(
         labelText: 'Purse Budget (₹)',
-        labelStyle: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 11),
+        labelStyle: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 11.5),
         hintText: '50000',
-        hintStyle: const TextStyle(color: GlassTokens.inkMuted, fontSize: 11),
+        hintStyle: const TextStyle(color: GlassTokens.inkMuted, fontSize: 11.5),
         filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+        fillColor: GlassTokens.bgIcyWhite,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
@@ -653,15 +856,15 @@ class _CreateAuctionDialogState extends State<CreateAuctionDialog> with SingleTi
     return TextField(
       controller: minBidController,
       keyboardType: TextInputType.number,
-      style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12.5),
+      style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
       decoration: InputDecoration(
         labelText: 'Min Bid (₹)',
-        labelStyle: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 11),
+        labelStyle: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 11.5),
         hintText: '500',
-        hintStyle: const TextStyle(color: GlassTokens.inkMuted, fontSize: 11),
+        hintStyle: const TextStyle(color: GlassTokens.inkMuted, fontSize: 11.5),
         filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+        fillColor: GlassTokens.bgIcyWhite,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
@@ -706,11 +909,13 @@ class _CreateAuctionDialogState extends State<CreateAuctionDialog> with SingleTi
     for (final p in playerEntries) {
       final name = (p['nameController'] as TextEditingController).text.trim();
       final price = int.tryParse((p['priceController'] as TextEditingController).text.trim()) ?? 500;
+      final photoUrl = (p['photoUrl'] as String? ?? '').trim();
       if (name.isNotEmpty) {
         enteredPlayers.add({
           'name': name,
           'role': p['role'] as PlayerRole,
           'price': price,
+          if (photoUrl.isNotEmpty) 'photoUrl': photoUrl,
         });
       }
     }
@@ -747,6 +952,66 @@ class _CreateAuctionDialogState extends State<CreateAuctionDialog> with SingleTi
         backgroundColor: const Color(0xFF009270),
         content: Text('Auction "${createdAuc.title}" created with ${enteredTeams.length} Teams!'),
       ),
+    );
+  }
+}
+
+class _AuctionPlayerAvatar extends StatelessWidget {
+  final String name;
+  final String photoUrl;
+  final double radius;
+
+  const _AuctionPlayerAvatar({
+    required this.name,
+    required this.photoUrl,
+    required this.radius,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmed = name.trim();
+    final initial = trimmed.isNotEmpty ? trimmed[0].toUpperCase() : '?';
+
+    Widget fallback() => Text(
+          initial,
+          style: TextStyle(
+            color: GlassTokens.electricBlue,
+            fontSize: radius * 0.72,
+            fontWeight: FontWeight.w800,
+          ),
+        );
+
+    Widget imageWidget;
+    if (photoUrl.startsWith('data:image')) {
+      try {
+        final base64Str = photoUrl.split(',').last;
+        final bytes = base64Decode(base64Str);
+        imageWidget = Image.memory(
+          bytes,
+          width: radius * 2,
+          height: radius * 2,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => fallback(),
+        );
+      } catch (_) {
+        imageWidget = fallback();
+      }
+    } else if (photoUrl.isNotEmpty) {
+      imageWidget = Image.network(
+        photoUrl,
+        width: radius * 2,
+        height: radius * 2,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback(),
+      );
+    } else {
+      imageWidget = fallback();
+    }
+
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: GlassTokens.bgLightBlue,
+      child: ClipOval(child: imageWidget),
     );
   }
 }

@@ -162,9 +162,9 @@ class _AuctionScreenState extends State<AuctionScreen> with SingleTickerProvider
               const SizedBox(height: 24),
               ElevatedButton.icon(
                 onPressed: () async {
-                  final created = await showDialog<Auction>(
-                    context: context,
-                    builder: (ctx) => CreateAuctionDialog(db: db),
+                  final created = await Navigator.push<Auction>(
+                    context,
+                    MaterialPageRoute(builder: (ctx) => CreateAuctionDialog(db: db)),
                   );
                   if (created != null) {
                     setState(() {
@@ -224,9 +224,9 @@ class _AuctionScreenState extends State<AuctionScreen> with SingleTickerProvider
             tooltip: 'Host New Auction',
             icon: const Icon(Icons.add_circle, color: Colors.amber, size: 22),
             onPressed: () async {
-              final created = await showDialog<Auction>(
-                context: context,
-                builder: (ctx) => CreateAuctionDialog(db: db),
+              final created = await Navigator.push<Auction>(
+                context,
+                MaterialPageRoute(builder: (ctx) => CreateAuctionDialog(db: db)),
               );
               if (created != null) {
                 setState(() {
@@ -279,9 +279,9 @@ class _AuctionScreenState extends State<AuctionScreen> with SingleTickerProvider
                     ),
                     OutlinedButton.icon(
                       onPressed: () async {
-                        final created = await showDialog<Auction>(
-                          context: context,
-                          builder: (ctx) => CreateAuctionDialog(db: db),
+                        final created = await Navigator.push<Auction>(
+                          context,
+                          MaterialPageRoute(builder: (ctx) => CreateAuctionDialog(db: db)),
                         );
                         if (created != null) {
                           setState(() {

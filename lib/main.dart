@@ -22,6 +22,7 @@ import 'widgets/auth_modal_dialog.dart';
 import 'widgets/account_auth_pill.dart';
 import 'widgets/privacy_policy_dialog.dart';
 import 'widgets/cricbeat_logo.dart';
+import 'screens/architecture/system_architecture_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -438,6 +439,19 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(builder: (_) => const JoinAuctionScreen()),
+                      );
+                    },
+                  ),
+                  _buildDrawerTile(
+                    icon: Icons.architecture_rounded,
+                    title: 'System Architecture',
+                    subtitle: '18 distributed patterns & live probe',
+                    iconColor: GlassTokens.electricBlue,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const SystemArchitectureScreen()),
                       );
                     },
                   ),

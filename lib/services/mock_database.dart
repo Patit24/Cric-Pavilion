@@ -5760,6 +5760,7 @@ class MockDatabase extends ChangeNotifier {
         final basePrice = (pData['price'] as int?) ?? 100000;
         final pId = 'pl_${cleanId}_$i';
 
+        final customPhoto = (pData['photoUrl'] as String? ?? '').trim();
         final newP = Player(
           id: pId,
           fullName: pName,
@@ -5768,7 +5769,9 @@ class MockDatabase extends ChangeNotifier {
           battingStyle: pData['battingStyle'] as String? ?? 'Right Hand Bat',
           bowlingStyle: pData['bowlingStyle'] as String? ?? 'Right Arm Medium',
           basePrice: basePrice,
-          photoUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=256',
+          photoUrl: customPhoto.isNotEmpty
+              ? customPhoto
+              : 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=256',
           teamId: null, // Unassigned!
         );
         players.add(newP);
