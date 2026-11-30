@@ -24,23 +24,13 @@ import 'widgets/privacy_policy_dialog.dart';
 import 'widgets/cricbeat_logo.dart';
 import 'screens/architecture/system_architecture_screen.dart';
 
-void main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
   usePathUrlStrategy();
-  try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-  } catch (e) {
-    debugPrint('Firebase initialization notice: $e');
-  }
 
   final db = MockDatabase(loadDemoSeed: false);
-  await db.initPersistence(awaitRemoteSync: false);
-  db.purgeAllDemoData();
 
-  // Render the app immediately after fast local hydration; run redirect & auth
-  // listeners in the background so the Home page opens without network delay.
+  // Render first frame immediately (0ms network/storage blocking)
   runApp(
     MultiProvider(
       providers: [
@@ -50,25 +40,39 @@ void main() async {
     ),
   );
 
+  // Hydrate Firebase, local persistence, auth, and Firestore sync asynchronously
+  _bootstrapApp(db);
+}
+
+Future<void> _bootstrapApp(MockDatabase db) async {
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  } catch (e) {
+    debugPrint('Firebase initialization notice: $e');
+  }
+
+  await db.initPersistence(awaitRemoteSync: false);
+  db.purgeAllDemoData();
+
   // Complete any pending Web Google Sign-In Redirect flow asynchronously
-  () async {
-    try {
-      final redirectAuth = await GoogleAuthService.checkWebRedirectResult(
-        onlyIfRedirected: db.currentUser != null,
+  try {
+    final redirectAuth = await GoogleAuthService.checkWebRedirectResult(
+      onlyIfRedirected: db.currentUser != null,
+    );
+    if (redirectAuth != null && redirectAuth.success && redirectAuth.email != null) {
+      final user = db.signInWithGoogle(
+        email: redirectAuth.email!,
+        displayName: redirectAuth.displayName ?? redirectAuth.email!.split('@').first,
+        photoUrl: redirectAuth.photoUrl,
       );
-      if (redirectAuth != null && redirectAuth.success && redirectAuth.email != null) {
-        final user = db.signInWithGoogle(
-          email: redirectAuth.email!,
-          displayName: redirectAuth.displayName ?? redirectAuth.email!.split('@').first,
-          photoUrl: redirectAuth.photoUrl,
-        );
-        await FirestoreDatabaseService.fetchAndMergeCurrentUser(db);
-        FirestoreDatabaseService.pushUserProfile(db.currentUser ?? user);
-      }
-    } catch (e) {
-      debugPrint('Redirect auth completion notice: $e');
+      await FirestoreDatabaseService.fetchAndMergeCurrentUser(db);
+      FirestoreDatabaseService.pushUserProfile(db.currentUser ?? user);
     }
-  }();
+  } catch (e) {
+    debugPrint('Redirect auth completion notice: $e');
+  }
 
   // Listen for asynchronous Firebase Auth hydration on Web/Mobile
   if (FirestoreDatabaseService.isFirebaseAvailable) {
