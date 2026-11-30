@@ -23,6 +23,7 @@ import 'widgets/account_auth_pill.dart';
 import 'widgets/privacy_policy_dialog.dart';
 import 'widgets/cricbeat_logo.dart';
 import 'screens/architecture/system_architecture_screen.dart';
+import 'screens/my_creations_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -181,6 +182,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       const CompletedMatchesScreen(),
       const PlayerDirectoryScreen(),
       const TournamentHubScreen(),
+      const MyCreationsScreen(),
     ];
 
     final isDesktop = MediaQuery.of(context).size.width >= 900;
@@ -194,6 +196,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
         label: isAuth ? 'My Profile' : 'Players',
       ),
       const GlassNavItem(icon: Icons.emoji_events_outlined, activeIcon: Icons.emoji_events, label: 'Tournaments'),
+      const GlassNavItem(icon: Icons.auto_awesome_outlined, activeIcon: Icons.auto_awesome_rounded, label: 'My Creations'),
     ];
 
     return GlassScaffoldBackground(
@@ -250,6 +253,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                               isAuth ? 'My Profile' : 'Players',
                             ),
                             _buildNavTab(4, Icons.emoji_events, Icons.emoji_events_outlined, 'Hub'),
+                            _buildNavTab(5, Icons.auto_awesome_rounded, Icons.auto_awesome_outlined, 'Creations'),
                           ],
                         ),
                       ),
@@ -418,6 +422,15 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                     onTap: () {
                       Navigator.pop(context);
                       _onTabTapped(4);
+                    },
+                  ),
+                  _buildDrawerTile(
+                    icon: Icons.auto_awesome_rounded,
+                    title: 'My Creations',
+                    subtitle: 'Your Quick Matches, Tournaments & Scorer Pad',
+                    onTap: () {
+                      Navigator.pop(context);
+                      _onTabTapped(5);
                     },
                   ),
                   _buildDrawerTile(
