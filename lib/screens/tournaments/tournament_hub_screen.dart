@@ -735,7 +735,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
             // Buttons
             Row(
               children: [
-                // Ball-by-ball Scorer button for authorized user
+                // Ball-by-ball Scorer button for authorized user, or Join Scoring for others
                 if (canScore) ...[
                   Expanded(
                     child: ElevatedButton.icon(
@@ -777,6 +777,28 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ] else if (!isCompleted) ...[
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        final tourn = db.getTournament(m.tournamentId) ?? db.tournament;
+                        _showUnlockDialog(context, db, tourn, targetMatch: m);
+                      },
+                      icon: const Icon(Icons.vpn_key_rounded, size: 14),
+                      label: const Text(
+                        'Join Scoring',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF009270),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                     ),
                   ),
@@ -2706,7 +2728,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     );
   }
 
-  void _showUnlockDialog(BuildContext context, MockDatabase db, Tournament tourn) {
+  void _showUnlockDialog(BuildContext context, MockDatabase db, Tournament tourn, {MatchModel? targetMatch}) {
     final roomController = TextEditingController(text: tourn.roomId.isNotEmpty ? tourn.roomId : tourn.id);
     final passController = TextEditingController();
     String? errorMessage;
@@ -2752,7 +2774,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                   decoration: InputDecoration(
                     labelText: 'Host Passcode / PIN',
                     labelStyle: const TextStyle(color: GlassTokens.inkSecondary),
-                    hintText: 'e.g. ${tourn.passcode}',
+                    hintText: 'Enter Host PIN',
                     filled: true,
                     fillColor: Colors.white,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -2780,6 +2802,14 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                         content: Text('Scoring access unlocked for ${tourn.name}!'),
                       ),
                     );
+                    if (targetMatch != null && db.areTeamsReadyForScoring(targetMatch.teamAId, targetMatch.teamBId)) {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ScorerScreen(initialMatchId: targetMatch.id),
+                        ),
+                      );
+                    }
                   } else {
                     setDialogState(() => errorMessage = 'Invalid Tournament ID or Passcode PIN.');
                   }
