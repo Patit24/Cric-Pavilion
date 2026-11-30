@@ -335,7 +335,8 @@ class _MatchesListScreenState extends State<MatchesListScreen> {
                                     ),
                                   ),
                                   const SizedBox(width: 8),
-                                  if (m.status == MatchStatus.scheduled || m.status == MatchStatus.toss)
+                                  if ((m.status == MatchStatus.scheduled || m.status == MatchStatus.toss) &&
+                                      db.isScoringUnlockedForMatch(m.id))
                                     ElevatedButton(
                                       onPressed: () {
                                         Navigator.push(

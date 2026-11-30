@@ -107,9 +107,9 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     final activeTourn = tournaments.where((t) => t.id == _selectedTournamentId).firstOrNull ??
         tournaments.first;
 
-    final isCreator = db.createdTournamentIds.contains(activeTourn.id);
+    final isCreator = db.isTournamentCreator(activeTourn.id);
     final isUnlocked = db.authenticatedTournamentIds.contains(activeTourn.id);
-    final canScore = isCreator || isUnlocked || db.canManageTournaments || db.canScoreMatches;
+    final canScore = isCreator || isUnlocked;
 
     return Scaffold(
       backgroundColor: NeoGlassTheme.bgCanvas,

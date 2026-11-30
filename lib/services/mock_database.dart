@@ -154,6 +154,7 @@ class MockDatabase extends ChangeNotifier {
   late List<ScoringRoom> scoringRooms;
   late List<AuctionRoom> auctionRooms;
   final Set<String> createdTournamentIds = {};
+  final Set<String> createdMatchIds = {};
   final Set<String> authenticatedTournamentIds = {};
   final Set<String> createdAuctionIds = {};
   final Set<String> authenticatedAuctionAdminIds = {};
@@ -188,6 +189,7 @@ class MockDatabase extends ChangeNotifier {
     _failedPinAttempts.clear();
     _pinLockoutUntil.clear();
     createdTournamentIds.clear();
+    createdMatchIds.clear();
     authenticatedTournamentIds.clear();
     createdAuctionIds.clear();
     authenticatedAuctionAdminIds.clear();
@@ -856,8 +858,7 @@ class MockDatabase extends ChangeNotifier {
       if (currentUser!.isHostOf(match.tournamentId)) return true;
       if (currentUser!.isScorerOf(matchId)) return true;
     }
-    if (isScoringUnlockedForMatch(matchId)) return true;
-    return currentRole == AppUserRole.scorer;
+    return isScoringUnlockedForMatch(matchId);
   }
 
   bool canManageTimer(String auctionId) {
@@ -4678,6 +4679,12 @@ class MockDatabase extends ChangeNotifier {
             ? totalTeams
             : (createAuction ? 8 : 2));
 
+    final creatorId = currentUser?.id ?? '';
+    final creatorEmail = currentUser?.email.trim().toLowerCase() ?? '';
+    final creatorName = (currentUser?.fullName.trim().isNotEmpty == true)
+        ? currentUser!.fullName.trim()
+        : 'You (Creator)';
+
     final newTourn = Tournament(
       id: cleanId,
       name: name,
@@ -4691,7 +4698,9 @@ class MockDatabase extends ChangeNotifier {
       bannerUrl: 'https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?w=1200',
       roomId: cleanRoomId,
       passcode: passcode.trim(),
-      createdBy: 'You (Creator)',
+      createdBy: creatorName,
+      createdByUserId: creatorId,
+      createdByEmail: creatorEmail,
     );
     tournaments.insert(0, newTourn);
 
@@ -4705,6 +4714,9 @@ class MockDatabase extends ChangeNotifier {
     // Track ownership: Creator automatically gets full control!
     createdTournamentIds.add(cleanId);
     authenticatedTournamentIds.add(cleanId);
+    if (currentUser != null) {
+      currentUser!.tournamentRoles[cleanId] = AppUserRole.tournamentAdmin;
+    }
 
     final defaultColors = [
       const Color(0xFF009270),
@@ -4818,6 +4830,8 @@ class MockDatabase extends ChangeNotifier {
         status: MatchStatus.scheduled,
         playingXIA: players.where((p) => p.teamId == createdTeams[0].id).map((p) => p.id).toList(),
         playingXIB: players.where((p) => p.teamId == createdTeams[1].id).map((p) => p.id).toList(),
+        createdByUserId: creatorId,
+        createdByEmail: creatorEmail,
       );
       matches.insert(0, inauguralMatch);
 
@@ -5298,8 +5312,14 @@ class MockDatabase extends ChangeNotifier {
       captainBId: captainBId,
       keeperAId: keeperAId,
       keeperBId: keeperBId,
+      createdByUserId: currentUser?.id ?? '',
+      createdByEmail: currentUser?.email.trim().toLowerCase() ?? '',
     );
     matches.insert(0, newMatch);
+    createdMatchIds.add(matchId);
+    if (currentUser != null && !currentUser!.scorerMatchIds.contains(matchId)) {
+      currentUser!.scorerMatchIds.add(matchId);
+    }
 
     final inn1Id = 'inn_${matchId}_1';
     final inn1 = Innings(
@@ -6248,17 +6268,69 @@ class MockDatabase extends ChangeNotifier {
   // ROOM MANAGEMENT & AUTHENTICATION METHODS
   // ==========================================
 
+  bool isTournamentCreator(String tournamentId) {
+    final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    if (tourn == null) return false;
+    if (currentUser != null) {
+      if (tourn.createdByUserId.isNotEmpty && tourn.createdByUserId == currentUser!.id) {
+        return true;
+      }
+      final userEmail = currentUser!.email.trim().toLowerCase();
+      if (tourn.createdByEmail.isNotEmpty && userEmail.isNotEmpty && tourn.createdByEmail.toLowerCase() == userEmail) {
+        return true;
+      }
+      if (currentUser!.isHostOf(tournamentId)) {
+        return true;
+      }
+      // Fall back to session-local createdTournamentIds only when no persisted owner is stored
+      if (tourn.createdByUserId.isEmpty && tourn.createdByEmail.isEmpty && createdTournamentIds.contains(tournamentId)) {
+        return true;
+      }
+      return false;
+    }
+    return tourn.createdByUserId.isEmpty && tourn.createdByEmail.isEmpty && createdTournamentIds.contains(tournamentId);
+  }
+
+  bool isMatchCreator(String matchId) {
+    final match = matches.where((m) => m.id == matchId).firstOrNull;
+    if (match == null) return false;
+    if (!match.isStandalone && isTournamentCreator(match.tournamentId)) {
+      return true;
+    }
+    if (currentUser != null) {
+      if (match.createdByUserId.isNotEmpty && match.createdByUserId == currentUser!.id) {
+        return true;
+      }
+      final userEmail = currentUser!.email.trim().toLowerCase();
+      if (match.createdByEmail.isNotEmpty && userEmail.isNotEmpty && match.createdByEmail.toLowerCase() == userEmail) {
+        return true;
+      }
+      if (currentUser!.isScorerOf(matchId)) {
+        return true;
+      }
+      // Fall back to session-local createdMatchIds only when no persisted owner is stored
+      if (match.createdByUserId.isEmpty && match.createdByEmail.isEmpty && createdMatchIds.contains(matchId)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   bool isScoringUnlockedForMatch(String matchId) {
     final match = matches.where((m) => m.id == matchId).firstOrNull;
     if (match == null) return false;
 
-    // 0. Standalone / Direct match requires user to be logged in
+    // 0. Standalone / Direct match: ONLY the creator profile (or match room passcode)
     if (match.tournamentId == 'standalone' || match.isStandalone) {
-      return isAuthenticated;
+      if (!isAuthenticated) return false;
+      if (isMatchCreator(match.id)) return true;
+      if (authenticatedScoringMatchIds.contains(match.id)) return true;
+      return false;
     }
 
-    // 1. Creator of the tournament has full control
-    if (createdTournamentIds.contains(match.tournamentId)) return true;
+    // 1. Creator of the tournament or match has full control
+    if (isTournamentCreator(match.tournamentId)) return true;
+    if (isMatchCreator(match.id)) return true;
     // 2. Anyone who entered the tournament ID & passcode has full control
     if (authenticatedTournamentIds.contains(match.tournamentId)) return true;
     // 3. Anyone who entered the match room passcode has control
@@ -6919,6 +6991,10 @@ class MockDatabase extends ChangeNotifier {
       venue: venue.isNotEmpty ? venue : tourn.location,
       dateTime: dateTime,
       overs: overs > 0 ? overs : tourn.overs,
+      createdByUserId: currentUser?.id ?? tourn.createdByUserId,
+      createdByEmail: (currentUser?.email.trim().isNotEmpty == true)
+          ? currentUser!.email.trim().toLowerCase()
+          : tourn.createdByEmail,
     );
     matches.add(newMatch);
 
@@ -7003,6 +7079,8 @@ class MockDatabase extends ChangeNotifier {
         roomId: (roomId != null && roomId.trim().isNotEmpty) ? roomId.trim().toUpperCase() : old.roomId,
         passcode: (passcode != null && passcode.trim().isNotEmpty) ? passcode.trim() : old.passcode,
         createdBy: old.createdBy,
+        createdByUserId: old.createdByUserId,
+        createdByEmail: old.createdByEmail,
       );
 
       // If overs updated, update any scheduled matches for this tournament
@@ -7020,6 +7098,8 @@ class MockDatabase extends ChangeNotifier {
               dateTime: m.dateTime,
               overs: newOvers,
               status: m.status,
+              createdByUserId: m.createdByUserId,
+              createdByEmail: m.createdByEmail,
             );
           }
         }

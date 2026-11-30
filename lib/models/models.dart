@@ -234,6 +234,8 @@ class Tournament {
   final String roomId;
   final String passcode;
   final String createdBy;
+  final String createdByUserId;
+  final String createdByEmail;
 
   Tournament({
     required this.id,
@@ -249,6 +251,8 @@ class Tournament {
     this.roomId = '',
     this.passcode = '1234',
     this.createdBy = 'Official Board',
+    this.createdByUserId = '',
+    this.createdByEmail = '',
   });
 }
 
@@ -567,6 +571,8 @@ class MatchModel {
   String? playerOfTheMatchId;
   String? playerOfTheMatchName;
   bool isLocked;
+  final String createdByUserId;
+  final String createdByEmail;
 
   bool get isStandalone =>
       tournamentId.isEmpty || tournamentId == 'standalone' || tournamentId == 'direct';
@@ -596,6 +602,8 @@ class MatchModel {
     this.playerOfTheMatchId,
     this.playerOfTheMatchName,
     this.isLocked = false,
+    this.createdByUserId = '',
+    this.createdByEmail = '',
   })  : playingXIA = playingXIA ?? [],
         playingXIB = playingXIB ?? [];
 }

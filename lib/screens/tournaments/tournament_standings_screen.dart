@@ -20,7 +20,7 @@ class _TournamentStandingsScreenState extends State<TournamentStandingsScreen> {
   Widget build(BuildContext context) {
     final db = context.watch<MockDatabase>();
     final activeTourn = db.tournaments.where((t) => t.id == selectedTournamentId).firstOrNull ?? db.tournament;
-    final isCreator = db.createdTournamentIds.contains(activeTourn.id);
+    final isCreator = db.isTournamentCreator(activeTourn.id);
     final isUnlocked = db.authenticatedTournamentIds.contains(activeTourn.id);
 
     return Scaffold(

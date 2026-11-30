@@ -147,5 +147,64 @@ void main() {
       expect(dbDesktop.deliveries.length, 1, reason: 'Duplicate deliveries must be ignored');
       expect(dbDesktop.matches.length, 1);
     });
+
+    test('4. Creator-Only Scoring: Only the match/tournament creator profile can score', () {
+      // User A logs in and creates a standalone match + a tournament
+      dbMobile.registerUser(
+        fullName: 'Creator A',
+        email: 'creatora@example.com',
+        mobileNumber: '9444444441',
+        password: 'password123',
+      );
+      final p1 = dbMobile.registerPermanentPlayer(fullName: 'P1', mobileNumber: '9444444442');
+      final p2 = dbMobile.registerPermanentPlayer(fullName: 'P2', mobileNumber: '9444444443');
+
+      final directMatch = dbMobile.createDirectMatch(
+        matchName: 'Creator Only Match',
+        teamAName: 'Alpha',
+        teamBName: 'Beta',
+        overs: 5,
+        venue: 'Eden Gardens',
+        playingXIA: [p1.id],
+        playingXIB: [p2.id],
+      );
+
+      final tourn = dbMobile.createTournament(
+        name: 'Creator Cup',
+        shortName: 'CC',
+        location: 'Kolkata',
+        overs: 10,
+        roomId: 'CC2026',
+        passcode: '9999',
+        customTeamsWithPlayers: [
+          {'name': 'Team 1', 'shortName': 'T1', 'players': [{'name': 'A1', 'mobile': '9555555501'}]},
+          {'name': 'Team 2', 'shortName': 'T2', 'players': [{'name': 'B1', 'mobile': '9555555502'}]},
+        ],
+      );
+      final tournMatch = dbMobile.matches.firstWhere((m) => m.tournamentId == tourn.id);
+
+      // Creator A can score both
+      expect(dbMobile.isScoringUnlockedForMatch(directMatch.id), isTrue);
+      expect(dbMobile.isScoringUnlockedForMatch(tournMatch.id), isTrue);
+
+      // Simulate sync to Desktop where User B (different profile) is logged in
+      final exportPayload = DatabasePersistenceService.exportDatabaseToMap(dbMobile);
+      DatabasePersistenceService.mergeMapIntoDatabase(dbDesktop, exportPayload);
+
+      dbDesktop.registerUser(
+        fullName: 'Other User B',
+        email: 'userb@example.com',
+        mobileNumber: '9666666661',
+        password: 'password123',
+      );
+      expect(dbDesktop.isAuthenticated, isTrue);
+      expect(dbDesktop.isScoringUnlockedForMatch(directMatch.id), isFalse);
+      expect(dbDesktop.isScoringUnlockedForMatch(tournMatch.id), isFalse);
+
+      // Same Creator A logs in on another device -> regains scoring access via email/userId
+      dbDesktop.signInWithGoogle(email: 'creatora@example.com', displayName: 'Creator A');
+      expect(dbDesktop.isScoringUnlockedForMatch(directMatch.id), isTrue);
+      expect(dbDesktop.isScoringUnlockedForMatch(tournMatch.id), isTrue);
+    });
   });
 }
