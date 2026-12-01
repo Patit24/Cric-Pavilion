@@ -1968,46 +1968,60 @@ class _ScorerScreenState extends State<ScorerScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           // Top control strip: Undo, Swap Ends, Retire, Bowler
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              TextButton.icon(
-                onPressed: () => db.undoLastDelivery(currentInnings.id),
-                icon: const Icon(Icons.undo, size: 14, color: GlassTokens.inkSecondary),
-                label: const Text('Undo', style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 11)),
-              ),
-              TextButton.icon(
-                onPressed: () => db.swapEnds(currentInnings.id),
-                icon: const Icon(Icons.swap_horiz, size: 14, color: Colors.amber),
-                label: const Text('Swap Strike', style: TextStyle(color: Colors.amber, fontSize: 11)),
-              ),
-              TextButton.icon(
-                onPressed: () {
-                  _showRetireBatterDialog(
-                    context: context,
-                    db: db,
-                    inn: currentInnings,
-                    striker: striker,
-                    nonStriker: nonStriker,
-                    battingTeamPlayers: battingTeamPlayers,
-                  );
-                },
-                icon: const Icon(Icons.medical_services_outlined, size: 14, color: Colors.orangeAccent),
-                label: const Text('Retire', style: TextStyle(color: Colors.orangeAccent, fontSize: 11)),
-              ),
-              TextButton.icon(
-                onPressed: () {
-                  _showBowlerSelectDialog(context, db, currentInnings, bowlingTeamPlayers, prevBowlerId);
-                },
-                icon: const Icon(Icons.person, size: 14, color: Color(0xFF34D399)),
-                label: Text(
-                  _formatPlayerName(bowler, 'Pick Bowler'),
-                  style: const TextStyle(color: Color(0xFF34D399), fontSize: 11),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _buildPadControlPill(
+                  icon: Icons.undo_rounded,
+                  label: 'Undo',
+                  bg: const Color(0xFFF8FAFC),
+                  border: const Color(0xFFE2E8F0),
+                  fg: const Color(0xFF475569),
+                  onTap: () => db.undoLastDelivery(currentInnings.id),
                 ),
-              ),
-            ],
+                const SizedBox(width: 8),
+                _buildPadControlPill(
+                  icon: Icons.swap_horiz_rounded,
+                  label: 'Swap Strike',
+                  bg: const Color(0xFFFFFBEB),
+                  border: const Color(0xFFFDE68A),
+                  fg: const Color(0xFFB45309),
+                  onTap: () => db.swapEnds(currentInnings.id),
+                ),
+                const SizedBox(width: 8),
+                _buildPadControlPill(
+                  icon: Icons.medical_services_outlined,
+                  label: 'Retire',
+                  bg: const Color(0xFFFFF7ED),
+                  border: const Color(0xFFFED7AA),
+                  fg: const Color(0xFFC2410C),
+                  onTap: () {
+                    _showRetireBatterDialog(
+                      context: context,
+                      db: db,
+                      inn: currentInnings,
+                      striker: striker,
+                      nonStriker: nonStriker,
+                      battingTeamPlayers: battingTeamPlayers,
+                    );
+                  },
+                ),
+                const SizedBox(width: 8),
+                _buildPadControlPill(
+                  icon: Icons.person_rounded,
+                  label: _formatPlayerName(bowler, 'Pick Bowler'),
+                  bg: const Color(0xFFECFDF5),
+                  border: const Color(0xFFA7F3D0),
+                  fg: const Color(0xFF047857),
+                  onTap: () {
+                    _showBowlerSelectDialog(context, db, currentInnings, bowlingTeamPlayers, prevBowlerId);
+                  },
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 10),
 
           // THIS OVER BALL-BY-BALL STRIP
           Builder(builder: (context) {
@@ -2032,22 +2046,25 @@ class _ScorerScreenState extends State<ScorerScreen> {
                 : currentOverBallsReversed.reversed.toList();
 
             return Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFF131D31),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: GlassTokens.glassHairline),
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x060F172A), blurRadius: 8, offset: Offset(0, 2)),
+                ],
               ),
               child: Row(
                 children: [
                   Text(
                     'THIS OVER (${currentInnings.legalBalls ~/ 6 + 1}):',
-                    style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 10, fontWeight: FontWeight.bold),
+                    style: const TextStyle(color: Color(0xFF475569), fontSize: 10.5, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(width: 8),
                   if (currentOverBalls.isEmpty)
-                    const Text('Ready for first ball...', style: TextStyle(color: GlassTokens.inkMuted, fontSize: 10))
+                    const Text('Ready for first ball...', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11))
                   else
                     Expanded(
                       child: SingleChildScrollView(
@@ -2064,52 +2081,65 @@ class _ScorerScreenState extends State<ScorerScreen> {
 
                             String ballText;
                             Color badgeColor;
-                            Color textColor = Colors.white;
+                            Color borderColor;
+                            Color textColor;
 
                             if (isWicket) {
                               ballText = 'W';
-                              badgeColor = Colors.red.shade700;
+                              badgeColor = const Color(0xFFDC2626);
+                              borderColor = const Color(0xFFDC2626);
+                              textColor = Colors.white;
                             } else if (isNb) {
                               ballText = d.runsBatter > 0 ? 'Nb+${d.runsBatter}' : '${d.totalRuns}Nb';
-                              badgeColor = Colors.deepOrange.shade800;
+                              badgeColor = const Color(0xFFFFF7ED);
+                              borderColor = const Color(0xFFFDBA74);
+                              textColor = const Color(0xFFC2410C);
                             } else if (isWide) {
                               ballText = '${d.totalRuns}Wd';
-                              badgeColor = Colors.amber.shade800;
+                              badgeColor = const Color(0xFFFFFBEB);
+                              borderColor = const Color(0xFFFDE68A);
+                              textColor = const Color(0xFFB45309);
                             } else if (isBye) {
                               ballText = '${d.totalRuns}B';
-                              badgeColor = Colors.teal.shade800;
+                              badgeColor = const Color(0xFFF0FDFA);
+                              borderColor = const Color(0xFF99F6E4);
+                              textColor = const Color(0xFF0F766E);
                             } else if (isSix) {
                               ballText = '6';
                               badgeColor = const Color(0xFF7C3AED);
+                              borderColor = const Color(0xFF7C3AED);
+                              textColor = Colors.white;
                             } else if (isFour) {
                               ballText = '4';
-                              badgeColor = const Color(0xFF0284C7);
+                              badgeColor = const Color(0xFF2563EB);
+                              borderColor = const Color(0xFF2563EB);
+                              textColor = Colors.white;
                             } else if (isDot) {
                               ballText = '•';
-                              badgeColor = GlassTokens.bgLightBlue;
-                              textColor = GlassTokens.inkSecondary;
+                              badgeColor = const Color(0xFFF1F5F9);
+                              borderColor = const Color(0xFFE2E8F0);
+                              textColor = const Color(0xFF64748B);
                             } else {
                               ballText = '${d.runsBatter}';
-                              badgeColor = GlassTokens.bgLightBlue;
+                              badgeColor = const Color(0xFFECFDF5);
+                              borderColor = const Color(0xFFA7F3D0);
+                              textColor = const Color(0xFF047857);
                             }
 
                             return Container(
-                              margin: const EdgeInsets.only(right: 5),
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                              margin: const EdgeInsets.only(right: 6),
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
                               decoration: BoxDecoration(
                                 color: badgeColor,
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                  color: isWicket ? Colors.redAccent : GlassTokens.glassHairline,
-                                  width: 0.8,
-                                ),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: borderColor),
                               ),
                               child: Text(
                                 ballText,
                                 style: TextStyle(
                                   color: textColor,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.bold,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                             );
@@ -2121,9 +2151,8 @@ class _ScorerScreenState extends State<ScorerScreen> {
               ),
             );
           }),
-          const SizedBox(height: 6),
 
-          // Runs Keypad (0, 1, 2, 3, 4, 6) - Tactile Neo-Glass Keypad
+          // Runs Keypad (0, 1, 2, 3, 4, 6) - Clean Tactile CricBeat Keypad
           Row(
             children: [0, 1, 2, 3, 4, 6].map((run) {
               final isFour = run == 4;
@@ -2132,36 +2161,32 @@ class _ScorerScreenState extends State<ScorerScreen> {
 
               LinearGradient? buttonGradient;
               Color buttonColor = Colors.white;
-              Color textColor = Colors.white;
-              Color borderColor = GlassTokens.glassHairline;
-              Color? glowColor;
+              Color textColor = const Color(0xFF0F172A);
+              Color borderColor = const Color(0xFFE2E8F0);
+              Color shadowColor = const Color(0x0A0F172A);
 
               if (isFour) {
                 buttonGradient = const LinearGradient(
-                  colors: [Color(0xFF0284C7), Color(0xFF00D9F5)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                );
-                textColor = Colors.black;
-                glowColor = NeoGlassTheme.neonCyan;
-                borderColor = Colors.transparent;
-              } else if (isSix) {
-                buttonGradient = const LinearGradient(
-                  colors: [Color(0xFF7C3AED), Color(0xFFA855F7)],
+                  colors: [Color(0xFF2563EB), Color(0xFF1D4ED8)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 );
                 textColor = Colors.white;
-                glowColor = NeoGlassTheme.neonViolet;
                 borderColor = Colors.transparent;
+                shadowColor = const Color(0x332563EB);
+              } else if (isSix) {
+                buttonGradient = const LinearGradient(
+                  colors: [Color(0xFF7C3AED), Color(0xFF6D28D9)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                );
+                textColor = Colors.white;
+                borderColor = Colors.transparent;
+                shadowColor = const Color(0x337C3AED);
               } else if (isDot) {
-                buttonColor = GlassTokens.bgIcyWhite;
-                textColor = GlassTokens.inkSecondary;
-                borderColor = GlassTokens.glassHairline;
-              } else {
-                buttonColor = const Color(0xFF131D31);
-                textColor = NeoGlassTheme.neonEmerald;
-                borderColor = NeoGlassTheme.neonEmerald.withValues(alpha: 0.35);
+                buttonColor = const Color(0xFFF8FAFC);
+                textColor = const Color(0xFF475569);
+                borderColor = const Color(0xFFCBD5E1);
               }
 
               return Expanded(
@@ -2185,19 +2210,16 @@ class _ScorerScreenState extends State<ScorerScreen> {
                                   runsBatter: run,
                                 );
                               },
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(12),
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       decoration: BoxDecoration(
                         color: buttonGradient == null ? buttonColor : null,
                         gradient: buttonGradient,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: borderColor, width: 1.2),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: borderColor, width: 1.1),
                         boxShadow: [
-                          NeoGlassTheme.neoDarkShadow,
-                          NeoGlassTheme.neoLightHighlight,
-                          if (glowColor != null)
-                            NeoGlassTheme.neoGlowShadow(glowColor, opacity: 0.35),
+                          BoxShadow(color: shadowColor, blurRadius: 8, offset: const Offset(0, 3)),
                         ],
                       ),
                       alignment: Alignment.center,
@@ -2218,7 +2240,7 @@ class _ScorerScreenState extends State<ScorerScreen> {
 
           const SizedBox(height: 10),
 
-          // Action Row: EXTRAS & WICKET (Tactile Neo-Glass Action Buttons)
+          // Action Row: EXTRAS, OVERTHROW & WICKET
           Row(
             children: [
               Expanded(
@@ -2236,26 +2258,22 @@ class _ScorerScreenState extends State<ScorerScreen> {
                               nonStriker: nonStriker,
                               bowler: bowler,
                             ),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(12),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                     decoration: BoxDecoration(
-                      gradient: NeoGlassTheme.amberGoldGradient,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Color(0xFFD97706).withValues(alpha: 0.5)),
-                      boxShadow: [
-                        NeoGlassTheme.neoDarkShadow,
-                        NeoGlassTheme.neoGlowShadow(Colors.amber, opacity: 0.25),
-                      ],
+                      color: const Color(0xFFFFFBEB),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFFCD34D), width: 1.2),
                     ),
                     alignment: Alignment.center,
                     child: const Text(
                       'EXTRAS (Wd/Nb/B)',
                       style: TextStyle(
-                        color: Colors.black,
-                        fontWeight: FontWeight.w900,
+                        color: Color(0xFFB45309),
+                        fontWeight: FontWeight.w800,
                         fontSize: 11.5,
-                        letterSpacing: 0.3,
+                        letterSpacing: 0.2,
                       ),
                     ),
                   ),
@@ -2274,30 +2292,22 @@ class _ScorerScreenState extends State<ScorerScreen> {
                               currentInnings,
                               bowlingTeamPlayers,
                             ),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(12),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF4F46E5), Color(0xFF2563EB)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFF818CF8)),
-                      boxShadow: [
-                        NeoGlassTheme.neoDarkShadow,
-                        NeoGlassTheme.neoGlowShadow(const Color(0xFF4F46E5), opacity: 0.3),
-                      ],
+                      color: const Color(0xFFEEF2FF),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFC7D2FE), width: 1.2),
                     ),
                     alignment: Alignment.center,
                     child: const Text(
                       'OVERTHROW (+OT)',
                       style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 11,
-                        letterSpacing: 0.3,
+                        color: Color(0xFF4338CA),
+                        fontWeight: FontWeight.w800,
+                        fontSize: 11.5,
+                        letterSpacing: 0.2,
                       ),
                     ),
                   ),
@@ -2343,20 +2353,18 @@ class _ScorerScreenState extends State<ScorerScreen> {
                                 ),
                               );
                             },
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(12),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
                         colors: [Color(0xFFEF4444), Color(0xFFDC2626)],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFF87171)),
-                      boxShadow: [
-                        NeoGlassTheme.neoDarkShadow,
-                        NeoGlassTheme.neoGlowShadow(NeoGlassTheme.neonRose, opacity: 0.35),
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x33DC2626), blurRadius: 8, offset: Offset(0, 3)),
                       ],
                     ),
                     alignment: Alignment.center,
@@ -2929,6 +2937,39 @@ class _ScorerScreenState extends State<ScorerScreen> {
         _isAwaitingBowlerSelection = false;
       }
     });
+  }
+
+  Widget _buildPadControlPill({
+    required IconData icon,
+    required String label,
+    required Color bg,
+    required Color border,
+    required Color fg,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: fg),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(color: fg, fontSize: 11.5, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _showOverthrowDialog(
