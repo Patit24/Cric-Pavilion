@@ -995,16 +995,128 @@ class _ScorerScreenState extends State<ScorerScreen> {
                 const SizedBox(height: 10),
               ],
               Text(
-                isTournamentMatch ? 'TOURNAMENT MATCH CONCLUDED' : 'MATCH CONCLUDED',
+                match.winnerId == 'tie'
+                    ? 'MATCH TIED (SCORES LEVEL)'
+                    : (isTournamentMatch ? 'TOURNAMENT MATCH CONCLUDED' : 'MATCH CONCLUDED'),
                 style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2),
               ),
               const SizedBox(height: 6),
               Text(
-                '${winner?.name ?? "Winner"} won by ${match.winMargin ?? "runs"}',
+                match.winnerId == 'tie'
+                    ? (match.winMargin ?? 'Match Tied (Scores Level)')
+                    : (match.winnerId == 'super_over'
+                        ? (match.winMargin ?? 'Match Tied → Super Over')
+                        : '${winner?.name ?? "Winner"} won by ${match.winMargin ?? "runs"}'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 20, fontWeight: FontWeight.w900),
               ),
-              if ((match.playerOfTheMatchName ?? '').isNotEmpty) ...[
+              if (match.winnerId == 'tie' && !(match.winMargin?.contains('Points Divided') ?? false)) ...[
+                const SizedBox(height: 14),
+                if (db.isMatchCreator(match.id))
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFFBEB),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFF59E0B), width: 1.5),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.balance_rounded, color: Color(0xFFB45309), size: 18),
+                            SizedBox(width: 8),
+                            Text(
+                              'TIE BREAKER • CREATOR DECISION',
+                              style: TextStyle(
+                                color: Color(0xFFB45309),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.8,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Both innings finished on equal runs. Choose whether to play a 1-over Super Over or divide points (1 pt each).',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Color(0xFF78350F), fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: ElevatedButton.icon(
+                                onPressed: () {
+                                  final so = db.startSuperOverForMatch(match.id);
+                                  if (so != null) {
+                                    setState(() => selectedMatchId = so.id);
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('⚡ Super Over (1 Over) started!'),
+                                        backgroundColor: Color(0xFF2563EB),
+                                      ),
+                                    );
+                                  }
+                                },
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF2563EB),
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                                icon: const Icon(Icons.bolt_rounded, size: 18),
+                                label: const Text('Play Super Over', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () {
+                                  final ok = db.acceptMatchDrawPointsDivided(match.id);
+                                  if (ok) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('🤝 Match drawn — 1 point awarded to each team.'),
+                                        backgroundColor: Color(0xFF059669),
+                                      ),
+                                    );
+                                  }
+                                },
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: const Color(0xFF92400E),
+                                  side: const BorderSide(color: Color(0xFFF59E0B), width: 1.5),
+                                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                                icon: const Icon(Icons.handshake_outlined, size: 18),
+                                label: const Text('Divide Points (1-1)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFFBEB),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFFCD34D)),
+                    ),
+                    child: const Text(
+                      'Match Tied — Only the match or tournament creator can start a Super Over or divide points (1-1).',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Color(0xFF92400E), fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+              ],
+              if ((match.playerOfTheMatchName ?? '').isNotEmpty && match.winnerId != 'tie') ...[
                 const SizedBox(height: 14),
                 ManOfTheMatchSpotlightCard(match: match, db: db),
               ],

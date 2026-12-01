@@ -671,5 +671,221 @@ void main() {
       final inn1 = db.inningsList.firstWhere((i) => i.matchId == match.id);
       expect(inn1.currentNonStrikerId, equals(p3.id));
     });
+
+    test('Tied match sets winnerId to tie, awards 1 point each, and allows creator-only Super Over or Draw', () {
+      final db = MockDatabase(loadDemoSeed: false);
+      db.registerUser(
+        fullName: 'Creator',
+        email: 'creator@test.com',
+        mobileNumber: '9800000001',
+        password: 'pass',
+      );
+      final creator = db.currentUser!;
+      final t = db.createTournament(
+        name: 'Tie Test Cup',
+        shortName: 'TTC',
+        location: 'Test Ground',
+        overs: 1,
+        roomId: 'TIE-ROOM',
+        passcode: '1234',
+        totalTeams: 2,
+      );
+      final teamA = db.addTeamToTournament(tournamentId: t.id, name: 'Alpha', shortName: 'ALP');
+      final teamB = db.addTeamToTournament(tournamentId: t.id, name: 'Beta', shortName: 'BET');
+      final a1 = db.addPlayerToTeam(teamId: teamA.id, fullName: 'A1', mobileNumber: '9800000011', role: PlayerRole.batsman);
+      final a2 = db.addPlayerToTeam(teamId: teamA.id, fullName: 'A2', mobileNumber: '9800000012', role: PlayerRole.bowler);
+      final b1 = db.addPlayerToTeam(teamId: teamB.id, fullName: 'B1', mobileNumber: '9800000013', role: PlayerRole.batsman);
+      final b2 = db.addPlayerToTeam(teamId: teamB.id, fullName: 'B2', mobileNumber: '9800000014', role: PlayerRole.bowler);
+
+      final m = MatchModel(
+        id: 'm_tie_1',
+        tournamentId: t.id,
+        stage: 'League 1',
+        teamAId: teamA.id,
+        teamBId: teamB.id,
+        venue: 'Test Ground',
+        dateTime: DateTime.now(),
+        overs: 1,
+        status: MatchStatus.live,
+        tossWonBy: teamA.id,
+        tossDecision: 'bat',
+        battingFirstId: teamA.id,
+        currentInningsNumber: 1,
+        createdByUserId: creator.id,
+        createdByEmail: creator.email,
+      );
+      db.matches.add(m);
+      final inn1 = Innings(
+        id: 'inn_tie_1',
+        matchId: m.id,
+        inningsNumber: 1,
+        battingTeamId: teamA.id,
+        bowlingTeamId: teamB.id,
+        currentStrikerId: a1.id,
+        currentNonStrikerId: a2.id,
+        currentBowlerId: b2.id,
+      );
+      db.inningsList.add(inn1);
+
+      // Team A scores 6 runs in 1 over (6 legal balls)
+      for (int i = 0; i < 6; i++) {
+        db.recordDelivery(inningsId: inn1.id, runsBatter: 1);
+      }
+      expect(inn1.isCompleted, isTrue);
+
+      db.startInnings2(matchId: m.id, strikerId: b1.id, nonStrikerId: b2.id, bowlerId: a2.id);
+      final inn2 = db.inningsList.firstWhere((i) => i.matchId == m.id && i.inningsNumber == 2);
+      // Team B also scores 6 runs in 1 over -> Match Tied!
+      for (int i = 0; i < 6; i++) {
+        db.recordDelivery(inningsId: inn2.id, runsBatter: 1);
+      }
+
+      expect(m.status, equals(MatchStatus.completed));
+      expect(m.winnerId, equals('tie'));
+
+      // Non-creator cannot start Super Over or divide points
+      db.registerUser(
+        fullName: 'Other',
+        email: 'other@test.com',
+        mobileNumber: '9800000099',
+        password: 'x',
+      );
+      expect(db.acceptMatchDrawPointsDivided(m.id), isFalse);
+      expect(db.startSuperOverForMatch(m.id), isNull);
+
+      // Creator divides points (1-1 each)
+      db.currentUser = creator;
+      expect(db.acceptMatchDrawPointsDivided(m.id), isTrue);
+      expect(m.winMargin, contains('Points Divided 1-1'));
+
+      final standings = db.getTournamentStandings(t.id);
+      expect(standings.firstWhere((s) => s.teamId == teamA.id).points, equals(1));
+      expect(standings.firstWhere((s) => s.teamId == teamB.id).points, equals(1));
+
+      // Creator can instead trigger a 1-over Super Over on a tied match
+      final so = db.startSuperOverForMatch(m.id);
+      expect(so, isNotNull);
+      expect(so!.overs, equals(1));
+      expect(m.winnerId, equals('super_over'));
+    });
+
+    test('Qualification scenarios compute qualified, in-contention NRR criteria, and eliminated teams', () {
+      final db = MockDatabase(loadDemoSeed: false);
+      db.registerUser(
+        fullName: 'Creator',
+        email: 'creator2@test.com',
+        mobileNumber: '9800000002',
+        password: 'pass',
+      );
+      final t = db.createTournament(
+        name: 'Qualify Cup',
+        shortName: 'QC',
+        location: 'Arena',
+        overs: 10,
+        roomId: 'QC-ROOM',
+        passcode: '1234',
+        totalTeams: 4,
+      );
+      final t1 = db.addTeamToTournament(tournamentId: t.id, name: 'Leaders', shortName: 'LDR');
+      final t2 = db.addTeamToTournament(tournamentId: t.id, name: 'Contenders', shortName: 'CNT');
+      final t3 = db.addTeamToTournament(tournamentId: t.id, name: 'Chasers', shortName: 'CHS');
+      final t4 = db.addTeamToTournament(tournamentId: t.id, name: 'Eliminated', shortName: 'ELM');
+
+      // Completed matches:
+      // 1) LDR beat ELM -> LDR 2 pts
+      // 2) LDR beat CNT -> LDR 4 pts
+      // 3) CNT beat ELM -> CNT 2 pts
+      // 4) CHS beat ELM -> CHS 2 pts (CHS has 1 upcoming match vs CNT; ELM has 0 remaining -> max 0 pts < 4 pts)
+      void addDoneMatch(String id, String winId, String loseId, int winRuns, int loseRuns) {
+        final m = MatchModel(
+          id: id,
+          tournamentId: t.id,
+          stage: 'League',
+          teamAId: winId,
+          teamBId: loseId,
+          venue: 'Arena',
+          dateTime: DateTime.now().subtract(const Duration(hours: 2)),
+          overs: 10,
+          status: MatchStatus.completed,
+          winnerId: winId,
+          winMargin: '${winRuns - loseRuns} runs',
+          currentInningsNumber: 2,
+        );
+        db.matches.add(m);
+        db.inningsList.add(Innings(
+          id: '${id}_1',
+          matchId: id,
+          inningsNumber: 1,
+          battingTeamId: winId,
+          bowlingTeamId: loseId,
+          totalRuns: winRuns,
+          legalBalls: 60,
+          isCompleted: true,
+        ));
+        db.inningsList.add(Innings(
+          id: '${id}_2',
+          matchId: id,
+          inningsNumber: 2,
+          battingTeamId: loseId,
+          bowlingTeamId: winId,
+          totalRuns: loseRuns,
+          legalBalls: 60,
+          targetRuns: winRuns + 1,
+          isCompleted: true,
+        ));
+      }
+
+      addDoneMatch('qm0', t1.id, t3.id, 130, 90);
+      addDoneMatch('qm1', t1.id, t4.id, 120, 80);
+      addDoneMatch('qm2', t1.id, t2.id, 110, 100);
+      addDoneMatch('qm3', t2.id, t4.id, 100, 90);
+      addDoneMatch('qm4', t3.id, t4.id, 95, 90);
+
+      // Final ongoing match between CNT (2 pts) and CHS (2 pts)
+      final live = MatchModel(
+        id: 'qm_live',
+        tournamentId: t.id,
+        stage: 'Final League',
+        teamAId: t2.id,
+        teamBId: t3.id,
+        venue: 'Arena',
+        dateTime: DateTime.now(),
+        overs: 10,
+        status: MatchStatus.live,
+        currentInningsNumber: 2,
+      );
+      db.matches.add(live);
+      db.inningsList.add(Innings(
+        id: 'qm_live_1',
+        matchId: live.id,
+        inningsNumber: 1,
+        battingTeamId: t2.id,
+        bowlingTeamId: t3.id,
+        totalRuns: 100,
+        legalBalls: 60,
+        isCompleted: true,
+      ));
+      db.inningsList.add(Innings(
+        id: 'qm_live_2',
+        matchId: live.id,
+        inningsNumber: 2,
+        battingTeamId: t3.id,
+        bowlingTeamId: t2.id,
+        totalRuns: 40,
+        legalBalls: 24,
+        targetRuns: 101,
+      ));
+
+      final scenarios = db.getTournamentQualificationScenarios(t.id, qualifySpots: 2);
+      final s1 = scenarios.firstWhere((s) => s.teamId == t1.id);
+      final s3 = scenarios.firstWhere((s) => s.teamId == t3.id);
+      final s4 = scenarios.firstWhere((s) => s.teamId == t4.id);
+
+      expect(s1.status, equals(QualificationStatus.qualified));
+      expect(s3.status, equals(QualificationStatus.inContention));
+      expect(s3.hasOngoingMatch, isTrue);
+      expect(s3.chaseCriteria, isNotNull);
+      expect(s4.status, equals(QualificationStatus.eliminated));
+    });
   });
 }

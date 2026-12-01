@@ -1605,6 +1605,8 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
           ),
         ),
         const SizedBox(height: 14),
+        _QualificationScenariosSection(db: db, tournament: tourn),
+        const SizedBox(height: 14),
 
         // ICC Points Table Legend Box
         Container(
@@ -3356,6 +3358,316 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                 style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF009270), foregroundColor: Colors.white),
                 child: const Text('Verify OTP & Join Team', style: TextStyle(fontWeight: FontWeight.w800)),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QualificationScenariosSection extends StatefulWidget {
+  final MockDatabase db;
+  final Tournament tournament;
+
+  const _QualificationScenariosSection({
+    required this.db,
+    required this.tournament,
+  });
+
+  @override
+  State<_QualificationScenariosSection> createState() => _QualificationScenariosSectionState();
+}
+
+class _QualificationScenariosSectionState extends State<_QualificationScenariosSection> {
+  String? _selectedTeamId;
+  String? _targetTeamId;
+  final TextEditingController _oversCtrl = TextEditingController(text: '20');
+  final TextEditingController _runsCtrl = TextEditingController(text: '150');
+  bool _showCalculator = false;
+
+  @override
+  void dispose() {
+    _oversCtrl.dispose();
+    _runsCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scenarios = widget.db.getTournamentQualificationScenarios(widget.tournament.id);
+    if (scenarios.isEmpty) return const SizedBox.shrink();
+
+    _selectedTeamId ??= scenarios.last.teamId;
+    if (!scenarios.any((s) => s.teamId == _selectedTeamId)) {
+      _selectedTeamId = scenarios.last.teamId;
+    }
+    _targetTeamId ??= scenarios.first.teamId;
+    if (!scenarios.any((s) => s.teamId == _targetTeamId)) {
+      _targetTeamId = scenarios.first.teamId;
+    }
+
+    final selectedTeam = scenarios.firstWhere((s) => s.teamId == _selectedTeamId);
+    final targetTeam = scenarios.firstWhere((s) => s.teamId == _targetTeamId);
+    final matchOvers = int.tryParse(_oversCtrl.text.trim()) ?? 20;
+    final baseRuns = int.tryParse(_runsCtrl.text.trim()) ?? 150;
+
+    final chaseRes = widget.db.maxOversToChaseAndBeatNrr(
+      runsFor: selectedTeam.runsFor,
+      oversFor: selectedTeam.oversFor,
+      runsAgainst: selectedTeam.runsAgainst,
+      oversAgainst: selectedTeam.oversAgainst,
+      targetRuns: baseRuns + 1,
+      matchOvers: matchOvers,
+      targetNrr: targetTeam.currentNrr,
+    );
+
+    final defendRes = widget.db.minMarginToBeatNrr(
+      runsFor: selectedTeam.runsFor,
+      oversFor: selectedTeam.oversFor,
+      runsAgainst: selectedTeam.runsAgainst,
+      oversAgainst: selectedTeam.oversAgainst,
+      teamRuns: baseRuns,
+      matchOvers: matchOvers,
+      targetNrr: targetTeam.currentNrr,
+    );
+
+    return Card(
+      color: GlassTokens.bgLightBlue,
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.analytics_outlined, color: GlassTokens.electricBlue, size: 18),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'QUALIFICATION & NRR SCENARIOS',
+                    style: TextStyle(
+                      color: GlassTokens.inkPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () => setState(() => _showCalculator = !_showCalculator),
+                  icon: Icon(_showCalculator ? Icons.expand_less : Icons.calculate_outlined, size: 16),
+                  label: Text(
+                    _showCalculator ? 'Hide Calc' : 'Calculator',
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: GlassTokens.electricBlue,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            ...scenarios.map((sc) {
+              final Color badgeBg;
+              final Color badgeFg;
+              final String badgeText;
+              switch (sc.status) {
+                case QualificationStatus.qualified:
+                  badgeBg = const Color(0xFFDCFCE7);
+                  badgeFg = const Color(0xFF15803D);
+                  badgeText = 'QUALIFIED';
+                  break;
+                case QualificationStatus.eliminated:
+                  badgeBg = const Color(0xFFFEE2E2);
+                  badgeFg = const Color(0xFFB91C1C);
+                  badgeText = 'OUT OF COMPETITION';
+                  break;
+                case QualificationStatus.inContention:
+                  badgeBg = const Color(0xFFFEF3C7);
+                  badgeFg = const Color(0xFFB45309);
+                  badgeText = 'IN CONTENTION';
+                  break;
+              }
+
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.85),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: sc.hasOngoingMatch
+                        ? GlassTokens.electricBlue.withValues(alpha: 0.45)
+                        : GlassTokens.glassHairline,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '#${sc.rank} ${sc.teamName} (${sc.currentPoints} pts • NRR ${sc.currentNrr >= 0 ? '+' : ''}${sc.currentNrr.toStringAsFixed(3)})',
+                            style: const TextStyle(
+                              color: GlassTokens.inkPrimary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: badgeBg,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            badgeText,
+                            style: TextStyle(color: badgeFg, fontSize: 9.5, fontWeight: FontWeight.w900),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      sc.headline,
+                      style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 11, fontWeight: FontWeight.w600),
+                    ),
+                    if (sc.ongoingMatchSummary != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        '⚡ ${sc.ongoingMatchSummary}',
+                        style: const TextStyle(color: GlassTokens.electricBlue, fontSize: 11, fontWeight: FontWeight.w800),
+                      ),
+                    ],
+                    if (sc.chaseCriteria != null) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        '🏏 ${sc.chaseCriteria}',
+                        style: const TextStyle(color: Color(0xFF047857), fontSize: 11, fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                    if (sc.defendCriteria != null) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        '🎯 ${sc.defendCriteria}',
+                        style: const TextStyle(color: Color(0xFF1D4ED8), fontSize: 11, fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            }),
+
+            if (_showCalculator) ...[
+              const Divider(height: 18),
+              const Text(
+                'CUSTOM MATCH QUALIFICATION CALCULATOR',
+                style: TextStyle(
+                  color: GlassTokens.electricBlue,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      value: _selectedTeamId,
+                      decoration: const InputDecoration(
+                        labelText: 'Team',
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                      ),
+                      items: scenarios
+                          .map((s) => DropdownMenuItem(value: s.teamId, child: Text(s.teamShortName, style: const TextStyle(fontSize: 12))))
+                          .toList(),
+                      onChanged: (v) => setState(() => _selectedTeamId = v),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      value: _targetTeamId,
+                      decoration: const InputDecoration(
+                        labelText: 'Beat NRR of',
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                      ),
+                      items: scenarios
+                          .map((s) => DropdownMenuItem(
+                                value: s.teamId,
+                                child: Text('${s.teamShortName} (${s.currentNrr.toStringAsFixed(2)})', style: const TextStyle(fontSize: 12)),
+                              ))
+                          .toList(),
+                      onChanged: (v) => setState(() => _targetTeamId = v),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _oversCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Match Overs',
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                      ),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _runsCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: '1st Inn Score',
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                      ),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: GlassTokens.inkPrimary,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '🏏 Chasing ${baseRuns + 1}: ${chaseRes == null ? "Cannot overtake ${targetTeam.teamShortName} NRR" : (chaseRes == "Any win" ? "Any win overtakes ${targetTeam.teamShortName}" : "Win within $chaseRes to pass ${targetTeam.teamShortName}")}',
+                      style: const TextStyle(color: Color(0xFF34D399), fontSize: 11.5, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '🎯 Defending $baseRuns: ${defendRes == null ? "Cannot overtake ${targetTeam.teamShortName} NRR" : (defendRes == 1 ? "Any win overtakes ${targetTeam.teamShortName}" : "Win by at least $defendRes runs to pass ${targetTeam.teamShortName}")}',
+                      style: const TextStyle(color: Color(0xFF93C5FD), fontSize: 11.5, fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),

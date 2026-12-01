@@ -2887,9 +2887,14 @@ class MockDatabase extends ChangeNotifier {
       } else if (inn.legalBalls >= match.overs * 6 || isAllOut) {
         inn.isCompleted = true;
         match.status = MatchStatus.completed;
-        match.winnerId = inn.bowlingTeamId;
         final runsDefended = (inn.targetRuns! - 1) - inn.totalRuns;
-        match.winMargin = '$runsDefended runs';
+        if (runsDefended == 0) {
+          match.winnerId = 'tie';
+          match.winMargin = 'Match Tied (Scores Level)';
+        } else {
+          match.winnerId = inn.bowlingTeamId;
+          match.winMargin = '$runsDefended runs';
+        }
         _assignManOfTheMatch(match);
       }
     }
@@ -2963,9 +2968,14 @@ class MockDatabase extends ChangeNotifier {
         startInnings2(matchId: match.id);
       } else if (inn.inningsNumber == 2) {
         match.status = MatchStatus.completed;
-        match.winnerId = inn.bowlingTeamId;
         final runsDefended = (inn.targetRuns ?? 1) - 1 - inn.totalRuns;
-        match.winMargin = '$runsDefended runs';
+        if (runsDefended == 0) {
+          match.winnerId = 'tie';
+          match.winMargin = 'Match Tied (Scores Level)';
+        } else {
+          match.winnerId = inn.bowlingTeamId;
+          match.winMargin = '$runsDefended runs';
+        }
         _assignManOfTheMatch(match);
       }
     }
@@ -3075,8 +3085,14 @@ class MockDatabase extends ChangeNotifier {
           match.winnerId = inn.battingTeamId;
           match.winMargin = '${10 - inn.wickets} wickets';
         } else {
-          match.winnerId = inn.bowlingTeamId;
-          match.winMargin = '${(inn.targetRuns! - 1) - inn.totalRuns} runs';
+          final runsDefended = (inn.targetRuns! - 1) - inn.totalRuns;
+          if (runsDefended == 0) {
+            match.winnerId = 'tie';
+            match.winMargin = 'Match Tied (Scores Level)';
+          } else {
+            match.winnerId = inn.bowlingTeamId;
+            match.winMargin = '$runsDefended runs';
+          }
         }
       }
       _assignManOfTheMatch(match);
@@ -6996,14 +7012,23 @@ class MockDatabase extends ChangeNotifier {
 
       int won = 0;
       int lost = 0;
+      int tied = 0;
+      int playedCount = 0;
       int runsFor = 0;
       double oversFor = 0.0;
       int runsAgainst = 0;
       double oversAgainst = 0.0;
 
       for (final m in completed) {
+        if (m.winnerId == 'super_over') {
+          // Original tied match resolved via Super Over: Super Over carries the result/points
+          continue;
+        }
+        playedCount++;
         if (m.winnerId == t.id) {
           won++;
+        } else if (m.winnerId == 'tie') {
+          tied++;
         } else if (m.winnerId != null && m.winnerId!.isNotEmpty) {
           lost++;
         }
@@ -7034,10 +7059,10 @@ class MockDatabase extends ChangeNotifier {
           teamName: t.name,
           teamShortName: t.shortName,
           teamLogoUrl: t.logoUrl,
-          matchesPlayed: completed.length,
+          matchesPlayed: playedCount,
           won: won,
           lost: lost,
-          points: won * 2,
+          points: (won * 2) + tied,
           netRunRate: double.parse(nrr.toStringAsFixed(3)),
         ),
       );
@@ -7493,4 +7518,489 @@ class MockDatabase extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  /// Creator-only: mark a tied match as Draw with Points Divided (1-1 each).
+  bool acceptMatchDrawPointsDivided(String matchId) {
+    if (!isMatchCreator(matchId)) return false;
+    final idx = matches.indexWhere((m) => m.id == matchId);
+    if (idx == -1) return false;
+    final match = matches[idx];
+    match.status = MatchStatus.completed;
+    match.winnerId = 'tie';
+    match.winMargin = 'Match Tied (Points Divided 1-1)';
+    notifyListeners();
+    persistState();
+    logAudit(
+      category: 'MATCH',
+      action: 'MATCH_DRAW_POINTS_DIVIDED',
+      details: 'Match ${match.id} concluded as Draw (1 point each).',
+      tournamentId: match.tournamentId,
+      performedBy: currentUser?.id ?? 'system',
+    );
+    return true;
+  }
+
+  /// Creator-only: spawn a 1-over Super Over match for a tied match while preserving original scorecards.
+  MatchModel? startSuperOverForMatch(String matchId) {
+    if (!isMatchCreator(matchId)) return null;
+    final idx = matches.indexWhere((m) => m.id == matchId);
+    if (idx == -1) return null;
+    final orig = matches[idx];
+    if (orig.winnerId != 'tie') return null;
+
+    orig.status = MatchStatus.completed;
+    orig.winnerId = 'super_over';
+    orig.winMargin = 'Match Tied → Super Over';
+
+    final inn2 = inningsList.where((i) => i.matchId == orig.id && i.inningsNumber == 2).firstOrNull;
+    // Standard cricket rule: team that batted second in the tied match bats first in the Super Over
+    final superOverBatFirstId =
+        inn2?.battingTeamId ?? (orig.battingFirstId == orig.teamAId ? orig.teamBId : orig.teamAId);
+    final superOverBowlFirstId =
+        superOverBatFirstId == orig.teamAId ? orig.teamBId : orig.teamAId;
+
+    final soId = 'so_${orig.id}_${DateTime.now().millisecondsSinceEpoch}';
+    final soMatch = MatchModel(
+      id: soId,
+      tournamentId: orig.tournamentId,
+      stage: '${orig.stage} (Super Over)',
+      teamAId: orig.teamAId,
+      teamBId: orig.teamBId,
+      venue: orig.venue,
+      dateTime: DateTime.now(),
+      overs: 1,
+      status: MatchStatus.live,
+      tossWonBy: orig.tossWonBy,
+      tossDecision: orig.tossDecision,
+      battingFirstId: superOverBatFirstId,
+      currentInningsNumber: 1,
+      createdByUserId: orig.createdByUserId,
+      createdByEmail: orig.createdByEmail,
+      playingXIA: List<String>.from(orig.playingXIA),
+      playingXIB: List<String>.from(orig.playingXIB),
+    );
+
+    final batPlayers = players.where((p) => p.teamId == superOverBatFirstId).toList();
+    final bowlPlayers = players.where((p) => p.teamId == superOverBowlFirstId).toList();
+    final inn1 = Innings(
+      id: 'inn_${soId}_1',
+      matchId: soId,
+      inningsNumber: 1,
+      battingTeamId: superOverBatFirstId,
+      bowlingTeamId: superOverBowlFirstId,
+      currentStrikerId: batPlayers.isNotEmpty ? batPlayers[0].id : null,
+      currentNonStrikerId: batPlayers.length > 1 ? batPlayers[1].id : null,
+      currentBowlerId: bowlPlayers.isNotEmpty ? bowlPlayers[0].id : null,
+    );
+
+    matches.insert(0, soMatch);
+    inningsList.add(inn1);
+    createdMatchIds.add(soId);
+    notifyListeners();
+    persistState();
+    logAudit(
+      category: 'MATCH',
+      action: 'SUPER_OVER_STARTED',
+      details: 'Super Over ($soId) started for tied match ${orig.id}.',
+      tournamentId: orig.tournamentId,
+      performedBy: currentUser?.id ?? 'system',
+    );
+    return soMatch;
+  }
+
+  /// Format decimal overs (e.g., 14.5 overs = 14 overs 3 balls -> "14.3 ov")
+  static String formatLegalBallsAsOvers(int legalBalls) {
+    final ov = legalBalls ~/ 6;
+    final balls = legalBalls % 6;
+    return '$ov.$balls ov';
+  }
+
+  /// Minimum win margin in runs when defending [teamRuns] in [matchOvers] to achieve NRR > [targetNrr].
+  /// Returns 0 if any win (even by 1 run) suffices, or null if mathematically impossible.
+  int? minMarginToBeatNrr({
+    required int runsFor,
+    required double oversFor,
+    required int runsAgainst,
+    required double oversAgainst,
+    required int teamRuns,
+    required int matchOvers,
+    required double targetNrr,
+  }) {
+    if (matchOvers <= 0 || teamRuns <= 0) return null;
+    final newForRate = (runsFor + teamRuns) / (oversFor + matchOvers);
+    final maxOppDouble = (newForRate - targetNrr) * (oversAgainst + matchOvers) - runsAgainst;
+    // Must strictly beat targetNrr (or at least equal with strict margin)
+    int maxOppRuns = maxOppDouble.floor();
+    if (((newForRate - ((runsAgainst + maxOppRuns) / (oversAgainst + matchOvers))) <= targetNrr) &&
+        maxOppRuns >= 0) {
+      maxOppRuns -= 1;
+    }
+    if (maxOppRuns < 0) return null;
+    if (maxOppRuns >= teamRuns - 1) return 1; // Any win by >= 1 run suffices
+    return teamRuns - maxOppRuns;
+  }
+
+  /// Maximum overs allowed to chase [targetRuns] (1st innings score = targetRuns - 1) in [matchOvers]
+  /// to achieve NRR > [targetNrr]. Returns "Any win" if full [matchOvers] suffices, "X.Y ov" if restricted,
+  /// or null if impossible even in 0.1 overs.
+  String? maxOversToChaseAndBeatNrr({
+    required int runsFor,
+    required double oversFor,
+    required int runsAgainst,
+    required double oversAgainst,
+    required int targetRuns,
+    required int matchOvers,
+    required double targetNrr,
+  }) {
+    if (matchOvers <= 0 || targetRuns <= 0) return null;
+    final oppScore = targetRuns - 1;
+    final newAgainstRate = (runsAgainst + oppScore) / (oversAgainst + matchOvers);
+    final fullOversNrr = ((runsFor + targetRuns) / (oversFor + matchOvers)) - newAgainstRate;
+    if (fullOversNrr > targetNrr) return 'Any win';
+
+    final reqForRate = targetNrr + newAgainstRate;
+    if (reqForRate <= 0) return 'Any win';
+    final maxOversTotal = ((runsFor + targetRuns) / reqForRate) - oversFor;
+    if (maxOversTotal <= 0) return null;
+
+    int maxBalls = (maxOversTotal * 6).floor();
+    // Ensure strict > targetNrr
+    while (maxBalls > 0) {
+      final nrrAtBalls = ((runsFor + targetRuns) / (oversFor + (maxBalls / 6.0))) - newAgainstRate;
+      if (nrrAtBalls > targetNrr) break;
+      maxBalls--;
+    }
+    if (maxBalls <= 0) return null;
+    if (maxBalls >= matchOvers * 6) return 'Any win';
+    return formatLegalBallsAsOvers(maxBalls);
+  }
+
+  /// Computes qualification status & NRR win-margin / overs-chase criteria for every team in a tournament.
+  List<TeamQualificationScenario> getTournamentQualificationScenarios(
+    String tournamentId, {
+    int? qualifySpots,
+  }) {
+    final tournTeams = teams.where((t) => t.tournamentId == tournamentId).toList();
+    if (tournTeams.length < 2) return [];
+
+    final int qualifyCount = qualifySpots ?? (tournTeams.length <= 5 ? 2 : 4);
+    final standings = getTournamentStandings(tournamentId);
+    if (standings.isEmpty) return [];
+
+    final tournMatches = matches.where((m) => m.tournamentId == tournamentId).toList();
+
+    // Per-team raw NRR totals & remaining matches
+    final Map<String, ({int rf, double of, int ra, double oa, int rem, MatchModel? live})> raw = {};
+    for (final t in tournTeams) {
+      final teamMatches = tournMatches.where((m) => m.teamAId == t.id || m.teamBId == t.id).toList();
+      final completed = teamMatches.where((m) => m.status == MatchStatus.completed && m.winnerId != 'super_over');
+      final remaining = teamMatches.where((m) => m.status != MatchStatus.completed && m.winnerId != 'super_over').toList();
+      final liveMatch = remaining.where((m) => m.status == MatchStatus.live).firstOrNull;
+
+      int rf = 0;
+      double of = 0.0;
+      int ra = 0;
+      double oa = 0.0;
+      for (final m in completed) {
+        final matchInns = inningsList.where((i) => i.matchId == m.id);
+        for (final inn in matchInns) {
+          final effOv = (inn.wickets >= 10 && m.overs > 0) ? m.overs.toDouble() : (inn.legalBalls / 6.0);
+          if (inn.battingTeamId == t.id) {
+            rf += inn.totalRuns;
+            of += effOv;
+          } else if (inn.bowlingTeamId == t.id) {
+            ra += inn.totalRuns;
+            oa += effOv;
+          }
+        }
+      }
+      raw[t.id] = (rf: rf, of: of, ra: ra, oa: oa, rem: remaining.length, live: liveMatch);
+    }
+
+    final int safeCutoffIdx = min(qualifyCount - 1, standings.length - 1);
+    final cutoffStanding = standings[safeCutoffIdx];
+    final int cutoffPoints = cutoffStanding.points;
+    final double cutoffNrr = cutoffStanding.netRunRate;
+    final bool allMatchesDone = raw.values.every((v) => v.rem == 0);
+
+    final List<TeamQualificationScenario> scenarios = [];
+    for (int i = 0; i < standings.length; i++) {
+      final st = standings[i];
+      final rank = i + 1;
+      final r = raw[st.teamId]!;
+      final int maxPts = st.points + (r.rem * 2);
+
+      // Count how many other teams can reach or exceed st.points
+      final int rivalsAbleToReach = standings.where((o) {
+        if (o.teamId == st.teamId) return false;
+        final oRem = raw[o.teamId]?.rem ?? 0;
+        return (o.points + oRem * 2) >= st.points;
+      }).length;
+
+      final MatchModel? nextOrLive = r.live ??
+          tournMatches
+              .where((m) => (m.teamAId == st.teamId || m.teamBId == st.teamId) && m.status != MatchStatus.completed)
+              .firstOrNull;
+      final int matchOvers = nextOrLive?.overs ?? 20;
+
+      // Ongoing match summary
+      bool hasOngoing = false;
+      String? ongoingSummary;
+      String? chaseCriteria;
+      String? defendCriteria;
+
+      // Determine NRR benchmark to overtake (if team's max points ties cutoffPoints, or if tied on points right now)
+      final TournamentStanding targetRival = rank <= qualifyCount
+          ? (standings.length > qualifyCount ? standings[qualifyCount] : cutoffStanding)
+          : cutoffStanding;
+      final double targetNrr = targetRival.netRunRate;
+
+      if (r.live != null) {
+        hasOngoing = true;
+        final live = r.live!;
+        final oppId = live.teamAId == st.teamId ? live.teamBId : live.teamAId;
+        final oppShort = getTeam(oppId)?.shortName ?? 'OPP';
+        final inn1 = inningsList.where((x) => x.matchId == live.id && x.inningsNumber == 1).firstOrNull;
+        final inn2 = inningsList.where((x) => x.matchId == live.id && x.inningsNumber == 2).firstOrNull;
+
+        if (inn2 != null && inn2.targetRuns != null) {
+          final targetRuns = inn2.targetRuns!;
+          if (inn2.battingTeamId == st.teamId) {
+            final oversStr = maxOversToChaseAndBeatNrr(
+              runsFor: r.rf,
+              oversFor: r.of,
+              runsAgainst: r.ra,
+              oversAgainst: r.oa,
+              targetRuns: targetRuns,
+              matchOvers: live.overs,
+              targetNrr: targetNrr,
+            );
+            ongoingSummary = 'Live vs $oppShort: Chasing $targetRuns (${inn2.totalRuns}/${inn2.wickets} in ${inn2.oversStr} ov)';
+            if (st.points + 2 > cutoffPoints && rank > qualifyCount) {
+              chaseCriteria = 'Win this match to reach ${st.points + 2} pts';
+            } else if (oversStr == 'Any win') {
+              chaseCriteria = 'Chase $targetRuns in any overs to stay ahead on NRR';
+            } else if (oversStr != null) {
+              chaseCriteria = 'Chase $targetRuns within $oversStr to beat ${targetRival.teamShortName} NRR (${targetNrr.toStringAsFixed(3)})';
+            } else {
+              chaseCriteria = 'Even fastest chase cannot beat ${targetRival.teamShortName} NRR (${targetNrr.toStringAsFixed(3)})';
+            }
+          } else {
+            final teamRuns = targetRuns - 1;
+            final margin = minMarginToBeatNrr(
+              runsFor: r.rf,
+              oversFor: r.of,
+              runsAgainst: r.ra,
+              oversAgainst: r.oa,
+              teamRuns: teamRuns,
+              matchOvers: live.overs,
+              targetNrr: targetNrr,
+            );
+            ongoingSummary = 'Live vs $oppShort: Defending $teamRuns ($oppShort ${inn2.totalRuns}/${inn2.wickets} in ${inn2.oversStr} ov)';
+            if (st.points + 2 > cutoffPoints && rank > qualifyCount) {
+              defendCriteria = 'Win this match to reach ${st.points + 2} pts';
+            } else if (margin == 1) {
+              defendCriteria = 'Any win keeps NRR ahead of ${targetRival.teamShortName}';
+            } else if (margin != null) {
+              defendCriteria = 'Win by at least $margin runs to beat ${targetRival.teamShortName} NRR (${targetNrr.toStringAsFixed(3)})';
+            } else {
+              defendCriteria = 'Cannot beat ${targetRival.teamShortName} NRR (${targetNrr.toStringAsFixed(3)}) defending $teamRuns';
+            }
+          }
+        } else if (inn1 != null) {
+          ongoingSummary = 'Live vs $oppShort: ${inn1.totalRuns}/${inn1.wickets} (${inn1.oversStr} ov)';
+        }
+      }
+
+      QualificationStatus status;
+      String headline;
+
+      if ((allMatchesDone && rank <= qualifyCount) ||
+          (rank <= qualifyCount && rivalsAbleToReach < qualifyCount && st.points > 0)) {
+        status = QualificationStatus.qualified;
+        headline = 'Qualified for Top $qualifyCount (${st.points} pts, NRR ${st.netRunRate >= 0 ? '+' : ''}${st.netRunRate.toStringAsFixed(3)})';
+      } else if (maxPts < cutoffPoints ||
+          (r.rem == 0 && rank > qualifyCount)) {
+        status = QualificationStatus.eliminated;
+        headline = r.rem == 0
+            ? 'Out of Competition — finished #$rank with ${st.points} pts'
+            : 'Out of Competition — max $maxPts pts cannot reach cutoff ($cutoffPoints pts)';
+      } else {
+        // Check if maxPts == cutoffPoints and even an extreme NRR win cannot pass cutoffNrr
+        if (maxPts == cutoffPoints && rank > qualifyCount && r.rem == 1) {
+          final sampleChase = maxOversToChaseAndBeatNrr(
+            runsFor: r.rf,
+            oversFor: r.of,
+            runsAgainst: r.ra,
+            oversAgainst: r.oa,
+            targetRuns: 151,
+            matchOvers: matchOvers,
+            targetNrr: cutoffNrr,
+          );
+          final sampleDefend = minMarginToBeatNrr(
+            runsFor: r.rf,
+            oversFor: r.of,
+            runsAgainst: r.ra,
+            oversAgainst: r.oa,
+            teamRuns: 150,
+            matchOvers: matchOvers,
+            targetNrr: cutoffNrr,
+          );
+          chaseCriteria ??= sampleChase == null
+              ? 'Chasing 151: cannot catch NRR ${cutoffNrr.toStringAsFixed(3)}'
+              : (sampleChase == 'Any win'
+                  ? 'Chasing 151: any win overtakes ${cutoffStanding.teamShortName}'
+                  : 'Chasing 151 in $matchOvers ov: win within $sampleChase to qualify');
+          defendCriteria ??= sampleDefend == null
+              ? 'Defending 150: cannot catch NRR ${cutoffNrr.toStringAsFixed(3)}'
+              : (sampleDefend == 1
+                  ? 'Defending 150: any win overtakes ${cutoffStanding.teamShortName}'
+                  : 'Defending 150 in $matchOvers ov: win by $sampleDefend+ runs to qualify');
+        } else if (r.rem > 0) {
+          final ptsNeeded = max(0, cutoffPoints - st.points);
+          final winsNeeded = (ptsNeeded / 2).ceil();
+          if (chaseCriteria == null && defendCriteria == null) {
+            final sampleChase = maxOversToChaseAndBeatNrr(
+              runsFor: r.rf,
+              oversFor: r.of,
+              runsAgainst: r.ra,
+              oversAgainst: r.oa,
+              targetRuns: 151,
+              matchOvers: matchOvers,
+              targetNrr: targetNrr,
+            );
+            final sampleDefend = minMarginToBeatNrr(
+              runsFor: r.rf,
+              oversFor: r.of,
+              runsAgainst: r.ra,
+              oversAgainst: r.oa,
+              teamRuns: 150,
+              matchOvers: matchOvers,
+              targetNrr: targetNrr,
+            );
+            if (sampleChase != null && sampleChase != 'Any win') {
+              chaseCriteria = 'Chasing 151 in $matchOvers ov: win within $sampleChase to boost NRR > ${targetNrr.toStringAsFixed(3)}';
+            }
+            if (sampleDefend != null && sampleDefend > 1) {
+              defendCriteria = 'Defending 150 in $matchOvers ov: win by $sampleDefend+ runs to boost NRR > ${targetNrr.toStringAsFixed(3)}';
+            }
+          }
+          if (rank <= qualifyCount) {
+            status = QualificationStatus.inContention;
+            headline = 'In Top $qualifyCount (${st.points} pts) — ${r.rem} match${r.rem == 1 ? '' : 'es'} left to seal spot';
+          } else {
+            status = QualificationStatus.inContention;
+            headline = winsNeeded <= 1 && maxPts == cutoffPoints
+                ? 'Must win final match & beat ${cutoffStanding.teamShortName} NRR (${cutoffNrr >= 0 ? '+' : ''}${cutoffNrr.toStringAsFixed(3)})'
+                : 'Needs $winsNeeded win${winsNeeded == 1 ? '' : 's'} from ${r.rem} match${r.rem == 1 ? '' : 'es'} (max $maxPts pts)';
+          }
+          scenarios.add(
+            TeamQualificationScenario(
+              teamId: st.teamId,
+              teamName: st.teamName,
+              teamShortName: st.teamShortName,
+              teamLogoUrl: st.teamLogoUrl,
+              rank: rank,
+              currentPoints: st.points,
+              remainingMatches: r.rem,
+              maxPossiblePoints: maxPts,
+              currentNrr: st.netRunRate,
+              runsFor: r.rf,
+              oversFor: r.of,
+              runsAgainst: r.ra,
+              oversAgainst: r.oa,
+              status: status,
+              headline: headline,
+              chaseCriteria: chaseCriteria,
+              defendCriteria: defendCriteria,
+              hasOngoingMatch: hasOngoing,
+              ongoingMatchSummary: ongoingSummary,
+            ),
+          );
+          continue;
+        }
+
+        status = QualificationStatus.inContention;
+        headline = rank <= qualifyCount
+            ? 'In Top $qualifyCount (${st.points} pts) — ${r.rem} match${r.rem == 1 ? '' : 'es'} left'
+            : 'Must win remaining match${r.rem == 1 ? '' : 'es'} & boost NRR above ${cutoffNrr.toStringAsFixed(3)}';
+      }
+
+      scenarios.add(
+        TeamQualificationScenario(
+          teamId: st.teamId,
+          teamName: st.teamName,
+          teamShortName: st.teamShortName,
+          teamLogoUrl: st.teamLogoUrl,
+          rank: rank,
+          currentPoints: st.points,
+          remainingMatches: r.rem,
+          maxPossiblePoints: maxPts,
+          currentNrr: st.netRunRate,
+          runsFor: r.rf,
+          oversFor: r.of,
+          runsAgainst: r.ra,
+          oversAgainst: r.oa,
+          status: status,
+          headline: headline,
+          chaseCriteria: chaseCriteria,
+          defendCriteria: defendCriteria,
+          hasOngoingMatch: hasOngoing,
+          ongoingMatchSummary: ongoingSummary,
+        ),
+      );
+    }
+
+    return scenarios;
+  }
+}
+
+enum QualificationStatus {
+  qualified,
+  inContention,
+  eliminated,
+}
+
+class TeamQualificationScenario {
+  final String teamId;
+  final String teamName;
+  final String teamShortName;
+  final String? teamLogoUrl;
+  final int rank;
+  final int currentPoints;
+  final int remainingMatches;
+  final int maxPossiblePoints;
+  final double currentNrr;
+  final int runsFor;
+  final double oversFor;
+  final int runsAgainst;
+  final double oversAgainst;
+  final QualificationStatus status;
+  final String headline;
+  final String? chaseCriteria;
+  final String? defendCriteria;
+  final bool hasOngoingMatch;
+  final String? ongoingMatchSummary;
+
+  const TeamQualificationScenario({
+    required this.teamId,
+    required this.teamName,
+    required this.teamShortName,
+    this.teamLogoUrl,
+    required this.rank,
+    required this.currentPoints,
+    required this.remainingMatches,
+    required this.maxPossiblePoints,
+    required this.currentNrr,
+    required this.runsFor,
+    required this.oversFor,
+    required this.runsAgainst,
+    required this.oversAgainst,
+    required this.status,
+    required this.headline,
+    this.chaseCriteria,
+    this.defendCriteria,
+    this.hasOngoingMatch = false,
+    this.ongoingMatchSummary,
+  });
 }
