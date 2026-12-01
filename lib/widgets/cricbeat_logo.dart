@@ -2,8 +2,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../theme/glass_components.dart';
 
-/// CricBeat brand logo inspired by classic cricket-ball seam typography:
-/// a stitched cricket-ball emblem paired with a bold CricBeat wordmark.
+/// CricBeat brand logo: a stitched cricket-ball & live-beat pulse mark
+/// paired with a sharp, high-contrast CricBeat wordmark.
 class CricBeatLogo extends StatelessWidget {
   final double height;
   final bool compact;
@@ -24,17 +24,14 @@ class CricBeatLogo extends StatelessWidget {
 
     if (onEmeraldBadge) {
       return Container(
-        padding: EdgeInsets.symmetric(horizontal: height * 0.42, vertical: height * 0.16),
+        padding: EdgeInsets.symmetric(horizontal: height * 0.36, vertical: height * 0.14),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF009270), Color(0xFF059669)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(10),
+          color: const Color(0xFF0F172A),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.35)),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF009270).withValues(alpha: 0.25),
+              color: const Color(0xFF0F172A).withValues(alpha: 0.16),
               blurRadius: 10,
               offset: const Offset(0, 3),
             ),
@@ -43,23 +40,20 @@ class CricBeatLogo extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CricBeatBallMark(size: height * 0.85, inverted: true),
-            SizedBox(width: height * 0.26),
-            Transform(
-              transform: Matrix4.skewX(-0.14),
-              child: RichText(
-                text: TextSpan(
-                  style: TextStyle(
-                    fontSize: height * 0.62,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.5,
-                    height: 1.0,
-                  ),
-                  children: const [
-                    TextSpan(text: 'cric', style: TextStyle(color: Colors.white)),
-                    TextSpan(text: 'beat', style: TextStyle(color: Color(0xFFD1FAE5))),
-                  ],
+            CricBeatBallMark(size: height * 0.85),
+            SizedBox(width: height * 0.28),
+            RichText(
+              text: TextSpan(
+                style: TextStyle(
+                  fontSize: height * 0.62,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -0.5,
+                  height: 1.0,
                 ),
+                children: const [
+                  TextSpan(text: 'Cric', style: TextStyle(color: Colors.white)),
+                  TextSpan(text: 'Beat', style: TextStyle(color: Color(0xFF34D399))),
+                ],
               ),
             ),
           ],
@@ -74,22 +68,19 @@ class CricBeatLogo extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           CricBeatBallMark(size: height),
-          SizedBox(width: height * 0.28),
-          Transform(
-            transform: Matrix4.skewX(-0.12),
-            child: RichText(
-              text: TextSpan(
-                style: TextStyle(
-                  fontSize: height * 0.66,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.6,
-                  height: 1.0,
-                ),
-                children: const [
-                  TextSpan(text: 'Cric', style: TextStyle(color: GlassTokens.inkPrimary)),
-                  TextSpan(text: 'Beat', style: TextStyle(color: Color(0xFF009270))),
-                ],
+          SizedBox(width: height * 0.3),
+          RichText(
+            text: TextSpan(
+              style: TextStyle(
+                fontSize: height * 0.68,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -0.7,
+                height: 1.0,
               ),
+              children: const [
+                TextSpan(text: 'Cric', style: TextStyle(color: GlassTokens.inkPrimary)),
+                TextSpan(text: 'Beat', style: TextStyle(color: Color(0xFF009270))),
+              ],
             ),
           ),
         ],
@@ -98,7 +89,7 @@ class CricBeatLogo extends StatelessWidget {
   }
 }
 
-/// Circular cricket-ball emblem with stitched seam arc and bold "cb" monogram.
+/// Modern squircle cricket-ball emblem with stitched seam arc and live-beat pulse.
 class CricBeatBallMark extends StatelessWidget {
   final double size;
   final bool inverted;
@@ -111,76 +102,81 @@ class CricBeatBallMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    return Container(
       width: size,
       height: size,
-      child: CustomPaint(
-        painter: _CricBeatBallPainter(inverted: inverted),
-        child: Center(
-          child: Transform(
-            alignment: Alignment.center,
-            transform: Matrix4.skewX(-0.14),
-            child: Text(
-              'cb',
-              style: TextStyle(
-                color: inverted ? const Color(0xFF009270) : Colors.white,
-                fontSize: size * 0.44,
-                fontWeight: FontWeight.w900,
-                letterSpacing: -0.8,
-                height: 1.0,
-              ),
-            ),
-          ),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(size * 0.3),
+        gradient: LinearGradient(
+          colors: inverted
+              ? [Colors.white, const Color(0xFFECFDF5)]
+              : [const Color(0xFF008766), const Color(0xFF10B981)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF009270).withValues(alpha: inverted ? 0.12 : 0.28),
+            blurRadius: size * 0.3,
+            offset: Offset(0, size * 0.1),
+          ),
+        ],
+      ),
+      child: CustomPaint(
+        painter: _CricBeatEmblemPainter(inverted: inverted),
       ),
     );
   }
 }
 
-class _CricBeatBallPainter extends CustomPainter {
+class _CricBeatEmblemPainter extends CustomPainter {
   final bool inverted;
 
-  _CricBeatBallPainter({required this.inverted});
+  _CricBeatEmblemPainter({required this.inverted});
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2;
+    final w = size.width;
+    final h = size.height;
+    final fg = inverted ? const Color(0xFF008766) : Colors.white;
 
-    final bgPaint = Paint()
-      ..shader = LinearGradient(
-        colors: inverted
-            ? [Colors.white, const Color(0xFFECFDF5)]
-            : [const Color(0xFF009270), const Color(0xFF059669)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ).createShader(Rect.fromCircle(center: center, radius: radius));
-
-    canvas.drawCircle(center, radius, bgPaint);
-
-    // Subtle stitched cricket-ball seam arc on the top-left perimeter
+    // 1. Subtle cricket-ball seam arc in top-left corner
     final seamPaint = Paint()
-      ..color = (inverted ? const Color(0xFF009270) : Colors.white).withValues(alpha: 0.72)
-      ..strokeWidth = math.max(1.2, size.width * 0.05)
+      ..color = fg.withValues(alpha: 0.38)
+      ..strokeWidth = math.max(1.1, w * 0.045)
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
 
     final seamRect = Rect.fromCircle(
-      center: Offset(size.width * 0.68, size.height * 0.68),
-      radius: radius * 0.92,
+      center: Offset(w * 0.78, h * 0.78),
+      radius: w * 0.68,
     );
-
-    const dashCount = 6;
-    const startAngle = math.pi * 0.98;
-    const totalSweep = math.pi * 0.46;
-    const step = totalSweep / dashCount;
-    for (int i = 0; i < dashCount; i++) {
-      final a = startAngle + i * step;
-      canvas.drawArc(seamRect, a, step * 0.55, false, seamPaint);
+    for (int i = 0; i < 4; i++) {
+      final a = math.pi * 1.06 + i * 0.14;
+      canvas.drawArc(seamRect, a, 0.08, false, seamPaint);
     }
+
+    // 2. Crisp "Beat" pulse waveform across the center
+    final pulsePaint = Paint()
+      ..color = fg
+      ..strokeWidth = math.max(1.7, w * 0.085)
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final path = Path()
+      ..moveTo(w * 0.16, h * 0.54)
+      ..lineTo(w * 0.33, h * 0.54)
+      ..lineTo(w * 0.43, h * 0.28)
+      ..lineTo(w * 0.55, h * 0.74)
+      ..lineTo(w * 0.66, h * 0.44)
+      ..lineTo(w * 0.73, h * 0.54)
+      ..lineTo(w * 0.85, h * 0.54);
+
+    canvas.drawPath(path, pulsePaint);
   }
 
   @override
-  bool shouldRepaint(covariant _CricBeatBallPainter oldDelegate) =>
+  bool shouldRepaint(covariant _CricBeatEmblemPainter oldDelegate) =>
       oldDelegate.inverted != inverted;
 }

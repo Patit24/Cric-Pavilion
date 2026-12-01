@@ -102,45 +102,87 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: GlassNavbar(
-        title: const CricBeatLogo(height: 28, onEmeraldBadge: true),
+        title: const CricBeatLogo(height: 30),
         actions: [
           // Multi-Device Cloud Sync
-          IconButton(
-            tooltip: 'Sync with Mobile / Central Server',
-            icon: const Icon(Icons.cloud_sync, color: GlassTokens.mintGreen, size: 21),
-            onPressed: () {
-              CloudSyncDialog.show(context);
-            },
-          ),
-          // Quick Match Launcher
-          Container(
-            margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-            child: GlassButton(
-              onPressed: () => _openQuickMatch(context, db),
-              icon: Icons.flash_on,
-              color: const Color(0xFF426BFA),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              borderRadius: 11,
-              child: const Text(
-                'QUICK MATCH',
-                style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+          Tooltip(
+            message: 'Sync with Mobile / Central Server',
+            child: InkWell(
+              onTap: () => CloudSyncDialog.show(context),
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0FDF4),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFBBF7D0)),
+                ),
+                child: const Icon(Icons.cloud_sync_rounded, color: Color(0xFF009270), size: 19),
               ),
             ),
           ),
-          // Activity & Audit Log Access
-          IconButton(
-            tooltip: 'System Audit Log',
-            icon: const Icon(Icons.receipt_long, color: GlassTokens.inkSecondary, size: 20),
-            onPressed: () {
-              showDialog(
-                context: context,
-                builder: (ctx) => ActivityAuditDialog(db: db),
-              );
-            },
-          ),
-          const SizedBox(width: 4),
-          const RoleSwitcherChip(compact: true),
           const SizedBox(width: 8),
+          // Quick Match Launcher
+          InkWell(
+            onTap: () => _openQuickMatch(context, db),
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: 13),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF009270), Color(0xFF059669)],
+                ),
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF009270).withValues(alpha: 0.25),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.flash_on_rounded, color: Colors.white, size: 15),
+                  SizedBox(width: 5),
+                  Text(
+                    'Quick Match',
+                    style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          // Activity & Audit Log Access
+          Tooltip(
+            message: 'System Audit Log',
+            child: InkWell(
+              onTap: () {
+                showDialog(
+                  context: context,
+                  builder: (ctx) => ActivityAuditDialog(db: db),
+                );
+              },
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: const Icon(Icons.receipt_long_rounded, color: Color(0xFF475569), size: 18),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          const RoleSwitcherChip(compact: true),
+          const SizedBox(width: 10),
         ],
       ),
       body: ListView(
