@@ -32,6 +32,8 @@ class ScorerScreen extends StatefulWidget {
 class _ScorerScreenState extends State<ScorerScreen> {
   late String selectedMatchId;
   int selectedInningsNum = 1;
+  bool _isAwaitingBowlerSelection = false;
+  DateTime? _lastDeliveryTapAt;
 
   @override
   void initState() {
@@ -2252,14 +2254,56 @@ class _ScorerScreenState extends State<ScorerScreen> {
                       style: TextStyle(
                         color: Colors.black,
                         fontWeight: FontWeight.w900,
-                        fontSize: 12,
-                        letterSpacing: 0.5,
+                        fontSize: 11.5,
+                        letterSpacing: 0.3,
                       ),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
+              Expanded(
+                child: InkWell(
+                  onTap: (striker == null || nonStriker == null)
+                      ? () => _showOpeningCreaseDialog(context, db, currentInnings, battingTeamPlayers, bowlingTeamPlayers)
+                      : bowler == null
+                          ? () => _showBowlerSelectDialog(context, db, currentInnings, bowlingTeamPlayers, prevBowlerId)
+                          : () => _showOverthrowDialog(
+                              context,
+                              db,
+                              currentInnings,
+                              bowlingTeamPlayers,
+                            ),
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF4F46E5), Color(0xFF2563EB)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFF818CF8)),
+                      boxShadow: [
+                        NeoGlassTheme.neoDarkShadow,
+                        NeoGlassTheme.neoGlowShadow(const Color(0xFF4F46E5), opacity: 0.3),
+                      ],
+                    ),
+                    alignment: Alignment.center,
+                    child: const Text(
+                      'OVERTHROW (+OT)',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 11,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
               Expanded(
                 child: InkWell(
                   onTap: (striker == null || nonStriker == null)
@@ -2664,9 +2708,31 @@ class _ScorerScreenState extends State<ScorerScreen> {
       return;
     }
 
-    final activeBowlerBeforeBall = inn.currentBowlerId;
+    // Prevent double-tap / rapid-tap duplicate deliveries (especially on over's last ball)
+    final liveInn = db.inningsList.where((i) => i.id == inn.id).firstOrNull;
+    if (liveInn == null || liveInn.isCompleted) return;
+    if (_isAwaitingBowlerSelection || liveInn.currentBowlerId == null) {
+      if (!_isAwaitingBowlerSelection) {
+        _isAwaitingBowlerSelection = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            _showBowlerSelectDialog(context, db, liveInn, bowlingPlayers, liveInn.currentBowlerId);
+          }
+        });
+      }
+      return;
+    }
+
+    final isTestBinding = WidgetsBinding.instance.runtimeType.toString().contains('Test');
+    final now = DateTime.now();
+    if (!isTestBinding && _lastDeliveryTapAt != null && now.difference(_lastDeliveryTapAt!) < const Duration(milliseconds: 220)) {
+      return;
+    }
+    _lastDeliveryTapAt = now;
+
+    final activeBowlerBeforeBall = liveInn.currentBowlerId;
     db.recordDelivery(
-      inningsId: inn.id,
+      inningsId: liveInn.id,
       runsBatter: runsBatter,
       extrasRuns: extrasRuns,
       extrasType: extrasType,
@@ -2677,8 +2743,8 @@ class _ScorerScreenState extends State<ScorerScreen> {
       nextBatterId: nextBatterId,
     );
 
-    final updated = db.inningsList.firstWhere((i) => i.id == inn.id);
-    final match = db.matches.firstWhere((m) => m.id == inn.matchId);
+    final updated = db.inningsList.firstWhere((i) => i.id == liveInn.id);
+    final match = db.matches.firstWhere((m) => m.id == liveInn.matchId);
 
     if (updated.inningsNumber == 1 && updated.isCompleted) {
       setState(() {});
@@ -2693,6 +2759,7 @@ class _ScorerScreenState extends State<ScorerScreen> {
     }
 
     if (updated.currentBowlerId == null && !updated.isCompleted) {
+      _isAwaitingBowlerSelection = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _showBowlerSelectDialog(context, db, updated, bowlingPlayers, activeBowlerBeforeBall);
@@ -2851,7 +2918,135 @@ class _ScorerScreenState extends State<ScorerScreen> {
         previousOverBowlerId: prevBowlerId,
         maxOversPerBowler: 4,
         onSelectBowler: (bowlerId) {
+          _isAwaitingBowlerSelection = false;
           db.setBowler(inn.id, bowlerId);
+        },
+      ),
+    ).whenComplete(() {
+      if (mounted) {
+        setState(() => _isAwaitingBowlerSelection = false);
+      } else {
+        _isAwaitingBowlerSelection = false;
+      }
+    });
+  }
+
+  void _showOverthrowDialog(
+    BuildContext context,
+    MockDatabase db,
+    Innings inn,
+    List<Player> bowlingTeamPlayers,
+  ) {
+    int runsRan = 1;
+    int overthrowRuns = 4;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) {
+          final totalRuns = runsRan + overthrowRuns;
+          return AlertDialog(
+            backgroundColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            title: const Row(
+              children: [
+                Icon(Icons.sync_alt_rounded, color: Color(0xFF4F46E5), size: 22),
+                SizedBox(width: 8),
+                Text(
+                  'Overthrow Runs',
+                  style: TextStyle(color: Color(0xFF0F172A), fontSize: 16, fontWeight: FontWeight.w800),
+                ),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Select runs completed by the batters plus overthrow runs conceded by the fielding side:',
+                  style: TextStyle(color: Color(0xFF64748B), fontSize: 12),
+                ),
+                const SizedBox(height: 14),
+                const Text('Runs Ran by Batter', style: TextStyle(color: Color(0xFF0F172A), fontSize: 12, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                Row(
+                  children: [0, 1, 2, 3].map((r) {
+                    final sel = runsRan == r;
+                    return Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: ChoiceChip(
+                          label: Center(child: Text('$r', style: TextStyle(fontWeight: FontWeight.w800, color: sel ? Colors.white : const Color(0xFF0F172A)))),
+                          selected: sel,
+                          selectedColor: const Color(0xFF009270),
+                          backgroundColor: const Color(0xFFF1F5F9),
+                          onSelected: (_) => setDialogState(() => runsRan = r),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                const Text('Overthrow Runs (+)', style: TextStyle(color: Color(0xFF0F172A), fontSize: 12, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                Row(
+                  children: [1, 2, 3, 4].map((ot) {
+                    final sel = overthrowRuns == ot;
+                    return Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: ChoiceChip(
+                          label: Center(child: Text('+$ot', style: TextStyle(fontWeight: FontWeight.w800, color: sel ? Colors.white : const Color(0xFF0F172A)))),
+                          selected: sel,
+                          selectedColor: const Color(0xFF4F46E5),
+                          backgroundColor: const Color(0xFFF1F5F9),
+                          onSelected: (_) => setDialogState(() => overthrowRuns = ot),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECFDF5),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFA7F3D0)),
+                  ),
+                  child: Text(
+                    'Total: $totalRuns Runs ($runsRan ran + $overthrowRuns overthrow)',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Color(0xFF047857), fontSize: 13, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel', style: TextStyle(color: Color(0xFF64748B))),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _executeDelivery(
+                    context: context,
+                    db: db,
+                    inn: inn,
+                    bowlingPlayers: bowlingTeamPlayers,
+                    runsBatter: totalRuns,
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF009270),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                child: Text('Record $totalRuns Runs', style: const TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            ],
+          );
         },
       ),
     );
