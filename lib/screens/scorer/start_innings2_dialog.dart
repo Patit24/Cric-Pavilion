@@ -95,7 +95,7 @@ class _StartInnings2DialogState extends State<StartInnings2Dialog> {
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: Color(0x4400F5A0), width: 1.5),
+        side: const BorderSide(color: Color(0xFFE2E8F0), width: 1.2),
       ),
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       child: ConstrainedBox(
@@ -110,12 +110,13 @@ class _StartInnings2DialogState extends State<StartInnings2Dialog> {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(9),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF00F5A0).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(10),
+                      color: const Color(0xFFECFDF5),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFA7F3D0)),
                     ),
-                    child: const Icon(Icons.sports_cricket, color: Color(0xFF00F5A0), size: 22),
+                    child: const Icon(Icons.sports_cricket_rounded, color: Color(0xFF009270), size: 22),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -124,28 +125,31 @@ class _StartInnings2DialogState extends State<StartInnings2Dialog> {
                       children: [
                         const Text(
                           'INNINGS 1 CONCLUDED 🏁',
-                          style: TextStyle(color: Color(0xFF00F5A0), fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 0.8),
+                          style: TextStyle(color: Color(0xFF047857), fontSize: 14.5, fontWeight: FontWeight.w900, letterSpacing: 0.6),
                         ),
+                        const SizedBox(height: 2),
                         Text(
                           'Set 2nd Innings Crease Lineup (${widget.chasingTeam.name} Chase)',
-                          style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 11),
+                          style: const TextStyle(color: Color(0xFF64748B), fontSize: 11.5, fontWeight: FontWeight.w500),
                         ),
                       ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
 
               // Target Banner
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [GlassTokens.bgLightBlue, Color(0xFF1E3A5F)],
+                    colors: [Color(0xFFFFFBEB), Color(0xFFFEF3C7)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.amber.withValues(alpha: 0.5)),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFFDE68A)),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -155,24 +159,25 @@ class _StartInnings2DialogState extends State<StartInnings2Dialog> {
                       children: [
                         Text(
                           '${widget.defendingTeam.name}: ${widget.inn1.totalRuns}/${widget.inn1.wickets} (${widget.inn1.oversStr} ov)',
-                          style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 11),
+                          style: const TextStyle(color: Color(0xFF475569), fontSize: 11.5, fontWeight: FontWeight.w600),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 3),
                         Text(
                           'TARGET: $targetRuns RUNS',
-                          style: const TextStyle(color: Color(0xFFD97706), fontSize: 15, fontWeight: FontWeight.w900),
+                          style: const TextStyle(color: Color(0xFFB45309), fontSize: 16, fontWeight: FontWeight.w900),
                         ),
                       ],
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
-                        color: Colors.black38,
-                        borderRadius: BorderRadius.circular(6),
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFFCD34D)),
                       ),
                       child: Text(
                         'Req RR: $rrr',
-                        style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 11, fontWeight: FontWeight.bold),
+                        style: const TextStyle(color: Color(0xFF0F172A), fontSize: 11.5, fontWeight: FontWeight.w800),
                       ),
                     ),
                   ],
@@ -203,8 +208,8 @@ class _StartInnings2DialogState extends State<StartInnings2Dialog> {
                       // 1. Opening Striker
                       _buildPlayerSelector(
                         title: '1. Opening Striker (${widget.chasingTeam.name}) ★',
-                        icon: Icons.star,
-                        iconColor: Colors.amber,
+                        icon: Icons.star_rounded,
+                        iconColor: const Color(0xFFD97706),
                         players: widget.chasingPlayers,
                         selectedId: _selectedStrikerId,
                         onChanged: (id) => setState(() {
@@ -212,13 +217,13 @@ class _StartInnings2DialogState extends State<StartInnings2Dialog> {
                           _errorMessage = null;
                         }),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
 
                       // 2. Opening Non-Striker
                       _buildPlayerSelector(
                         title: '2. Opening Non-Striker (${widget.chasingTeam.name})',
-                        icon: Icons.person_outline,
-                        iconColor: const Color(0xFF00F5A0),
+                        icon: Icons.person_outline_rounded,
+                        iconColor: const Color(0xFF047857),
                         players: widget.chasingPlayers,
                         selectedId: _selectedNonStrikerId,
                         onChanged: (id) => setState(() {
@@ -226,13 +231,13 @@ class _StartInnings2DialogState extends State<StartInnings2Dialog> {
                           _errorMessage = null;
                         }),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
 
                       // 3. Opening Bowler
                       _buildPlayerSelector(
                         title: '3. Opening Bowler (${widget.defendingTeam.name}) ⚡',
-                        icon: Icons.sports_baseball,
-                        iconColor: Colors.lightBlueAccent,
+                        icon: Icons.sports_baseball_rounded,
+                        iconColor: const Color(0xFF2563EB),
                         players: widget.defendingPlayers,
                         selectedId: _selectedBowlerId,
                         onChanged: (id) => setState(() {
@@ -265,15 +270,16 @@ class _StartInnings2DialogState extends State<StartInnings2Dialog> {
                     flex: 2,
                     child: ElevatedButton.icon(
                       onPressed: _confirm,
-                      icon: const Icon(Icons.flash_on, color: Colors.black, size: 18),
+                      icon: const Icon(Icons.flash_on_rounded, color: Colors.white, size: 18),
                       label: const Text(
                         'Start 2nd Innings Scoring ⚡',
-                        style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 13),
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF00F5A0),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        backgroundColor: const Color(0xFF009270),
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                     ),
                   ),
