@@ -578,9 +578,10 @@ class _AuthModalDialogState extends State<AuthModalDialog> with SingleTickerProv
     return Container(
       width: size,
       height: size,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: GlassTokens.inkPrimary,
+        color: Colors.white,
+        border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       alignment: Alignment.center,
       child: Text(
@@ -588,7 +589,7 @@ class _AuthModalDialogState extends State<AuthModalDialog> with SingleTickerProv
         style: TextStyle(
           color: const Color(0xFF4285F4),
           fontWeight: FontWeight.w900,
-          fontSize: size * 0.72,
+          fontSize: size * 0.68,
           fontFamily: 'sans-serif',
         ),
       ),
@@ -600,8 +601,8 @@ class _AuthModalDialogState extends State<AuthModalDialog> with SingleTickerProv
     final db = context.watch<MockDatabase>();
 
     final Color glowColor = (_isMobileOtpStep || _isCompleteEmailStep)
-        ? const Color(0xFF00F5A0)
-        : (_is2faStep ? NeoGlassTheme.neonCyan : NeoGlassTheme.neonEmerald);
+        ? const Color(0xFF009270)
+        : (_is2faStep ? const Color(0xFF0284C7) : const Color(0xFF009270));
 
     return PopScope(
       canPop: true,
@@ -803,19 +804,29 @@ class _AuthModalDialogState extends State<AuthModalDialog> with SingleTickerProv
                                     ),
                                     const SizedBox(height: 12),
 
-                                    // Tab Bar
+                                    // Tab Bar (Light Segmented Control)
                                     Container(
+                                      padding: const EdgeInsets.all(4),
                                       decoration: BoxDecoration(
-                                        color: GlassTokens.inkPrimary,
+                                        color: const Color(0xFFF1F5F9),
                                         borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(color: GlassTokens.glassHairline),
+                                        border: Border.all(color: const Color(0xFFE2E8F0)),
                                       ),
                                       child: TabBar(
                                         controller: _tabController,
-                                        indicatorColor: NeoGlassTheme.neonEmerald,
-                                        indicatorWeight: 3,
-                                        labelColor: NeoGlassTheme.neonEmerald,
-                                        unselectedLabelColor: GlassTokens.inkSecondary,
+                                        indicator: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius: BorderRadius.circular(9),
+                                          boxShadow: const [
+                                            BoxShadow(color: Color(0x0D0F172A), blurRadius: 6, offset: Offset(0, 2)),
+                                          ],
+                                        ),
+                                        indicatorSize: TabBarIndicatorSize.tab,
+                                        dividerColor: Colors.transparent,
+                                        labelColor: const Color(0xFF009270),
+                                        labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                                        unselectedLabelColor: const Color(0xFF64748B),
+                                        unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                                         tabs: const [
                                           Tab(text: 'Sign In'),
                                           Tab(text: 'Create Account'),
@@ -1056,63 +1067,56 @@ class _AuthModalDialogState extends State<AuthModalDialog> with SingleTickerProv
   Widget _buildGoogleSignInCard(BuildContext context, MockDatabase db) {
     return Container(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            GlassTokens.bgLightBlue,
-            Colors.white,
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF4285F4).withValues(alpha: 0.6), width: 1.2),
-        boxShadow: [
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: const [
           BoxShadow(
-            color: const Color(0xFF4285F4).withValues(alpha: 0.18),
-            blurRadius: 16,
-            spreadRadius: 1,
+            color: Color(0x0A0F172A),
+            blurRadius: 12,
+            offset: Offset(0, 4),
           ),
         ],
       ),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Header Row
           Row(
             children: [
-              _buildGoogleLogoBadge(size: 20),
-              const SizedBox(width: 8),
+              _buildGoogleLogoBadge(size: 22),
+              const SizedBox(width: 10),
               const Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Google Sign In',
-                      style: TextStyle(color: GlassTokens.inkPrimary, fontSize: 12.5, fontWeight: FontWeight.bold),
+                      style: TextStyle(color: Color(0xFF0F172A), fontSize: 13, fontWeight: FontWeight.w800),
                     ),
                     Text(
                       '1-Tap Secure Authentication',
-                      style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 10),
+                      style: TextStyle(color: Color(0xFF64748B), fontSize: 11),
                     ),
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF4285F4).withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: const Color(0xFF4285F4), width: 0.8),
+                  color: const Color(0xFFECFDF5),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.35)),
                 ),
                 child: const Text(
                   'RECOMMENDED',
-                  style: TextStyle(color: Color(0xFF60A5FA), fontSize: 8.5, fontWeight: FontWeight.w900),
+                  style: TextStyle(color: Color(0xFF047857), fontSize: 9, fontWeight: FontWeight.w800),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
 
           // Official Google Sign-In Button
           InkWell(
@@ -1121,11 +1125,9 @@ class _AuthModalDialogState extends State<AuthModalDialog> with SingleTickerProv
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 11),
               decoration: BoxDecoration(
-                color: GlassTokens.inkPrimary,
+                color: const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(10),
-                boxShadow: const [
-                  BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2)),
-                ],
+                border: Border.all(color: const Color(0xFFCBD5E1)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -1137,7 +1139,7 @@ class _AuthModalDialogState extends State<AuthModalDialog> with SingleTickerProv
                     child: Text(
                       _isLoading ? 'Signing in with Google...' : 'Continue with Google',
                       style: const TextStyle(
-                        color: GlassTokens.glassFillMid,
+                        color: Color(0xFF0F172A),
                         fontSize: 13,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 0.3,
@@ -1348,25 +1350,25 @@ class _AuthModalDialogState extends State<AuthModalDialog> with SingleTickerProv
                     _errorMessage = null;
                   }),
                   borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    decoration: BoxDecoration(
-                      color: !_useMobileOtpLogin ? NeoGlassTheme.neonEmerald.withValues(alpha: 0.16) : Colors.white,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: !_useMobileOtpLogin ? NeoGlassTheme.neonEmerald : GlassTokens.glassHairline,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        color: !_useMobileOtpLogin ? const Color(0xFFECFDF5) : Colors.white,
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(
+                          color: !_useMobileOtpLogin ? const Color(0xFF009270) : const Color(0xFFE2E8F0),
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        'Password',
+                        style: TextStyle(
+                          color: !_useMobileOtpLogin ? const Color(0xFF047857) : const Color(0xFF64748B),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      'Password',
-                      style: TextStyle(
-                        color: !_useMobileOtpLogin ? NeoGlassTheme.neonEmerald : GlassTokens.inkSecondary,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1378,21 +1380,21 @@ class _AuthModalDialogState extends State<AuthModalDialog> with SingleTickerProv
                   }),
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
                     decoration: BoxDecoration(
-                      color: _useMobileOtpLogin ? const Color(0xFF00F5A0).withValues(alpha: 0.16) : Colors.white,
-                      borderRadius: BorderRadius.circular(8),
+                      color: _useMobileOtpLogin ? const Color(0xFFECFDF5) : Colors.white,
+                      borderRadius: BorderRadius.circular(9),
                       border: Border.all(
-                        color: _useMobileOtpLogin ? const Color(0xFF00F5A0) : GlassTokens.glassHairline,
+                        color: _useMobileOtpLogin ? const Color(0xFF009270) : const Color(0xFFE2E8F0),
                       ),
                     ),
                     alignment: Alignment.center,
                     child: Text(
                       'Mobile Number (OTP)',
                       style: TextStyle(
-                        color: _useMobileOtpLogin ? const Color(0xFF00F5A0) : GlassTokens.inkSecondary,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
+                        color: _useMobileOtpLogin ? const Color(0xFF047857) : const Color(0xFF64748B),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -1435,11 +1437,13 @@ class _AuthModalDialogState extends State<AuthModalDialog> with SingleTickerProv
             // Sign In Button
             NeoGlassButton(
               onPressed: _isLoading ? null : () => _handleLogin(db),
-              gradient: NeoGlassTheme.neonGradient,
+              gradient: const LinearGradient(
+                colors: [Color(0xFF009270), Color(0xFF059669)],
+              ),
               icon: Icons.login,
               child: Text(
                 _isLoading ? 'Authenticating...' : 'Sign In',
-                style: const TextStyle(fontWeight: FontWeight.w900),
+                style: const TextStyle(fontWeight: FontWeight.w800),
               ),
             ),
           ] else ...[
