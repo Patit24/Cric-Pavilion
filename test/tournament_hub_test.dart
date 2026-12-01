@@ -636,5 +636,40 @@ void main() {
       expect(joinedPlayer.photoUrl, equals('data:image/png;base64,CCCC'));
       expect(team1.squadCount, equals(2));
     });
+
+    test('Impact Player swap replaces a Playing XI player within total squad after match starts', () {
+      final db = MockDatabase(loadDemoSeed: false);
+      final p1 = db.registerPermanentPlayer(fullName: 'Opener 1', mobileNumber: '9800001001');
+      final p2 = db.registerPermanentPlayer(fullName: 'Opener 2', mobileNumber: '9800001002');
+      final p3 = db.registerPermanentPlayer(fullName: 'Impact Sub', mobileNumber: '9800001003');
+      final b1 = db.registerPermanentPlayer(fullName: 'Bowler 1', mobileNumber: '9800001004', role: PlayerRole.bowler);
+
+      final match = db.createDirectMatch(
+        matchName: 'Impact Rule Match',
+        teamAName: 'Team A',
+        teamBName: 'Team B',
+        overs: 5,
+        venue: 'Eden Gardens',
+        playingXIA: [p1.id, p2.id],
+        playingXIB: [b1.id],
+        strikerId: p1.id,
+        nonStrikerId: p2.id,
+        bowlerId: b1.id,
+      );
+      p3.teamId = match.teamAId;
+
+      final ok = db.swapImpactPlayer(
+        matchId: match.id,
+        teamId: match.teamAId,
+        outPlayerId: p2.id,
+        inPlayerId: p3.id,
+      );
+      expect(ok, isTrue);
+      expect(match.playingXIA.contains(p2.id), isFalse);
+      expect(match.playingXIA.contains(p3.id), isTrue);
+
+      final inn1 = db.inningsList.firstWhere((i) => i.matchId == match.id);
+      expect(inn1.currentNonStrikerId, equals(p3.id));
+    });
   });
 }

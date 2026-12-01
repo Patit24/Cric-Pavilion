@@ -317,6 +317,9 @@ class _ScorerScreenState extends State<ScorerScreen> {
                     );
                   }
                   break;
+                case 'impact_sub':
+                  _showImpactPlayerSwapDialog(context, db, match, currentInnings);
+                  break;
                 case 'reset_match':
                   _confirmResetMatch(context, db, match);
                   break;
@@ -416,6 +419,17 @@ class _ScorerScreenState extends State<ScorerScreen> {
                         Icon(Icons.medical_services_outlined, color: Colors.orangeAccent, size: 17),
                         SizedBox(width: 10),
                         Text('Retire Batter (Hurt / Out)', style: TextStyle(color: Colors.orangeAccent, fontSize: 13, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                  ),
+                if (match.status == MatchStatus.live)
+                  const PopupMenuItem(
+                    value: 'impact_sub',
+                    child: Row(
+                      children: [
+                        Icon(Icons.swap_calls_rounded, color: Color(0xFF4F46E5), size: 17),
+                        SizedBox(width: 10),
+                        Text('Impact Player / Swap Squad', style: TextStyle(color: Color(0xFF4F46E5), fontSize: 13, fontWeight: FontWeight.bold)),
                       ],
                     ),
                   ),
@@ -2063,6 +2077,17 @@ class _ScorerScreenState extends State<ScorerScreen> {
                   ),
                   const SizedBox(width: 8),
                   _buildPadControlPill(
+                    icon: Icons.swap_calls_rounded,
+                    label: 'Impact Sub',
+                    bg: const Color(0xFFEEF2FF),
+                    border: const Color(0xFFC7D2FE),
+                    fg: const Color(0xFF4338CA),
+                    onTap: () {
+                      _showImpactPlayerSwapDialog(context, db, match, currentInnings);
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  _buildPadControlPill(
                     icon: Icons.person_rounded,
                     label: _formatPlayerName(bowler, 'Pick Bowler'),
                     bg: const Color(0xFFECFDF5),
@@ -3009,6 +3034,218 @@ class _ScorerScreenState extends State<ScorerScreen> {
         _isAwaitingBowlerSelection = false;
       }
     });
+  }
+
+  void _showImpactPlayerSwapDialog(
+    BuildContext context,
+    MockDatabase db,
+    MatchModel match,
+    Innings? currentInnings,
+  ) {
+    final teamA = db.getTeam(match.teamAId) ?? MockDatabase.emptyTeam;
+    final teamB = db.getTeam(match.teamBId) ?? MockDatabase.emptyTeam;
+    String selectedTeamId = currentInnings?.battingTeamId ?? teamA.id;
+    String? outPlayerId;
+    String? inPlayerId;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (dlgCtx, setDlg) {
+          final isTeamA = selectedTeamId == teamA.id;
+          final xiIds = isTeamA ? match.playingXIA : match.playingXIB;
+          final allTeamSquad = db.players
+              .where((p) => p.teamId == selectedTeamId || xiIds.contains(p.id))
+              .toList();
+          final playingXI = xiIds.isNotEmpty
+              ? allTeamSquad.where((p) => xiIds.contains(p.id)).toList()
+              : allTeamSquad;
+          final benchPlayers = allTeamSquad.where((p) => !xiIds.contains(p.id)).toList();
+          final incomingPool = benchPlayers.isNotEmpty
+              ? benchPlayers
+              : allTeamSquad.where((p) => p.id != outPlayerId).toList();
+
+          outPlayerId ??= playingXI.firstOrNull?.id;
+          if (outPlayerId != null && !playingXI.any((p) => p.id == outPlayerId)) {
+            outPlayerId = playingXI.firstOrNull?.id;
+          }
+          if (inPlayerId == null || !incomingPool.any((p) => p.id == inPlayerId)) {
+            inPlayerId = incomingPool.firstOrNull?.id;
+          }
+
+          return AlertDialog(
+            backgroundColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            title: const Row(
+              children: [
+                Icon(Icons.swap_calls_rounded, color: Color(0xFF4F46E5), size: 22),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Impact Player / Squad Swap',
+                    style: TextStyle(color: Color(0xFF0F172A), fontSize: 16, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Swap a player from the Playing XI with an Impact Player from the team squad. Prior stats of the outgoing player are preserved.',
+                    style: TextStyle(color: Color(0xFF64748B), fontSize: 11.5),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ChoiceChip(
+                          label: Center(child: Text(teamA.shortName, style: TextStyle(fontWeight: FontWeight.w800, color: isTeamA ? Colors.white : const Color(0xFF0F172A)))),
+                          selected: isTeamA,
+                          selectedColor: const Color(0xFF009270),
+                          backgroundColor: const Color(0xFFF1F5F9),
+                          onSelected: (_) => setDlg(() {
+                            selectedTeamId = teamA.id;
+                            outPlayerId = null;
+                            inPlayerId = null;
+                          }),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ChoiceChip(
+                          label: Center(child: Text(teamB.shortName, style: TextStyle(fontWeight: FontWeight.w800, color: !isTeamA ? Colors.white : const Color(0xFF0F172A)))),
+                          selected: !isTeamA,
+                          selectedColor: const Color(0xFF009270),
+                          backgroundColor: const Color(0xFFF1F5F9),
+                          onSelected: (_) => setDlg(() {
+                            selectedTeamId = teamB.id;
+                            outPlayerId = null;
+                            inPlayerId = null;
+                          }),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('Outgoing Player (Playing XI)', style: TextStyle(color: Color(0xFF0F172A), fontSize: 12, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    value: outPlayerId,
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: const Color(0xFFF8FAFC),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    ),
+                    items: playingXI
+                        .map((p) => DropdownMenuItem(value: p.id, child: Text('${p.fullName} (${p.roleString})')))
+                        .toList(),
+                    onChanged: (val) => setDlg(() => outPlayerId = val),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Incoming Impact Player (Squad)', style: TextStyle(color: Color(0xFF0F172A), fontSize: 12, fontWeight: FontWeight.w700)),
+                      TextButton.icon(
+                        onPressed: () {
+                          final nameCtrl = TextEditingController();
+                          final phoneCtrl = TextEditingController();
+                          showDialog(
+                            context: context,
+                            builder: (addCtx) => AlertDialog(
+                              title: const Text('Add Squad Player'),
+                              content: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Player Full Name *')),
+                                  TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile Number')),
+                                ],
+                              ),
+                              actions: [
+                                TextButton(onPressed: () => Navigator.pop(addCtx), child: const Text('Cancel')),
+                                ElevatedButton(
+                                  onPressed: () {
+                                    if (nameCtrl.text.trim().isEmpty) return;
+                                    final added = db.addPlayerToTeam(
+                                      teamId: selectedTeamId,
+                                      fullName: nameCtrl.text.trim(),
+                                      mobileNumber: phoneCtrl.text.trim(),
+                                    );
+                                    Navigator.pop(addCtx);
+                                    setDlg(() => inPlayerId = added.id);
+                                  },
+                                  child: const Text('Add'),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.person_add_alt_1_rounded, size: 14, color: Color(0xFF009270)),
+                        label: const Text('+ Add Sub', style: TextStyle(color: Color(0xFF009270), fontSize: 11, fontWeight: FontWeight.w700)),
+                      ),
+                    ],
+                  ),
+                  if (incomingPool.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: Text(
+                        'No bench players available. Tap "+ Add Sub" above to add an Impact Player to this team’s squad.',
+                        style: TextStyle(color: Color(0xFFB45309), fontSize: 11.5),
+                      ),
+                    )
+                  else
+                    DropdownButtonFormField<String>(
+                      value: inPlayerId,
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: const Color(0xFFECFDF5),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      ),
+                      items: incomingPool
+                          .map((p) => DropdownMenuItem(value: p.id, child: Text('${p.fullName} (${p.roleString})')))
+                          .toList(),
+                      onChanged: (val) => setDlg(() => inPlayerId = val),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              ElevatedButton(
+                onPressed: (outPlayerId == null || inPlayerId == null || outPlayerId == inPlayerId)
+                    ? null
+                    : () {
+                        final ok = db.swapImpactPlayer(
+                          matchId: match.id,
+                          teamId: selectedTeamId,
+                          outPlayerId: outPlayerId!,
+                          inPlayerId: inPlayerId!,
+                        );
+                        Navigator.pop(ctx);
+                        if (ok) {
+                          final inP = db.getPlayer(inPlayerId!);
+                          final outP = db.getPlayer(outPlayerId!);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              backgroundColor: const Color(0xFF4F46E5),
+                              content: Text('Impact Swap: ${inP?.fullName ?? "Sub"} replaced ${outP?.fullName ?? "Player"}!'),
+                            ),
+                          );
+                        }
+                      },
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5), foregroundColor: Colors.white),
+                child: const Text('Confirm Impact Swap', style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   Widget _buildPadControlPill({

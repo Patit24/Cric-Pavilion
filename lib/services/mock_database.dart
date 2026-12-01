@@ -3461,6 +3461,63 @@ class MockDatabase extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Impact Player / Squad Substitution:
+  /// Swaps an outgoing player in the Playing XI with an incoming player from the team's total squad
+  /// after the match has started. Preserves all prior batting/bowling stats of the outgoing player.
+  bool swapImpactPlayer({
+    required String matchId,
+    required String teamId,
+    required String outPlayerId,
+    required String inPlayerId,
+  }) {
+    if (outPlayerId.isEmpty || inPlayerId.isEmpty || outPlayerId == inPlayerId) return false;
+    final match = matches.where((m) => m.id == matchId).firstOrNull;
+    if (match == null) return false;
+
+    final isTeamA = teamId == match.teamAId;
+    final isTeamB = teamId == match.teamBId;
+    if (!isTeamA && !isTeamB) return false;
+
+    final xi = isTeamA ? match.playingXIA : match.playingXIB;
+    final outIdx = xi.indexOf(outPlayerId);
+    if (outIdx != -1) {
+      xi[outIdx] = inPlayerId;
+    } else if (!xi.contains(inPlayerId)) {
+      xi.add(inPlayerId);
+    }
+
+    final inPlayer = players.where((p) => p.id == inPlayerId).firstOrNull;
+    final outPlayer = players.where((p) => p.id == outPlayerId).firstOrNull;
+    if (inPlayer != null && (inPlayer.teamId == null || inPlayer.teamId!.isEmpty)) {
+      inPlayer.teamId = teamId;
+    }
+
+    // Update active crease/bowler pointers in any ongoing innings if the swapped-out player was active
+    for (final inn in inningsList.where((i) => i.matchId == matchId && !i.isCompleted)) {
+      if (inn.currentStrikerId == outPlayerId) {
+        inn.currentStrikerId = inPlayerId;
+      }
+      if (inn.currentNonStrikerId == outPlayerId) {
+        inn.currentNonStrikerId = inPlayerId;
+      }
+      if (inn.currentBowlerId == outPlayerId) {
+        inn.currentBowlerId = inPlayerId;
+      }
+    }
+
+    final teamName = getTeam(teamId)?.name ?? 'Team';
+    logAudit(
+      category: 'match',
+      action: 'IMPACT_PLAYER_SWAP',
+      details: 'Impact Player for $teamName: ${inPlayer?.fullName ?? inPlayerId} replaced ${outPlayer?.fullName ?? outPlayerId}',
+      tournamentId: match.tournamentId,
+      performedBy: currentUser?.fullName ?? 'Scorer',
+    );
+    persistState();
+    notifyListeners();
+    return true;
+  }
+
   void startMatchWithToss({
     required String matchId,
     required String tossWonBy,
