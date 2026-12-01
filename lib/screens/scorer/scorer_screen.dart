@@ -1320,125 +1320,177 @@ class _ScorerScreenState extends State<ScorerScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // MAIN SCORE BANNER (Neo-Glass Card)
-                NeoGlassCard(
-                  padding: const EdgeInsets.all(18),
-                  borderRadius: 22,
-                  gradient: const LinearGradient(
-                    colors: [
-                      Color(0xEBFFFFFF),
-                      Color(0xDCEAF2FF),
-                      Color(0xD1F1EEFF),
+                // MAIN SCORE BANNER (CricBeat Glass Hero Card)
+                Container(
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [
+                        Color(0xFFFFFFFF),
+                        Color(0xFFEAF2FF),
+                        Color(0xFFF0FDF4),
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.white, width: 1.5),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x121E3A8A), blurRadius: 18, offset: Offset(0, 6)),
                     ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
                   ),
-                  borderColor: const Color(0xD9FFFFFF),
-                  glowColor: GlassTokens.electricBlue.withValues(alpha: 0.14),
-                  child: Column(
+                  child: Stack(
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: const BoxDecoration(
-                                  color: GlassTokens.mintGreen,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                '${match.stage} • Innings ${currentInnings.inningsNumber}',
-                                style: const TextStyle(color: Color(0xFF047857), fontSize: 11, fontWeight: FontWeight.bold),
-                              ),
-                            ],
-                          ),
-                          Text(
-                            'Max ${match.overs} Ov',
-                            style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 11, fontWeight: FontWeight.w600),
-                          ),
-                        ],
+                      Positioned(
+                        right: 90,
+                        top: 12,
+                        bottom: 12,
+                        child: Icon(
+                          Icons.sports_cricket_rounded,
+                          size: 76,
+                          color: const Color(0xFF93C5FD).withValues(alpha: 0.18),
+                        ),
                       ),
-                      const SizedBox(height: 8),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Text(
-                            '${currentInnings.totalRuns}',
-                            style: const TextStyle(
-                              color: GlassTokens.inkPrimary,
-                              fontSize: 46,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -1,
-                              fontFeatures: [FontFeature.tabularFigures()],
-                            ),
-                          ),
-                          Text(
-                            '/${currentInnings.wickets}',
-                            style: const TextStyle(
-                              color: GlassTokens.mintGreen,
-                              fontSize: 34,
-                              fontWeight: FontWeight.w900,
-                              fontFeatures: [FontFeature.tabularFigures()],
-                            ),
-                          ),
-                          const Spacer(),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                'CRR: ${currentInnings.runRate.toStringAsFixed(2)}',
-                                style: const TextStyle(
-                                  color: GlassTokens.electricBlue,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                  fontFeatures: [FontFeature.tabularFigures()],
+                      Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 7,
+                                      height: 7,
+                                      decoration: const BoxDecoration(
+                                        color: Color(0xFF10B981),
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      '${match.stage} • Innings ${currentInnings.inningsNumber}',
+                                      style: const TextStyle(color: Color(0xFF047857), fontSize: 12, fontWeight: FontWeight.w800),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                              if (currentInnings.targetRuns != null)
                                 Text(
-                                  runsRemaining != null && runsRemaining <= 0
-                                      ? 'Target Reached! (${10 - currentInnings.wickets} wkts victory)'
-                                      : 'Target: ${currentInnings.targetRuns} (Need $runsRemaining in $ballsRemaining b, RRR: $rrr)',
-                                  style: TextStyle(
-                                    color: runsRemaining != null && runsRemaining <= 0
-                                        ? const Color(0xFF047857)
-                                        : const Color(0xFFB45309),
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                  'Max ${match.overs} Ov',
+                                  style: const TextStyle(color: Color(0xFF475569), fontSize: 11.5, fontWeight: FontWeight.w700),
                                 ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Text(
-                            'Overs: ${currentInnings.oversStr} (${currentInnings.legalBalls} balls)',
-                            style: const TextStyle(
-                              color: GlassTokens.inkSecondary,
-                              fontSize: 12,
-                              fontFeatures: [FontFeature.tabularFigures()],
+                              ],
                             ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            'Extras: ${currentInnings.totalExtras}',
-                            style: const TextStyle(
-                              color: GlassTokens.inkSecondary,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              fontFeatures: [FontFeature.tabularFigures()],
+                            const SizedBox(height: 8),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                                      textBaseline: TextBaseline.alphabetic,
+                                      children: [
+                                        Text(
+                                          '${currentInnings.totalRuns}',
+                                          style: const TextStyle(
+                                            color: Color(0xFF0F172A),
+                                            fontSize: 48,
+                                            fontWeight: FontWeight.w900,
+                                            letterSpacing: -1.2,
+                                            height: 1.0,
+                                            fontFeatures: [FontFeature.tabularFigures()],
+                                          ),
+                                        ),
+                                        Text(
+                                          '/${currentInnings.wickets}',
+                                          style: const TextStyle(
+                                            color: Color(0xFF009270),
+                                            fontSize: 36,
+                                            fontWeight: FontWeight.w900,
+                                            height: 1.0,
+                                            fontFeatures: [FontFeature.tabularFigures()],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'Overs: ${currentInnings.oversStr} (${currentInnings.legalBalls} balls)',
+                                      style: const TextStyle(
+                                        color: Color(0xFF334155),
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        fontFeatures: [FontFeature.tabularFigures()],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const Spacer(),
+                                Container(
+                                  width: 1,
+                                  height: 54,
+                                  color: const Color(0xFFCBD5E1).withValues(alpha: 0.7),
+                                  margin: const EdgeInsets.symmetric(horizontal: 14),
+                                ),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFEFF6FF),
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(color: const Color(0xFFBFDBFE)),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(Icons.trending_up_rounded, size: 14, color: Color(0xFF1D4ED8)),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            'CRR: ${currentInnings.runRate.toStringAsFixed(2)}',
+                                            style: const TextStyle(
+                                              color: Color(0xFF1D4ED8),
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w800,
+                                              fontFeatures: [FontFeature.tabularFigures()],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'Extras: ${currentInnings.totalExtras}',
+                                      style: const TextStyle(
+                                        color: Color(0xFF334155),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        fontFeatures: [FontFeature.tabularFigures()],
+                                      ),
+                                    ),
+                                    if (currentInnings.targetRuns != null) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        runsRemaining != null && runsRemaining <= 0
+                                            ? 'Target Reached!'
+                                            : 'Need $runsRemaining in $ballsRemaining b (RRR: $rrr)',
+                                        style: TextStyle(
+                                          color: runsRemaining != null && runsRemaining <= 0
+                                              ? const Color(0xFF047857)
+                                              : const Color(0xFFB45309),
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -1967,61 +2019,78 @@ class _ScorerScreenState extends State<ScorerScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Top control strip: Undo, Swap Ends, Retire, Bowler
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _buildPadControlPill(
-                  icon: Icons.undo_rounded,
-                  label: 'Undo',
-                  bg: const Color(0xFFF8FAFC),
-                  border: const Color(0xFFE2E8F0),
-                  fg: const Color(0xFF475569),
-                  onTap: () => db.undoLastDelivery(currentInnings.id),
-                ),
-                const SizedBox(width: 8),
-                _buildPadControlPill(
-                  icon: Icons.swap_horiz_rounded,
-                  label: 'Swap Strike',
-                  bg: const Color(0xFFFFFBEB),
-                  border: const Color(0xFFFDE68A),
-                  fg: const Color(0xFFB45309),
-                  onTap: () => db.swapEnds(currentInnings.id),
-                ),
-                const SizedBox(width: 8),
-                _buildPadControlPill(
-                  icon: Icons.medical_services_outlined,
-                  label: 'Retire',
-                  bg: const Color(0xFFFFF7ED),
-                  border: const Color(0xFFFED7AA),
-                  fg: const Color(0xFFC2410C),
-                  onTap: () {
-                    _showRetireBatterDialog(
-                      context: context,
-                      db: db,
-                      inn: currentInnings,
-                      striker: striker,
-                      nonStriker: nonStriker,
-                      battingTeamPlayers: battingTeamPlayers,
-                    );
-                  },
-                ),
-                const SizedBox(width: 8),
-                _buildPadControlPill(
-                  icon: Icons.person_rounded,
-                  label: _formatPlayerName(bowler, 'Pick Bowler'),
-                  bg: const Color(0xFFECFDF5),
-                  border: const Color(0xFFA7F3D0),
-                  fg: const Color(0xFF047857),
-                  onTap: () {
-                    _showBowlerSelectDialog(context, db, currentInnings, bowlingTeamPlayers, prevBowlerId);
-                  },
-                ),
-              ],
+          // Top control strip: Undo, Swap Ends, Retire, Bowler (Centered Pills)
+          Center(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _buildPadControlPill(
+                    icon: Icons.undo_rounded,
+                    label: 'Undo',
+                    bg: const Color(0xFFF8FAFC),
+                    border: const Color(0xFFE2E8F0),
+                    fg: const Color(0xFF475569),
+                    onTap: () => db.undoLastDelivery(currentInnings.id),
+                  ),
+                  const SizedBox(width: 8),
+                  _buildPadControlPill(
+                    icon: Icons.swap_horiz_rounded,
+                    label: 'Swap Strike',
+                    bg: const Color(0xFFFFFBEB),
+                    border: const Color(0xFFFDE68A),
+                    fg: const Color(0xFFB45309),
+                    onTap: () => db.swapEnds(currentInnings.id),
+                  ),
+                  const SizedBox(width: 8),
+                  _buildPadControlPill(
+                    icon: Icons.medical_services_outlined,
+                    label: 'Retire',
+                    bg: const Color(0xFFFFF7ED),
+                    border: const Color(0xFFFED7AA),
+                    fg: const Color(0xFFC2410C),
+                    onTap: () {
+                      _showRetireBatterDialog(
+                        context: context,
+                        db: db,
+                        inn: currentInnings,
+                        striker: striker,
+                        nonStriker: nonStriker,
+                        battingTeamPlayers: battingTeamPlayers,
+                      );
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  _buildPadControlPill(
+                    icon: Icons.person_rounded,
+                    label: _formatPlayerName(bowler, 'Pick Bowler'),
+                    bg: const Color(0xFFECFDF5),
+                    border: const Color(0xFFA7F3D0),
+                    fg: const Color(0xFF047857),
+                    onTap: () {
+                      _showBowlerSelectDialog(context, db, currentInnings, bowlingTeamPlayers, prevBowlerId);
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 10),
+
+          // Unified White Scorer Pad Container
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+              boxShadow: const [
+                BoxShadow(color: Color(0x0A0F172A), blurRadius: 12, offset: Offset(0, 4)),
+              ],
+            ),
+            child: Column(
+              children: [
 
           // THIS OVER BALL-BY-BALL STRIP
           Builder(builder: (context) {
@@ -2371,16 +2440,19 @@ class _ScorerScreenState extends State<ScorerScreen> {
                     child: const Text(
                       'WICKET (OUT!)',
                       style: TextStyle(
-                        color: GlassTokens.inkPrimary,
+                        color: Colors.white,
                         fontWeight: FontWeight.w900,
                         fontSize: 12,
-                        letterSpacing: 0.5,
+                        letterSpacing: 0.4,
                       ),
                     ),
                   ),
                 ),
               ),
             ],
+          ),
+              ],
+            ),
           ),
         ],
       ),
@@ -2949,12 +3021,12 @@ class _ScorerScreenState extends State<ScorerScreen> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(20),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(color: border),
         ),
         child: Row(

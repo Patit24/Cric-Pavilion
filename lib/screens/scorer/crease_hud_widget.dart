@@ -45,35 +45,34 @@ class CreaseHudWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        // BATTERS TABLE CONTAINER (Neo-Glass Card with Tactile Shadows)
-        NeoGlassCard(
-          padding: const EdgeInsets.all(12),
-          borderRadius: 18,
-          borderColor: NeoGlassTheme.glassBorder,
+        // BATTERS TABLE CONTAINER
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            boxShadow: const [
+              BoxShadow(color: Color(0x0A0F172A), blurRadius: 12, offset: Offset(0, 4)),
+            ],
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
+                  const Row(
                     children: [
-                      Container(
-                        width: 4,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: NeoGlassTheme.neonEmerald,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      const Text(
+                      Icon(Icons.sports_cricket_rounded, size: 16, color: Color(0xFF047857)),
+                      SizedBox(width: 6),
+                      Text(
                         'BATTERS AT CREASE',
                         style: TextStyle(
-                          color: NeoGlassTheme.neonEmerald,
-                          fontSize: 10.5,
+                          color: Color(0xFF047857),
+                          fontSize: 11,
                           fontWeight: FontWeight.w900,
-                          letterSpacing: 1.2,
+                          letterSpacing: 0.9,
                         ),
                       ),
                     ],
@@ -84,22 +83,22 @@ class CreaseHudWidget extends StatelessWidget {
                       if (onChangeOpeningCrease != null)
                         InkWell(
                           onTap: onChangeOpeningCrease,
-                          borderRadius: BorderRadius.circular(6),
+                          borderRadius: BorderRadius.circular(14),
                           child: Container(
                             margin: const EdgeInsets.only(right: 8),
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                             decoration: BoxDecoration(
-                              color: const Color(0x3300F5A0),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: NeoGlassTheme.neonEmerald.withValues(alpha: 0.5)),
+                              color: const Color(0xFFECFDF5),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: const Color(0xFFA7F3D0)),
                             ),
                             child: const Row(
                               children: [
-                                Icon(Icons.edit, size: 11, color: NeoGlassTheme.neonEmerald),
+                                Icon(Icons.edit, size: 11, color: Color(0xFF047857)),
                                 SizedBox(width: 4),
                                 Text(
                                   'Change Openers',
-                                  style: TextStyle(color: NeoGlassTheme.neonEmerald, fontSize: 10, fontWeight: FontWeight.bold),
+                                  style: TextStyle(color: Color(0xFF047857), fontSize: 10.5, fontWeight: FontWeight.w700),
                                 ),
                               ],
                             ),
@@ -108,19 +107,24 @@ class CreaseHudWidget extends StatelessWidget {
                       if (onSwapEnds != null)
                         InkWell(
                           onTap: onSwapEnds,
-                          borderRadius: BorderRadius.circular(6),
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            child: Row(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFFBEB),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: const Color(0xFFFDE68A)),
+                            ),
+                            child: const Row(
                               children: [
-                                Icon(Icons.swap_horiz, size: 14, color: Colors.amber),
+                                Icon(Icons.swap_horiz_rounded, size: 14, color: Color(0xFFB45309)),
                                 SizedBox(width: 4),
                                 Text(
                                   'Swap Ends',
                                   style: TextStyle(
-                                    color: Colors.amber,
+                                    color: Color(0xFFB45309),
                                     fontSize: 11,
-                                    fontWeight: FontWeight.bold,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ],
@@ -131,7 +135,7 @@ class CreaseHudWidget extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
 
               // Table Headers
               const Row(
@@ -147,13 +151,11 @@ class CreaseHudWidget extends StatelessWidget {
 
               // STRIKER ROW
               Container(
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 10),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0x3300F5A0), Color(0x1100D9F5)],
-                  ),
+                  color: const Color(0xFFECFDF5),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: NeoGlassTheme.neonEmerald.withValues(alpha: 0.4)),
+                  border: Border.all(color: const Color(0xFFA7F3D0)),
                 ),
                 child: Row(
                   children: [
@@ -267,36 +269,36 @@ class CreaseHudWidget extends StatelessWidget {
 
         const SizedBox(height: 10),
 
-        // ACTIVE BOWLER CONTAINER (Neo-Glass Tactile Card)
-        NeoGlassCard(
-          padding: const EdgeInsets.all(12),
-          borderRadius: 18,
-          borderColor: bowler == null ? Colors.amber.withValues(alpha: 0.6) : NeoGlassTheme.glassBorder,
-          glowColor: bowler == null ? Colors.amber : null,
+        // ACTIVE BOWLER CONTAINER
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: bowler == null ? Colors.amber.withValues(alpha: 0.6) : const Color(0xFFE2E8F0),
+            ),
+            boxShadow: const [
+              BoxShadow(color: Color(0x0A0F172A), blurRadius: 12, offset: Offset(0, 4)),
+            ],
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
+                  const Row(
                     children: [
-                      Container(
-                        width: 4,
-                        height: 12,
-                        decoration: const BoxDecoration(
-                          color: NeoGlassTheme.neonCyan,
-                          borderRadius: BorderRadius.all(Radius.circular(2)),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      const Text(
+                      Icon(Icons.sports_baseball_rounded, size: 15, color: Color(0xFF6D28D9)),
+                      SizedBox(width: 6),
+                      Text(
                         'ACTIVE BOWLER',
                         style: TextStyle(
-                          color: NeoGlassTheme.neonCyan,
-                          fontSize: 10.5,
+                          color: Color(0xFF6D28D9),
+                          fontSize: 11,
                           fontWeight: FontWeight.w900,
-                          letterSpacing: 1.2,
+                          letterSpacing: 0.9,
                         ),
                       ),
                     ],
@@ -304,15 +306,15 @@ class CreaseHudWidget extends StatelessWidget {
                   if (onChangeBowler != null)
                     InkWell(
                       onTap: onChangeBowler,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(14),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
                           gradient: bowler == null ? NeoGlassTheme.amberGoldGradient : null,
-                          color: bowler == null ? null : GlassTokens.bgLightBlue,
-                          borderRadius: BorderRadius.circular(6),
+                          color: bowler == null ? null : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: bowler == null ? Colors.transparent : GlassTokens.glassHairline,
+                            color: bowler == null ? Colors.transparent : const Color(0xFFCBD5E1),
                           ),
                         ),
                         child: Row(
@@ -320,15 +322,16 @@ class CreaseHudWidget extends StatelessWidget {
                             Text(
                               bowler == null ? 'Select Bowler' : 'Change',
                               style: TextStyle(
-                                color: bowler == null ? Colors.black : GlassTokens.inkPrimary,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
+                                color: bowler == null ? Colors.black : const Color(0xFF0F172A),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
+                            const SizedBox(width: 2),
                             Icon(
-                              Icons.chevron_right,
-                              size: 12,
-                              color: bowler == null ? Colors.black : GlassTokens.inkPrimary,
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 14,
+                              color: bowler == null ? Colors.black : const Color(0xFF475569),
                             ),
                           ],
                         ),
@@ -336,7 +339,7 @@ class CreaseHudWidget extends StatelessWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
 
               if (bowler != null) ...[
                 // Bowler Table Headers
