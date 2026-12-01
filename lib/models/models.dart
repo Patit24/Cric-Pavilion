@@ -231,6 +231,7 @@ class Tournament {
   final int totalTeams;
   final String status;
   final String bannerUrl;
+  final String logoUrl;
   final String roomId;
   final String passcode;
   final String createdBy;
@@ -248,6 +249,7 @@ class Tournament {
     required this.totalTeams,
     required this.status,
     required this.bannerUrl,
+    this.logoUrl = '',
     this.roomId = '',
     this.passcode = '1234',
     this.createdBy = 'Official Board',

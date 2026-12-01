@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -265,6 +266,29 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
   // =========================================================================
   // 1. TOURNAMENT SWITCHER
   // =========================================================================
+  Widget _buildTournamentLogoContent(Tournament tourn) {
+    Widget fallback() => Center(
+          child: Text(
+            tourn.shortName.length > 3 ? tourn.shortName.substring(0, 3) : tourn.shortName,
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14),
+          ),
+        );
+
+    final logo = tourn.logoUrl.trim();
+    if (logo.startsWith('data:image')) {
+      try {
+        final bytes = base64Decode(logo.split(',').last);
+        return Image.memory(bytes, width: 48, height: 48, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback());
+      } catch (_) {
+        return fallback();
+      }
+    }
+    if (logo.isNotEmpty) {
+      return Image.network(logo, width: 48, height: 48, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback());
+    }
+    return fallback();
+  }
+
   Widget _buildTournamentSwitcher(MockDatabase db, Tournament activeTourn) {
     return Container(
       color: GlassTokens.glassFillMid,
@@ -401,11 +425,9 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                           ),
                         ],
                       ),
-                      child: Center(
-                        child: Text(
-                          activeTourn.shortName.length > 3 ? activeTourn.shortName.substring(0, 3) : activeTourn.shortName,
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14),
-                        ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: _buildTournamentLogoContent(activeTourn),
                       ),
                     ),
                     const SizedBox(width: 14),

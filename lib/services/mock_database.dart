@@ -4668,6 +4668,7 @@ class MockDatabase extends ChangeNotifier {
     required String passcode,
     int? totalTeams,
     bool createAuction = false,
+    String logoUrl = '',
     List<Map<String, dynamic>>? customTeamsWithPlayers,
   }) {
     final cleanId = 'tourn_${shortName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_')}_${DateTime.now().millisecondsSinceEpoch}';
@@ -4696,6 +4697,7 @@ class MockDatabase extends ChangeNotifier {
       totalTeams: actualTeamCount,
       status: 'active',
       bannerUrl: 'https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?w=1200',
+      logoUrl: logoUrl.trim(),
       roomId: cleanRoomId,
       passcode: passcode.trim(),
       createdBy: creatorName,
@@ -7060,6 +7062,7 @@ class MockDatabase extends ChangeNotifier {
     int? overs,
     String? roomId,
     String? passcode,
+    String? logoUrl,
   }) {
     final idx = tournaments.indexWhere((t) => t.id == tournamentId);
     if (idx != -1) {
@@ -7076,6 +7079,7 @@ class MockDatabase extends ChangeNotifier {
         totalTeams: old.totalTeams,
         status: old.status,
         bannerUrl: old.bannerUrl,
+        logoUrl: logoUrl ?? old.logoUrl,
         roomId: (roomId != null && roomId.trim().isNotEmpty) ? roomId.trim().toUpperCase() : old.roomId,
         passcode: (passcode != null && passcode.trim().isNotEmpty) ? passcode.trim() : old.passcode,
         createdBy: old.createdBy,

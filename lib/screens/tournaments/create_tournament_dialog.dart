@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../models/models.dart';
 import '../../services/mock_database.dart';
 import '../../theme/neo_glass_theme.dart';
+import '../../utils/photo_picker_helper.dart';
 import '../../widgets/app_animations.dart';
 import '../../widgets/auth_modal_dialog.dart';
 import '../scorer/scorer_screen.dart';
@@ -34,6 +36,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
   final teamsCountController = TextEditingController(text: '2');
   int selectedTeamCount = 2; // Default 2 teams
   bool autoCreateAuction = false;
+  String _logoUrl = '';
 
   // Step 2 Team & Player State
   int selectedTeamIndex = 0;
@@ -264,6 +267,94 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
     );
   }
 
+  Widget _buildTournamentLogoPicker() {
+    Widget preview;
+    if (_logoUrl.startsWith('data:image')) {
+      try {
+        final bytes = base64Decode(_logoUrl.split(',').last);
+        preview = Image.memory(bytes, width: 52, height: 52, fit: BoxFit.cover);
+      } catch (_) {
+        preview = const Icon(Icons.emoji_events_rounded, color: Color(0xFF009270), size: 26);
+      }
+    } else if (_logoUrl.isNotEmpty) {
+      preview = Image.network(
+        _logoUrl,
+        width: 52,
+        height: 52,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const Icon(Icons.emoji_events_rounded, color: Color(0xFF009270), size: 26),
+      );
+    } else {
+      preview = const Icon(Icons.emoji_events_rounded, color: Color(0xFF009270), size: 26);
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              width: 52,
+              height: 52,
+              color: const Color(0xFFECFDF5),
+              alignment: Alignment.center,
+              child: preview,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Tournament Logo (Optional)',
+                  style: TextStyle(color: Color(0xFF0F172A), fontSize: 12.5, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  _logoUrl.isEmpty ? 'Upload a custom crest or badge before starting' : 'Logo ready • Shown in Tournament Hub',
+                  style: const TextStyle(color: Color(0xFF64748B), fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (_logoUrl.isNotEmpty)
+            IconButton(
+              tooltip: 'Remove Logo',
+              onPressed: () => setState(() => _logoUrl = ''),
+              icon: const Icon(Icons.close_rounded, size: 18, color: Color(0xFFEF4444)),
+            ),
+          ElevatedButton.icon(
+            onPressed: () async {
+              final picked = await pickPlayerPhotoDataUrl();
+              if (!mounted) return;
+              if (picked != null && picked.isNotEmpty) {
+                setState(() => _logoUrl = picked);
+              }
+            },
+            icon: const Icon(Icons.upload_rounded, size: 15),
+            label: Text(_logoUrl.isEmpty ? 'Upload' : 'Change', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFECFDF5),
+              foregroundColor: const Color(0xFF047857),
+              elevation: 0,
+              side: BorderSide(color: const Color(0xFF10B981).withValues(alpha: 0.4)),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   // =========================================================================
   // STEP 1: TOURNAMENT DETAILS (FORMAT & TEAMS EDITABLE)
   // =========================================================================
@@ -272,6 +363,8 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          _buildTournamentLogoPicker(),
+          const SizedBox(height: 12),
           TextField(
             controller: nameController,
             style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
@@ -1598,6 +1691,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
       passcode: effectivePasscode,
       totalTeams: customTeams.length,
       createAuction: autoCreateAuction,
+      logoUrl: _logoUrl,
       customTeamsWithPlayers: formattedTeams,
     );
 
