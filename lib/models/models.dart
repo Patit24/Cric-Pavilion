@@ -232,6 +232,7 @@ class Tournament {
   final String status;
   final String bannerUrl;
   final String logoUrl;
+  final String description;
   final String roomId;
   final String passcode;
   final String createdBy;
@@ -250,6 +251,7 @@ class Tournament {
     required this.status,
     required this.bannerUrl,
     this.logoUrl = '',
+    this.description = '',
     this.roomId = '',
     this.passcode = '1234',
     this.createdBy = 'Official Board',
@@ -1446,6 +1448,38 @@ class MatchPlayerPointsEntry {
     required this.lowerOrderWickets,
     required this.catches,
     required this.isWinningTeam,
+  });
+}
+
+enum TeamInviteStatus { pending, accepted, declined }
+
+class TeamInvitation {
+  final String id;
+  final String tournamentId;
+  final String teamId;
+  final String teamName;
+  final String invitedMobile;
+  final String invitedPlayerName;
+  final PlayerRole role;
+  final String inviteCode;
+  TeamInviteStatus status;
+  final String invitedByUserId;
+  final DateTime createdAt;
+  DateTime? respondedAt;
+
+  TeamInvitation({
+    required this.id,
+    required this.tournamentId,
+    required this.teamId,
+    required this.teamName,
+    required this.invitedMobile,
+    required this.invitedPlayerName,
+    this.role = PlayerRole.allRounder,
+    required this.inviteCode,
+    this.status = TeamInviteStatus.pending,
+    this.invitedByUserId = '',
+    required this.createdAt,
+    this.respondedAt,
   });
 }
 

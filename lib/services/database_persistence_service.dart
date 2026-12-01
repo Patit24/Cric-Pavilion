@@ -21,6 +21,7 @@ class DatabasePersistenceService {
   static const String _keyBattingScorecards = 'cricpavilion_db_batting_scorecards';
   static const String _keyBowlingScorecards = 'cricpavilion_db_bowling_scorecards';
   static const String _keyAuditLogs = 'cricpavilion_db_audit_logs';
+  static const String _keyTeamInvitations = 'cricpavilion_db_team_invitations';
 
   static bool isPersistenceEnabled = false;
   static bool isPersisting = false;
@@ -103,6 +104,10 @@ class DatabasePersistenceService {
       // 10. Audit Logs
       final auditJson = jsonEncode(db.auditLogs.map((a) => _auditLogToMap(a)).toList());
       await prefs.setString(_keyAuditLogs, auditJson);
+
+      // 11. Team Invitations
+      final invitesJson = jsonEncode(db.teamInvitations.map((inv) => _teamInvitationToMap(inv)).toList());
+      await prefs.setString(_keyTeamInvitations, invitesJson);
 
       // Mark that valid persisted data exists
       await prefs.setBool(_keyHasPersistedData, true);
@@ -213,6 +218,13 @@ class DatabasePersistenceService {
         db.auditLogs.addAll(list.map((item) => _auditLogFromMap(item as Map<String, dynamic>)));
       }
 
+      // 11. Team Invitations
+      final invitesStr = prefs.getString(_keyTeamInvitations);
+      if (invitesStr != null && invitesStr.isNotEmpty) {
+        final List<dynamic> list = jsonDecode(invitesStr);
+        db.teamInvitations = list.map((item) => _teamInvitationFromMap(item as Map<String, dynamic>)).toList();
+      }
+
       return true;
     } catch (e) {
       debugPrint('DatabasePersistenceService load error: $e');
@@ -258,6 +270,7 @@ class DatabasePersistenceService {
       'battingScorecards': db.battingScorecards.map((b) => _battingScorecardToMap(b)).toList(),
       'bowlingScorecards': db.bowlingScorecards.map((bw) => _bowlingScorecardToMap(bw)).toList(),
       'auditLogs': db.auditLogs.map((a) => _auditLogToMap(a)).toList(),
+      'teamInvitations': db.teamInvitations.map((inv) => _teamInvitationToMap(inv)).toList(),
     };
   }
 
@@ -407,6 +420,23 @@ class DatabasePersistenceService {
               hasChanges = true;
             } else {
               db.bowlingScorecards[idx] = bw;
+              hasChanges = true;
+            }
+          }
+        }
+      }
+
+      // 11. Team Invitations
+      if (data['teamInvitations'] is List) {
+        for (final item in data['teamInvitations'] as List) {
+          if (item is Map<String, dynamic>) {
+            final inv = _teamInvitationFromMap(item);
+            final idx = db.teamInvitations.indexWhere((existing) => existing.id == inv.id);
+            if (idx == -1) {
+              db.teamInvitations.add(inv);
+              hasChanges = true;
+            } else {
+              db.teamInvitations[idx] = inv;
               hasChanges = true;
             }
           }
@@ -600,6 +630,7 @@ class DatabasePersistenceService {
         'status': t.status,
         'bannerUrl': t.bannerUrl,
         'logoUrl': t.logoUrl,
+        'description': t.description,
         'roomId': t.roomId,
         'passcode': t.passcode,
         'createdBy': t.createdBy,
@@ -619,6 +650,7 @@ class DatabasePersistenceService {
         status: m['status'] as String? ?? 'draft',
         bannerUrl: m['bannerUrl'] as String? ?? '',
         logoUrl: m['logoUrl'] as String? ?? '',
+        description: m['description'] as String? ?? '',
         roomId: m['roomId'] as String? ?? '',
         passcode: m['passcode'] as String? ?? '1234',
         createdBy: m['createdBy'] as String? ?? 'Official Board',
@@ -943,5 +975,35 @@ class DatabasePersistenceService {
         tournamentId: m['tournamentId'] as String? ?? '',
         auctionId: m['auctionId'] as String? ?? '',
         role: m['role'] as String? ?? '',
+      );
+
+  static Map<String, dynamic> _teamInvitationToMap(TeamInvitation inv) => {
+        'id': inv.id,
+        'tournamentId': inv.tournamentId,
+        'teamId': inv.teamId,
+        'teamName': inv.teamName,
+        'invitedMobile': inv.invitedMobile,
+        'invitedPlayerName': inv.invitedPlayerName,
+        'role': inv.role.name,
+        'inviteCode': inv.inviteCode,
+        'status': inv.status.name,
+        'invitedByUserId': inv.invitedByUserId,
+        'createdAt': inv.createdAt.toIso8601String(),
+        'respondedAt': inv.respondedAt?.toIso8601String(),
+      };
+
+  static TeamInvitation _teamInvitationFromMap(Map<String, dynamic> m) => TeamInvitation(
+        id: m['id'] as String,
+        tournamentId: m['tournamentId'] as String? ?? '',
+        teamId: m['teamId'] as String? ?? '',
+        teamName: m['teamName'] as String? ?? '',
+        invitedMobile: m['invitedMobile'] as String? ?? '',
+        invitedPlayerName: m['invitedPlayerName'] as String? ?? '',
+        role: PlayerRole.values.where((r) => r.name == m['role']).firstOrNull ?? PlayerRole.allRounder,
+        inviteCode: m['inviteCode'] as String? ?? '',
+        status: TeamInviteStatus.values.where((s) => s.name == m['status']).firstOrNull ?? TeamInviteStatus.pending,
+        invitedByUserId: m['invitedByUserId'] as String? ?? '',
+        createdAt: m['createdAt'] != null ? DateTime.tryParse(m['createdAt'] as String) ?? DateTime.now() : DateTime.now(),
+        respondedAt: m['respondedAt'] != null ? DateTime.tryParse(m['respondedAt'] as String) : null,
       );
 }

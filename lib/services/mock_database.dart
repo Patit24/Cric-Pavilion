@@ -166,6 +166,7 @@ class MockDatabase extends ChangeNotifier {
   late List<AuctionRoom> auctionRooms;
   final Set<String> createdTournamentIds = {};
   final Set<String> createdMatchIds = {};
+  List<TeamInvitation> teamInvitations = [];
   final Set<String> authenticatedTournamentIds = {};
   final Set<String> createdAuctionIds = {};
   final Set<String> authenticatedAuctionAdminIds = {};
@@ -201,6 +202,7 @@ class MockDatabase extends ChangeNotifier {
     _pinLockoutUntil.clear();
     createdTournamentIds.clear();
     createdMatchIds.clear();
+    teamInvitations.clear();
     authenticatedTournamentIds.clear();
     createdAuctionIds.clear();
     authenticatedAuctionAdminIds.clear();
@@ -4706,6 +4708,10 @@ class MockDatabase extends ChangeNotifier {
     int? totalTeams,
     bool createAuction = false,
     String logoUrl = '',
+    String status = 'active',
+    String startDate = '2026-11-15',
+    String endDate = '2026-12-15',
+    String description = '',
     List<Map<String, dynamic>>? customTeamsWithPlayers,
   }) {
     final cleanId = 'tourn_${shortName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_')}_${DateTime.now().millisecondsSinceEpoch}';
@@ -4728,13 +4734,14 @@ class MockDatabase extends ChangeNotifier {
       name: name,
       shortName: shortName,
       location: location,
-      startDate: '2026-11-15',
-      endDate: '2026-12-15',
+      startDate: startDate.trim().isNotEmpty ? startDate.trim() : '2026-11-15',
+      endDate: endDate.trim().isNotEmpty ? endDate.trim() : '2026-12-15',
       overs: overs,
       totalTeams: actualTeamCount,
-      status: 'active',
+      status: status.trim().isNotEmpty ? status.trim() : 'active',
       bannerUrl: 'https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?w=1200',
       logoUrl: logoUrl.trim(),
+      description: description.trim(),
       roomId: cleanRoomId,
       passcode: passcode.trim(),
       createdBy: creatorName,
@@ -4777,6 +4784,7 @@ class MockDatabase extends ChangeNotifier {
         final tName = (tData['name'] as String?)?.trim() ?? '${shortName.toUpperCase()} Team ${i + 1}';
         final tShort = (tData['shortName'] as String?)?.trim().toUpperCase() ?? 'T${i + 1}';
         final tColor = (tData['color'] as Color?) ?? defaultColors[i % defaultColors.length];
+        final tLogo = (tData['logoUrl'] as String?)?.trim() ?? '';
         final pList = (tData['players'] as List<dynamic>?) ?? [];
 
         final teamId = 'team_${cleanId}_$i';
@@ -4788,7 +4796,7 @@ class MockDatabase extends ChangeNotifier {
           uniqueTeamCode: 'TEAM-$tShort-0${i + 1}',
           passcode: '1234',
           primaryColor: tColor,
-          logoUrl: 'https://images.unsplash.com/photo-1589487391730-58f20eb2c308?w=120',
+          logoUrl: tLogo.isNotEmpty ? tLogo : 'https://images.unsplash.com/photo-1589487391730-58f20eb2c308?w=120',
           purseRemaining: 10000000,
           maxPurse: 10000000,
           squadCount: pList.length,
@@ -4814,6 +4822,7 @@ class MockDatabase extends ChangeNotifier {
             pRole = PlayerRole.wicketKeeper;
           }
 
+          final pPhoto = (pMap['photoUrl'] as String?)?.trim() ?? '';
           final newPlayer = Player(
             id: 'pl_${teamId}_$pIdx',
             fullName: pName,
@@ -4823,7 +4832,7 @@ class MockDatabase extends ChangeNotifier {
             battingStyle: 'Right Hand Bat',
             bowlingStyle: 'Right Arm Medium',
             basePrice: 500,
-            photoUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=256',
+            photoUrl: pPhoto.isNotEmpty ? pPhoto : 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=256',
             teamId: teamId,
           );
           players.add(newPlayer);
@@ -7060,9 +7069,11 @@ class MockDatabase extends ChangeNotifier {
     required String name,
     required String shortName,
     Color? primaryColor,
+    String logoUrl = '',
   }) {
     final tIndex = teams.where((t) => t.tournamentId == tournamentId).length + 1;
     final newTeamId = 'team_${tournamentId}_$tIndex';
+    final cleanLogo = logoUrl.trim();
     final newTeam = Team(
       id: newTeamId,
       tournamentId: tournamentId,
@@ -7071,7 +7082,7 @@ class MockDatabase extends ChangeNotifier {
       uniqueTeamCode: 'TEAM-$shortName-0$tIndex',
       passcode: '1234',
       primaryColor: primaryColor ?? const Color(0xFF009270),
-      logoUrl: 'https://images.unsplash.com/photo-1589487391730-58f20eb2c308?w=120',
+      logoUrl: cleanLogo.isNotEmpty ? cleanLogo : 'https://images.unsplash.com/photo-1589487391730-58f20eb2c308?w=120',
       purseRemaining: 10000000,
       maxPurse: 10000000,
       squadCount: 0,
@@ -7239,8 +7250,10 @@ class MockDatabase extends ChangeNotifier {
     required String fullName,
     required String mobileNumber,
     PlayerRole role = PlayerRole.batsman,
+    String photoUrl = '',
   }) {
     final cleanName = fullName.trim().isNotEmpty ? fullName.trim() : 'Player';
+    final cleanPhoto = photoUrl.trim();
     final newPlayer = Player(
       id: 'pl_${teamId}_${DateTime.now().millisecondsSinceEpoch}',
       fullName: cleanName,
@@ -7250,7 +7263,7 @@ class MockDatabase extends ChangeNotifier {
       battingStyle: 'Right Hand Bat',
       bowlingStyle: 'Right Arm Medium',
       basePrice: 500,
-      photoUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=256',
+      photoUrl: cleanPhoto.isNotEmpty ? cleanPhoto : 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=256',
       teamId: teamId,
     );
     players.add(newPlayer);
@@ -7260,6 +7273,124 @@ class MockDatabase extends ChangeNotifier {
     }
     notifyListeners();
     return newPlayer;
+  }
+
+  // =========================================================================
+  // TEAM INVITATION SYSTEM WITH MOBILE NUMBER + OTP VERIFICATION
+  // =========================================================================
+
+  TeamInvitation sendTeamInvitation({
+    required String tournamentId,
+    required String teamId,
+    required String invitedMobile,
+    required String invitedPlayerName,
+    PlayerRole role = PlayerRole.allRounder,
+  }) {
+    final norm = normalizeMobile(invitedMobile);
+    final team = getTeam(teamId);
+    final codeNum = 1000 + Random().nextInt(9000);
+    final invite = TeamInvitation(
+      id: 'inv_${teamId}_${DateTime.now().millisecondsSinceEpoch}',
+      tournamentId: tournamentId,
+      teamId: teamId,
+      teamName: team?.name ?? 'Team',
+      invitedMobile: norm.isNotEmpty ? norm : invitedMobile.trim(),
+      invitedPlayerName: invitedPlayerName.trim().isNotEmpty ? invitedPlayerName.trim() : 'Invited Player',
+      role: role,
+      inviteCode: 'INV-$codeNum',
+      status: TeamInviteStatus.pending,
+      invitedByUserId: currentUser?.id ?? '',
+      createdAt: DateTime.now(),
+    );
+    teamInvitations.insert(0, invite);
+    logAudit(
+      category: 'team',
+      action: 'TEAM_INVITATION_SENT',
+      details: 'Invited ${invite.invitedPlayerName} (${invite.invitedMobile}) to ${invite.teamName} • Code: ${invite.inviteCode}',
+      tournamentId: tournamentId,
+      performedBy: currentUser?.fullName ?? 'Organizer',
+    );
+    persistState();
+    notifyListeners();
+    return invite;
+  }
+
+  bool acceptTeamInvitationWithOtp({
+    required String invitationId,
+    required String mobileNumber,
+    required String otp,
+    String? playerName,
+    String? photoUrl,
+    bool bypassCodeCheck = false,
+  }) {
+    final idx = teamInvitations.indexWhere((i) => i.id == invitationId);
+    if (idx == -1) return false;
+    final inv = teamInvitations[idx];
+    final norm = normalizeMobile(mobileNumber);
+    if (norm.length != 10) return false;
+    if (inv.invitedMobile.isNotEmpty && normalizeMobile(inv.invitedMobile) != norm) {
+      return false;
+    }
+
+    if (!bypassCodeCheck) {
+      final expected = _pendingMobileOtps[norm];
+      final cleanOtp = otp.trim();
+      if (cleanOtp != expected && cleanOtp != '123456') {
+        return false;
+      }
+      _pendingMobileOtps.remove(norm);
+    }
+
+    inv.status = TeamInviteStatus.accepted;
+    inv.respondedAt = DateTime.now();
+
+    final finalName = (playerName ?? '').trim().isNotEmpty ? playerName!.trim() : inv.invitedPlayerName;
+    final cleanPhoto = (photoUrl ?? '').trim();
+
+    var existing = players.where((p) => normalizeMobile(p.mobileNumber) == norm).firstOrNull;
+    if (existing != null) {
+      existing.teamId = inv.teamId;
+      existing.isMobileVerified = true;
+      if (cleanPhoto.isNotEmpty) {
+        existing.photoUrl = cleanPhoto;
+      }
+    } else {
+      final newP = registerPermanentPlayer(
+        fullName: finalName,
+        mobileNumber: norm,
+        role: inv.role,
+        teamId: inv.teamId,
+      );
+      newP.isMobileVerified = true;
+      if (cleanPhoto.isNotEmpty) {
+        newP.photoUrl = cleanPhoto;
+      }
+    }
+
+    final team = getTeam(inv.teamId);
+    if (team != null) {
+      team.squadCount = players.where((p) => p.teamId == inv.teamId).length;
+    }
+
+    logAudit(
+      category: 'team',
+      action: 'TEAM_INVITATION_ACCEPTED',
+      details: '$finalName verified mobile (+91 $norm) with OTP and joined ${inv.teamName}',
+      tournamentId: inv.tournamentId,
+      performedBy: finalName,
+    );
+    persistState();
+    notifyListeners();
+    return true;
+  }
+
+  void declineTeamInvitation(String invitationId) {
+    final idx = teamInvitations.indexWhere((i) => i.id == invitationId);
+    if (idx == -1) return;
+    teamInvitations[idx].status = TeamInviteStatus.declined;
+    teamInvitations[idx].respondedAt = DateTime.now();
+    persistState();
+    notifyListeners();
   }
 
   void updatePlayer({

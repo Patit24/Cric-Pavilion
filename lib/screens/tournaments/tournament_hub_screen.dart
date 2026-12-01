@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../models/models.dart';
+import '../../services/google_auth_service.dart';
 import '../../services/mock_database.dart';
 import '../../theme/neo_glass_theme.dart';
+import '../../utils/photo_picker_helper.dart';
 import '../../widgets/role_switcher_chip.dart';
 import '../../widgets/app_animations.dart';
 import '../scorer/scorer_screen.dart';
@@ -451,6 +453,41 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                             '${activeTourn.location} • ${activeTourn.overs} Overs • ${activeTourn.totalTeams} Teams',
                             style: TextStyle(color: Colors.white.withValues(alpha: 0.88), fontSize: 12, fontWeight: FontWeight.w600),
                           ),
+                          const SizedBox(height: 3),
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                decoration: BoxDecoration(
+                                  color: activeTourn.status.toLowerCase() == 'upcoming'
+                                      ? const Color(0xFF2563EB)
+                                      : const Color(0xFF059669),
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: Text(
+                                  activeTourn.status.toUpperCase(),
+                                  style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  '${activeTourn.startDate} to ${activeTourn.endDate}',
+                                  style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 10.5, fontWeight: FontWeight.w500),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (activeTourn.description.trim().isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              activeTourn.description.trim(),
+                              style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 10.5),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -1627,7 +1664,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
 
     return Column(
       children: [
-        // Teams Header Strip with Add Team Action
+        // Teams Header Strip with Join (OTP) & Add Team Action
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           color: GlassTokens.bgLightBlue,
@@ -1639,7 +1676,18 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                   style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13, fontWeight: FontWeight.bold),
                 ),
               ),
-              if (canScore)
+              OutlinedButton.icon(
+                onPressed: () => _showJoinTeamWithOtpDialog(context, db, tourn),
+                icon: const Icon(Icons.mark_email_read_outlined, size: 13, color: Color(0xFF047857)),
+                label: const Text('Join Team (OTP)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF047857))),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: const Color(0xFFECFDF5),
+                  side: const BorderSide(color: Color(0xFFA7F3D0)),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                ),
+              ),
+              if (canScore) ...[
+                const SizedBox(width: 6),
                 ElevatedButton.icon(
                   onPressed: () => _showAddTeamDialog(context, db, tourn),
                   icon: const Icon(Icons.add, size: 13),
@@ -1650,6 +1698,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   ),
                 ),
+              ],
             ],
           ),
         ),
@@ -1688,20 +1737,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                         // Card Top Row: Avatar & Edit/Delete Actions
                         Row(
                           children: [
-                            Container(
-                              width: 32,
-                              height: 32,
-                              decoration: BoxDecoration(
-                                color: t.primaryColor,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Center(
-                                child: Text(
-                                  t.shortName.isNotEmpty ? t.shortName.substring(0, min(2, t.shortName.length)) : 'T',
-                                  style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 11, fontWeight: FontWeight.w900),
-                                ),
-                              ),
-                            ),
+                            _buildTeamLogoBadge(t, size: 34),
                             const Spacer(),
                             if (canScore) ...[
                               InkWell(
@@ -1778,9 +1814,9 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                               ),
                             ),
                             const SizedBox(height: 4),
-                            const Text(
-                              'Tap to View / Edit Squad',
-                              style: TextStyle(color: GlassTokens.inkMuted, fontSize: 9),
+                            Text(
+                              canScore ? 'Tap to View / Edit Squad' : 'Tap to View Public Squad',
+                              style: const TextStyle(color: GlassTokens.inkMuted, fontSize: 9),
                             ),
                           ],
                         ),
@@ -1822,28 +1858,32 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                   // Team Header
                   Row(
                     children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(color: team.primaryColor, shape: BoxShape.circle),
-                        child: Center(
-                          child: Text(
-                            team.shortName.isNotEmpty ? team.shortName.substring(0, min(2, team.shortName.length)) : 'T',
-                            style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13, fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                      ),
+                      _buildTeamLogoBadge(team, size: 38),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(team.name, style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 15, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
-                            Text('Squad Roster (${currentSquad.length} Players)', style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 11)),
+                            Text('Public Squad Roster (${currentSquad.length} Players)', style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 11)),
                           ],
                         ),
                       ),
-                      if (canScore)
+                      if (canScore) ...[
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _showSendTeamInviteDialog(context, db, team);
+                          },
+                          icon: const Icon(Icons.send_to_mobile_rounded, size: 12, color: Color(0xFF047857)),
+                          label: const Text('Invite', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF047857))),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: const Color(0xFFECFDF5),
+                            side: const BorderSide(color: Color(0xFFA7F3D0)),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
                         ElevatedButton.icon(
                           onPressed: () {
                             Navigator.pop(ctx);
@@ -1857,6 +1897,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           ),
                         ),
+                      ],
                       IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close, color: GlassTokens.inkSecondary)),
                     ],
                   ),
@@ -1906,41 +1947,45 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                               return ListTile(
                                 dense: true,
                                 contentPadding: EdgeInsets.zero,
-                                leading: CircleAvatar(
-                                  radius: 16,
-                                  backgroundColor: Colors.white,
-                                  child: Icon(
-                                    p.role == PlayerRole.bowler
-                                        ? Icons.sports_baseball
-                                        : (p.role == PlayerRole.wicketKeeper ? Icons.sports_handball : Icons.sports_cricket),
-                                    size: 14,
-                                    color: const Color(0xFF34D399),
-                                  ),
-                                ),
-                                title: Text(
-                                  p.fullName,
-                                  style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13, fontWeight: FontWeight.bold),
+                                leading: _buildPlayerPhotoAvatar(p, size: 38),
+                                title: Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        p.fullName,
+                                        style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13, fontWeight: FontWeight.bold),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    if (p.isMobileVerified) ...[
+                                      const SizedBox(width: 4),
+                                      const Icon(Icons.verified, size: 13, color: Color(0xFF047857)),
+                                    ],
+                                  ],
                                 ),
                                 subtitle: Row(
                                   children: [
                                     Text(
-                                      '${p.roleString} • ',
-                                      style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 10),
+                                      '${p.roleString} • ${p.permanentPlayerCode}',
+                                      style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 10.5),
                                     ),
-                                    Icon(
-                                      Icons.phone,
-                                      size: 10,
-                                      color: hasPhone ? const Color(0xFF34D399) : Color(0xFFD97706),
-                                    ),
-                                    const SizedBox(width: 3),
-                                    Text(
-                                      hasPhone ? p.mobileNumber : 'Missing Phone *',
-                                      style: TextStyle(
-                                        color: hasPhone ? const Color(0xFF34D399) : Color(0xFFD97706),
-                                        fontSize: 10,
-                                        fontWeight: hasPhone ? FontWeight.normal : FontWeight.bold,
+                                    if (canScore) ...[
+                                      const SizedBox(width: 6),
+                                      Icon(
+                                        Icons.phone,
+                                        size: 10,
+                                        color: hasPhone ? const Color(0xFF047857) : const Color(0xFFD97706),
                                       ),
-                                    ),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        hasPhone ? p.mobileNumber : 'Missing Phone *',
+                                        style: TextStyle(
+                                          color: hasPhone ? const Color(0xFF047857) : const Color(0xFFD97706),
+                                          fontSize: 10,
+                                          fontWeight: hasPhone ? FontWeight.normal : FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
                                   ],
                                 ),
                                 trailing: canScore
@@ -2337,6 +2382,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     final nameCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
     PlayerRole selectedRole = PlayerRole.batsman;
+    String photoUrl = '';
 
     showDialog(
       context: context,
@@ -2347,7 +2393,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             title: Row(
               children: [
-                const Icon(Icons.person_add, color: Color(0xFF34D399), size: 20),
+                const Icon(Icons.person_add, color: Color(0xFF009270), size: 20),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -2363,6 +2409,41 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Row(
+                    children: [
+                      ClipOval(
+                        child: Container(
+                          width: 48,
+                          height: 48,
+                          color: Colors.white,
+                          child: photoUrl.startsWith('data:image')
+                              ? Image.memory(base64Decode(photoUrl.split(',').last), width: 48, height: 48, fit: BoxFit.cover)
+                              : const Icon(Icons.person_outline, color: Color(0xFF009270), size: 24),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final picked = await pickPlayerPhotoDataUrl();
+                            if (picked != null && picked.isNotEmpty) {
+                              setDlg(() => photoUrl = picked);
+                            }
+                          },
+                          icon: const Icon(Icons.camera_alt_rounded, size: 15, color: Color(0xFF047857)),
+                          label: Text(
+                            photoUrl.isEmpty ? 'Upload Player Photo' : 'Change Photo',
+                            style: const TextStyle(color: Color(0xFF047857), fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: const Color(0xFFECFDF5),
+                            side: const BorderSide(color: Color(0xFFA7F3D0)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
                   TextField(
                     controller: nameCtrl,
                     style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
@@ -2437,6 +2518,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                     fullName: name,
                     mobileNumber: mobile,
                     role: selectedRole,
+                    photoUrl: photoUrl,
                   );
 
                   Navigator.pop(ctx);
@@ -2744,51 +2826,87 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
   void _showAddTeamDialog(BuildContext context, MockDatabase db, Tournament tourn) {
     final nameCtrl = TextEditingController();
     final shortCtrl = TextEditingController();
+    String teamLogoUrl = '';
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: GlassTokens.bgLightBlue,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Add Team to Tournament', style: TextStyle(color: GlassTokens.inkPrimary, fontSize: 15, fontWeight: FontWeight.bold)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameCtrl,
-              style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
-              decoration: const InputDecoration(labelText: 'Team Full Name (e.g. Siliguri Strikers)', labelStyle: TextStyle(color: GlassTokens.inkSecondary)),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: shortCtrl,
-              style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
-              decoration: const InputDecoration(labelText: 'Short Code (e.g. SS)', labelStyle: TextStyle(color: GlassTokens.inkSecondary)),
+      builder: (ctx) => StatefulBuilder(
+        builder: (dlgCtx, setDlg) => AlertDialog(
+          backgroundColor: GlassTokens.bgLightBlue,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Text('Add Team to Tournament', style: TextStyle(color: GlassTokens.inkPrimary, fontSize: 15, fontWeight: FontWeight.bold)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      width: 46,
+                      height: 46,
+                      color: Colors.white,
+                      child: teamLogoUrl.startsWith('data:image')
+                          ? Image.memory(base64Decode(teamLogoUrl.split(',').last), width: 46, height: 46, fit: BoxFit.cover)
+                          : const Icon(Icons.shield_outlined, color: Color(0xFF009270), size: 22),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final picked = await pickPlayerPhotoDataUrl();
+                        if (picked != null && picked.isNotEmpty) {
+                          setDlg(() => teamLogoUrl = picked);
+                        }
+                      },
+                      icon: const Icon(Icons.upload_rounded, size: 15, color: Color(0xFF047857)),
+                      label: Text(
+                        teamLogoUrl.isEmpty ? 'Upload Team Logo' : 'Change Logo',
+                        style: const TextStyle(color: Color(0xFF047857), fontSize: 12, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: nameCtrl,
+                style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
+                decoration: const InputDecoration(labelText: 'Team Full Name (e.g. Siliguri Strikers)', labelStyle: TextStyle(color: GlassTokens.inkSecondary)),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: shortCtrl,
+                style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
+                decoration: const InputDecoration(labelText: 'Short Code (e.g. SS)', labelStyle: TextStyle(color: GlassTokens.inkSecondary)),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel', style: TextStyle(color: GlassTokens.inkSecondary))),
+            ElevatedButton(
+              onPressed: () {
+                if (nameCtrl.text.trim().isEmpty) return;
+                db.addTeamToTournament(
+                  tournamentId: tourn.id,
+                  name: nameCtrl.text.trim(),
+                  shortName: shortCtrl.text.trim().isNotEmpty ? shortCtrl.text.trim() : 'TEAM',
+                  logoUrl: teamLogoUrl,
+                );
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    backgroundColor: const Color(0xFF009270),
+                    content: Text('Team "${nameCtrl.text.trim()}" added to ${tourn.shortName}!'),
+                  ),
+                );
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF009270), foregroundColor: Colors.white),
+              child: const Text('Add Team', style: TextStyle(fontWeight: FontWeight.bold)),
             ),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel', style: TextStyle(color: GlassTokens.inkSecondary))),
-          ElevatedButton(
-            onPressed: () {
-              if (nameCtrl.text.trim().isEmpty) return;
-              db.addTeamToTournament(
-                tournamentId: tourn.id,
-                name: nameCtrl.text.trim(),
-                shortName: shortCtrl.text.trim().isNotEmpty ? shortCtrl.text.trim() : 'TEAM',
-              );
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  backgroundColor: const Color(0xFF009270),
-                  content: Text('Team "${nameCtrl.text.trim()}" added to ${tourn.shortName}!'),
-                ),
-              );
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF34D399), foregroundColor: Colors.black),
-            child: const Text('Add Team', style: TextStyle(fontWeight: FontWeight.bold)),
-          ),
-        ],
       ),
     );
   }
@@ -2885,6 +3003,361 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
             ],
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildTeamLogoBadge(Team team, {double size = 36}) {
+    final short = team.shortName.isNotEmpty ? team.shortName.substring(0, min(2, team.shortName.length)) : 'T';
+    Widget fallback() => Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(color: team.primaryColor, shape: BoxShape.circle),
+          alignment: Alignment.center,
+          child: Text(
+            short,
+            style: TextStyle(color: Colors.white, fontSize: size * 0.34, fontWeight: FontWeight.w900),
+          ),
+        );
+
+    final logo = team.logoUrl.trim();
+    if (logo.startsWith('data:image')) {
+      try {
+        final bytes = base64Decode(logo.split(',').last);
+        return ClipOval(
+          child: Image.memory(bytes, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback()),
+        );
+      } catch (_) {
+        return fallback();
+      }
+    }
+    if (logo.isNotEmpty && !logo.contains('unsplash.com/photo-1589487391730')) {
+      return ClipOval(
+        child: Image.network(logo, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback()),
+      );
+    }
+    return fallback();
+  }
+
+  Widget _buildPlayerPhotoAvatar(Player p, {double size = 36}) {
+    final initial = p.fullName.trim().isNotEmpty ? p.fullName.trim()[0].toUpperCase() : 'P';
+    Widget fallback() => CircleAvatar(
+          radius: size / 2,
+          backgroundColor: const Color(0xFFECFDF5),
+          child: Text(
+            initial,
+            style: TextStyle(color: const Color(0xFF047857), fontSize: size * 0.4, fontWeight: FontWeight.w800),
+          ),
+        );
+
+    final photo = p.photoUrl.trim();
+    if (photo.startsWith('data:image')) {
+      try {
+        final bytes = base64Decode(photo.split(',').last);
+        return ClipOval(
+          child: Image.memory(bytes, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback()),
+        );
+      } catch (_) {
+        return fallback();
+      }
+    }
+    if (photo.isNotEmpty) {
+      return ClipOval(
+        child: Image.network(photo, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback()),
+      );
+    }
+    return fallback();
+  }
+
+  void _showSendTeamInviteDialog(BuildContext context, MockDatabase db, Team team) {
+    final nameCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+    PlayerRole selectedRole = PlayerRole.allRounder;
+    String? errorMsg;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (dlgCtx, setDlg) => AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: Row(
+            children: [
+              const Icon(Icons.send_to_mobile_rounded, color: Color(0xFF009270), size: 22),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Invite Player to ${team.shortName}',
+                  style: const TextStyle(color: Color(0xFF0F172A), fontSize: 16, fontWeight: FontWeight.w800),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Send an invitation to a player’s mobile number. They will verify their number via OTP to join this team’s public squad.',
+                  style: TextStyle(color: Color(0xFF64748B), fontSize: 12),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Player Full Name *',
+                    hintText: 'e.g. Virat Das',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: '10-Digit Mobile Number *',
+                    hintText: 'e.g. 9876543210',
+                    prefixIcon: Icon(Icons.phone, size: 16, color: Color(0xFF009270)),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text('PLAYER ROLE', style: TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    PlayerRole.batsman,
+                    PlayerRole.bowler,
+                    PlayerRole.allRounder,
+                    PlayerRole.wicketKeeper,
+                  ].map((r) {
+                    final isSel = selectedRole == r;
+                    final label = r == PlayerRole.bowler
+                        ? 'Bowler'
+                        : (r == PlayerRole.allRounder
+                            ? 'All-Rounder'
+                            : (r == PlayerRole.wicketKeeper ? 'Wicketkeeper' : 'Batter'));
+                    return ChoiceChip(
+                      label: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: isSel ? Colors.white : const Color(0xFF0F172A))),
+                      selected: isSel,
+                      selectedColor: const Color(0xFF009270),
+                      backgroundColor: const Color(0xFFF1F5F9),
+                      onSelected: (_) => setDlg(() => selectedRole = r),
+                    );
+                  }).toList(),
+                ),
+                if (errorMsg != null) ...[
+                  const SizedBox(height: 8),
+                  Text(errorMsg!, style: const TextStyle(color: Colors.redAccent, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton.icon(
+              onPressed: () {
+                final norm = MockDatabase.normalizeMobile(phoneCtrl.text.trim());
+                if (nameCtrl.text.trim().isEmpty || norm.length != 10) {
+                  setDlg(() => errorMsg = 'Enter player name and a valid 10-digit mobile number.');
+                  return;
+                }
+                final invite = db.sendTeamInvitation(
+                  tournamentId: team.tournamentId,
+                  teamId: team.id,
+                  invitedMobile: norm,
+                  invitedPlayerName: nameCtrl.text.trim(),
+                  role: selectedRole,
+                );
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    backgroundColor: const Color(0xFF009270),
+                    content: Text('Invite ${invite.inviteCode} sent to ${invite.invitedPlayerName} (+91 $norm)!'),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.send_rounded, size: 15),
+              label: const Text('Send Invite', style: TextStyle(fontWeight: FontWeight.w800)),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF009270), foregroundColor: Colors.white),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showJoinTeamWithOtpDialog(BuildContext context, MockDatabase db, Tournament tourn) {
+    final phoneCtrl = TextEditingController();
+    final otpCtrl = TextEditingController();
+    final nameCtrl = TextEditingController();
+    TeamInvitation? matchedInvite;
+    bool otpSent = false;
+    bool isBusy = false;
+    String photoUrl = '';
+    String? errorMsg;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (dlgCtx, setDlg) => AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: const Row(
+            children: [
+              Icon(Icons.verified_user_rounded, color: Color(0xFF009270), size: 22),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Join Team via Mobile OTP',
+                  style: TextStyle(color: Color(0xFF0F172A), fontSize: 16, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Enter the 10-digit mobile number invited to a team in ${tourn.name} and verify with OTP to join the squad.',
+                  style: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  enabled: !otpSent,
+                  decoration: const InputDecoration(
+                    labelText: 'Invited 10-Digit Mobile Number *',
+                    hintText: 'e.g. 9876543210',
+                    prefixIcon: Icon(Icons.phone, size: 16, color: Color(0xFF009270)),
+                  ),
+                ),
+                if (matchedInvite != null) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFECFDF5),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFA7F3D0)),
+                    ),
+                    child: Text(
+                      'Invite Found: ${matchedInvite!.teamName} (${matchedInvite!.inviteCode}) • ${matchedInvite!.invitedPlayerName}',
+                      style: const TextStyle(color: Color(0xFF047857), fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+                if (otpSent) ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Your Full Name',
+                      hintText: 'Confirm your name',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: otpCtrl,
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    decoration: const InputDecoration(
+                      labelText: '6-Digit Verification OTP *',
+                      hintText: 'Enter OTP',
+                      prefixIcon: Icon(Icons.lock_outline, size: 16, color: Color(0xFF009270)),
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final picked = await pickPlayerPhotoDataUrl();
+                      if (picked != null && picked.isNotEmpty) {
+                        setDlg(() => photoUrl = picked);
+                      }
+                    },
+                    icon: const Icon(Icons.camera_alt_rounded, size: 15, color: Color(0xFF047857)),
+                    label: Text(
+                      photoUrl.isEmpty ? 'Upload Your Photo (Optional)' : 'Photo Ready ✓',
+                      style: const TextStyle(color: Color(0xFF047857), fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+                if (errorMsg != null) ...[
+                  const SizedBox(height: 8),
+                  Text(errorMsg!, style: const TextStyle(color: Colors.redAccent, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            if (!otpSent)
+              ElevatedButton(
+                onPressed: isBusy
+                    ? null
+                    : () async {
+                        final norm = MockDatabase.normalizeMobile(phoneCtrl.text.trim());
+                        if (norm.length != 10) {
+                          setDlg(() => errorMsg = 'Please enter a valid 10-digit mobile number.');
+                          return;
+                        }
+                        final inv = db.teamInvitations
+                            .where((i) =>
+                                i.tournamentId == tourn.id &&
+                                i.status == TeamInviteStatus.pending &&
+                                MockDatabase.normalizeMobile(i.invitedMobile) == norm)
+                            .firstOrNull;
+                        if (inv == null) {
+                          setDlg(() => errorMsg = 'No pending team invitation found for +91 $norm in this tournament.');
+                          return;
+                        }
+                        setDlg(() {
+                          isBusy = true;
+                          errorMsg = null;
+                          matchedInvite = inv;
+                          nameCtrl.text = inv.invitedPlayerName;
+                        });
+                        db.sendMobileOtp(norm);
+                        await GoogleAuthService.sendPhoneVerificationOtp(norm);
+                        setDlg(() {
+                          isBusy = false;
+                          otpSent = true;
+                        });
+                      },
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF009270), foregroundColor: Colors.white),
+                child: Text(isBusy ? 'Sending OTP...' : 'Find Invite & Send OTP', style: const TextStyle(fontWeight: FontWeight.w800)),
+              )
+            else
+              ElevatedButton(
+                onPressed: () {
+                  if (matchedInvite == null) return;
+                  final ok = db.acceptTeamInvitationWithOtp(
+                    invitationId: matchedInvite!.id,
+                    mobileNumber: phoneCtrl.text.trim(),
+                    otp: otpCtrl.text.trim(),
+                    playerName: nameCtrl.text.trim(),
+                    photoUrl: photoUrl,
+                  );
+                  if (!ok) {
+                    setDlg(() => errorMsg = 'Invalid OTP. Please check and try again.');
+                    return;
+                  }
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      backgroundColor: const Color(0xFF009270),
+                      content: Text('Mobile verified! Joined ${matchedInvite!.teamName} squad.'),
+                    ),
+                  );
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF009270), foregroundColor: Colors.white),
+                child: const Text('Verify OTP & Join Team', style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+          ],
+        ),
       ),
     );
   }

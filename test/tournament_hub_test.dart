@@ -558,5 +558,83 @@ void main() {
       expect(match.winnerId, equals(match.teamBId)); // Howrah Chasers won!
       expect(match.winMargin, contains('wickets'));
     });
+
+    test('Upcoming tournament details, team/player photos, and OTP team invitation join flow', () {
+      final db = MockDatabase(loadDemoSeed: false);
+      final tourn = db.createTournament(
+        name: 'Winter Trophy 2026',
+        shortName: 'WT26',
+        location: 'Salt Lake Ground',
+        overs: 10,
+        roomId: 'WT2026',
+        passcode: '4321',
+        status: 'upcoming',
+        startDate: '2026-12-10',
+        endDate: '2026-12-20',
+        description: 'Knockout & League format',
+        logoUrl: 'data:image/png;base64,iVBORw0KGgo=',
+        customTeamsWithPlayers: [
+          {
+            'name': 'Salt Lake XI',
+            'shortName': 'SL',
+            'logoUrl': 'data:image/png;base64,AAAA',
+            'players': [
+              {'name': 'Captain A', 'mobile': '9876500001', 'role': 'batter', 'photoUrl': 'data:image/png;base64,BBBB'},
+            ],
+          },
+          {
+            'name': 'New Town XI',
+            'shortName': 'NT',
+            'players': [],
+          },
+        ],
+      );
+
+      expect(tourn.status, equals('upcoming'));
+      expect(tourn.description, equals('Knockout & League format'));
+      expect(tourn.logoUrl, isNotEmpty);
+
+      final team1 = db.teams.firstWhere((t) => t.tournamentId == tourn.id && t.shortName == 'SL');
+      expect(team1.logoUrl, equals('data:image/png;base64,AAAA'));
+      final captain = db.players.firstWhere((p) => p.teamId == team1.id);
+      expect(captain.photoUrl, equals('data:image/png;base64,BBBB'));
+
+      // Send invitation to a player mobile number
+      final invite = db.sendTeamInvitation(
+        tournamentId: tourn.id,
+        teamId: team1.id,
+        invitedMobile: '9876543219',
+        invitedPlayerName: 'Invited Star',
+        role: PlayerRole.allRounder,
+      );
+      expect(invite.status, equals(TeamInviteStatus.pending));
+      expect(invite.inviteCode, startsWith('INV-'));
+
+      // Generate OTP and verify rejection on wrong OTP
+      final otp = db.sendMobileOtp('9876543219');
+      expect(
+        db.acceptTeamInvitationWithOtp(
+          invitationId: invite.id,
+          mobileNumber: '9876543219',
+          otp: '000000',
+        ),
+        isFalse,
+      );
+
+      // Verify acceptance on valid OTP adds verified player to squad
+      final accepted = db.acceptTeamInvitationWithOtp(
+        invitationId: invite.id,
+        mobileNumber: '9876543219',
+        otp: otp,
+        photoUrl: 'data:image/png;base64,CCCC',
+      );
+      expect(accepted, isTrue);
+      expect(invite.status, equals(TeamInviteStatus.accepted));
+      final joinedPlayer = db.players.firstWhere((p) => p.mobileNumber == '9876543219');
+      expect(joinedPlayer.teamId, equals(team1.id));
+      expect(joinedPlayer.isMobileVerified, isTrue);
+      expect(joinedPlayer.photoUrl, equals('data:image/png;base64,CCCC'));
+      expect(team1.squadCount, equals(2));
+    });
   });
 }

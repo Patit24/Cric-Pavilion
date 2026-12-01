@@ -27,6 +27,10 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
   final locationController = TextEditingController();
   final roomController = TextEditingController();
   final passController = TextEditingController();
+  final startDateController = TextEditingController(text: '2026-12-10');
+  final endDateController = TextEditingController(text: '2026-12-25');
+  final descriptionController = TextEditingController();
+  String _selectedStatus = 'active'; // 'active' or 'upcoming'
 
   // FORMAT IS EDITABLE: Controller for custom overs + quick presets
   final oversController = TextEditingController(text: '20');
@@ -65,6 +69,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
         'nameController': TextEditingController(),
         'shortController': TextEditingController(),
         'color': defaultColors[i % defaultColors.length],
+        'logoUrl': '',
         'players': <Map<String, dynamic>>[],
       };
     });
@@ -77,6 +82,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
         'nameController': TextEditingController(),
         'shortController': TextEditingController(),
         'color': defaultColors[i % defaultColors.length],
+        'logoUrl': '',
         'players': <Map<String, dynamic>>[],
       });
       selectedTeamCount = customTeams.length;
@@ -116,6 +122,9 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
     locationController.dispose();
     roomController.dispose();
     passController.dispose();
+    startDateController.dispose();
+    endDateController.dispose();
+    descriptionController.dispose();
     oversController.dispose();
     teamsCountController.dispose();
     for (final t in customTeams) {
@@ -137,6 +146,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
         'nameController': TextEditingController(text: name),
         'mobileController': TextEditingController(text: mobile),
         'role': role,
+        'photoUrl': '',
       });
     });
   }
@@ -267,6 +277,57 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
     );
   }
 
+  Widget _buildMiniPhotoAvatar({
+    required String photoUrl,
+    required String fallbackText,
+    required Color accentColor,
+  }) {
+    if (photoUrl.startsWith('data:image')) {
+      try {
+        final bytes = base64Decode(photoUrl.split(',').last);
+        return ClipOval(
+          child: Image.memory(bytes, width: 32, height: 32, fit: BoxFit.cover),
+        );
+      } catch (_) {}
+    } else if (photoUrl.isNotEmpty) {
+      return ClipOval(
+        child: Image.network(photoUrl, width: 32, height: 32, fit: BoxFit.cover),
+      );
+    }
+    return Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        color: accentColor.withValues(alpha: 0.14),
+        shape: BoxShape.circle,
+        border: Border.all(color: accentColor.withValues(alpha: 0.5)),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Text(
+            fallbackText,
+            style: TextStyle(color: accentColor, fontSize: 10, fontWeight: FontWeight.w800),
+          ),
+          Positioned(
+            bottom: 0,
+            right: 0,
+            child: Container(
+              width: 13,
+              height: 13,
+              decoration: BoxDecoration(
+                color: const Color(0xFF009270),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 1),
+              ),
+              child: const Icon(Icons.camera_alt_rounded, size: 7.5, color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildTournamentLogoPicker() {
     Widget preview;
     if (_logoUrl.startsWith('data:image')) {
@@ -373,6 +434,71 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
               hintText: 'e.g. Bengal Premier League',
               prefixIcon: Icons.emoji_events_outlined,
               iconColor: NeoGlassTheme.neonEmerald,
+            ),
+          ),
+          const SizedBox(height: 10),
+          // Status & Dates (Upcoming vs Active)
+          Row(
+            children: [
+              Expanded(
+                child: ChoiceChip(
+                  label: const Center(child: Text('Live / Active', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
+                  selected: _selectedStatus == 'active',
+                  selectedColor: const Color(0xFFECFDF5),
+                  onSelected: (_) => setState(() => _selectedStatus = 'active'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ChoiceChip(
+                  label: const Center(child: Text('Upcoming Tournament', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
+                  selected: _selectedStatus == 'upcoming',
+                  selectedColor: const Color(0xFFEFF6FF),
+                  onSelected: (_) => setState(() => _selectedStatus = 'upcoming'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: startDateController,
+                  style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12),
+                  decoration: NeoGlassTheme.inputDecoration(
+                    labelText: 'Start Date',
+                    hintText: 'YYYY-MM-DD',
+                    prefixIcon: Icons.calendar_today_outlined,
+                    iconColor: const Color(0xFF009270),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  controller: endDateController,
+                  style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12),
+                  decoration: NeoGlassTheme.inputDecoration(
+                    labelText: 'End Date',
+                    hintText: 'YYYY-MM-DD',
+                    prefixIcon: Icons.event_outlined,
+                    iconColor: const Color(0xFF009270),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: descriptionController,
+            maxLines: 2,
+            style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12),
+            decoration: NeoGlassTheme.inputDecoration(
+              labelText: 'Tournament Details / Rules (Optional)',
+              hintText: 'Prize pool, eligibility, ground rules...',
+              prefixIcon: Icons.description_outlined,
+              iconColor: const Color(0xFF0284C7),
             ),
           ),
           const SizedBox(height: 10),
@@ -1409,18 +1535,23 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
                           // Top Line: Jersey Badge + Full Name Input + Role Chip + Delete Button
                           Row(
                             children: [
-                              Container(
-                                width: 26,
-                                height: 26,
-                                decoration: BoxDecoration(
-                                  color: activeColor.withValues(alpha: 0.2),
-                                  borderRadius: BorderRadius.circular(7),
-                                  border: Border.all(color: activeColor.withValues(alpha: 0.5)),
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  '#${pIdx + 1}',
-                                  style: TextStyle(color: activeColor, fontSize: 11, fontWeight: FontWeight.bold),
+                              // Tappable Player Photo Upload Avatar
+                              InkWell(
+                                onTap: () async {
+                                  final picked = await pickPlayerPhotoDataUrl();
+                                  if (!mounted) return;
+                                  if (picked != null && picked.isNotEmpty) {
+                                    setState(() => row['photoUrl'] = picked);
+                                  }
+                                },
+                                borderRadius: BorderRadius.circular(18),
+                                child: Tooltip(
+                                  message: 'Upload Player Photo',
+                                  child: _buildMiniPhotoAvatar(
+                                    photoUrl: (row['photoUrl'] as String?) ?? '',
+                                    fallbackText: '#${pIdx + 1}',
+                                    accentColor: activeColor,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -1631,6 +1762,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
             'name': (p['nameController'] as TextEditingController).text.trim(),
             'mobile': (p['mobileController'] as TextEditingController).text.trim(),
             'role': p['role'] as String,
+            'photoUrl': (p['photoUrl'] as String?) ?? '',
           };
         }).where((p) => (p['name'] as String).isNotEmpty).toList();
 
@@ -1638,6 +1770,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
           'name': tName.isNotEmpty ? tName : 'Team ${idx + 1}',
           'shortName': tShort.isNotEmpty ? tShort : 'T${idx + 1}',
           'color': color,
+          'logoUrl': (t['logoUrl'] as String?) ?? '',
           'players': playerMaps,
         };
       }).toList();
@@ -1692,6 +1825,10 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
       totalTeams: customTeams.length,
       createAuction: autoCreateAuction,
       logoUrl: _logoUrl,
+      status: _selectedStatus,
+      startDate: startDateController.text.trim(),
+      endDate: endDateController.text.trim(),
+      description: descriptionController.text.trim(),
       customTeamsWithPlayers: formattedTeams,
     );
 
