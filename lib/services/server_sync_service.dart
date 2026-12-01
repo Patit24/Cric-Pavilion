@@ -16,9 +16,17 @@ class ServerSyncService {
   static int syncCount = 0;
   static Timer? _pollingTimer;
 
+  /// True when running on static Firebase Hosting where no `/api/sync` backend exists.
+  static bool get isHostedStaticFrontend {
+    if (!kIsWeb) return false;
+    final host = Uri.base.host.toLowerCase();
+    return host.endsWith('.web.app') || host.endsWith('.firebaseapp.com');
+  }
+
   /// Starts automatic periodic background polling every 5 seconds
   /// so mobile and desktop sync seamlessly without manual refreshes.
   static void startAutoSyncPolling(MockDatabase db) {
+    if (isHostedStaticFrontend) return;
     _pollingTimer?.cancel();
     _pollingTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
       if (!isSyncing) {
@@ -48,6 +56,9 @@ class ServerSyncService {
   /// Two-way sync: Pushes local database state to central server and merges any
   /// server-side matches/scorecards back into the local device storage.
   static Future<bool> syncWithServer(MockDatabase db, {String? customUrl}) async {
+    if ((customUrl == null || customUrl.isEmpty) && isHostedStaticFrontend) {
+      return false;
+    }
     if (isSyncing) return false;
     isSyncing = true;
     lastSyncStatus = 'Syncing...';

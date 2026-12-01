@@ -35,38 +35,49 @@ class MockDatabase extends ChangeNotifier {
     FirestoreDatabaseService.pushStateInBackground(this);
   }
 
+  bool isLocalCacheHydrated = false;
+
+  /// Hydrates cached matches, tournaments, teams, players, and user session
+  /// directly from device storage with zero network dependency.
+  Future<void> hydrateLocalCache() async {
+    final loaded = await DatabasePersistenceService.loadDatabase(this);
+    if (!loaded) {
+      await DatabasePersistenceService.saveDatabase(this);
+    }
+    isLocalCacheHydrated = true;
+    super.notifyListeners();
+  }
+
+  /// Hydrates Cloud Firestore & optional LAN sync server concurrently in the background.
+  Future<void> syncRemoteInBackground() async {
+    await Future.wait([
+      () async {
+        try {
+          await FirestoreDatabaseService.init(this);
+        } catch (e) {
+          debugPrint('FirestoreDatabaseService init notice: $e');
+        }
+      }(),
+      () async {
+        try {
+          await ServerSyncService.syncWithServer(this);
+          ServerSyncService.startAutoSyncPolling(this);
+        } catch (_) {}
+      }(),
+    ]);
+    super.notifyListeners();
+  }
+
   /// Hydrates database from permanent storage if saved data exists.
   /// When [awaitRemoteSync] is false (used at app startup), local storage
   /// loads immediately so the UI renders without waiting on network calls,
   /// while server & Cloud Firestore sync hydrate in the background.
   Future<void> initPersistence({bool awaitRemoteSync = true}) async {
-    final loaded = await DatabasePersistenceService.loadDatabase(this);
-    if (!loaded) {
-      await DatabasePersistenceService.saveDatabase(this);
-    }
-
-    Future<void> syncRemote() async {
-      // Attempt automatic sync with central server
-      try {
-        await ServerSyncService.syncWithServer(this);
-        ServerSyncService.startAutoSyncPolling(this);
-      } catch (_) {}
-
-      // Initialize real-time Cloud Firestore synchronization
-      try {
-        await FirestoreDatabaseService.init(this);
-      } catch (e) {
-        debugPrint('FirestoreDatabaseService init notice: $e');
-      }
-      super.notifyListeners();
-    }
-
+    await hydrateLocalCache();
     if (awaitRemoteSync) {
-      await syncRemote();
+      await syncRemoteInBackground();
     } else {
-      super.notifyListeners();
-      // Kick off remote sync without blocking first frame
-      syncRemote();
+      syncRemoteInBackground();
     }
   }
 
@@ -210,6 +221,18 @@ class MockDatabase extends ChangeNotifier {
   /// Permanently removes all demo tournaments, demo auctions, fake demo matches,
   /// seeded demo users, and demo players from memory and device storage.
   void purgeAllDemoData() {
+    final beforeT = tournaments.length;
+    final beforeTm = teams.length;
+    final beforeP = players.length;
+    final beforeM = matches.length;
+    final beforeI = inningsList.length;
+    final beforeD = deliveries.length;
+    final beforeB = battingScorecards.length;
+    final beforeBw = bowlingScorecards.length;
+    final beforeA = auctions.length;
+    final beforeL = auctionLots.length;
+    final beforeU = users.length;
+
     tournaments.removeWhere((t) => t.id == 'tourn_bpl_2026' || t.id == 'tourn_psl_2026' || t.id.startsWith('empty_'));
     teams.removeWhere((t) => t.id.startsWith('team_bpl_') || t.id == 'empty_team');
     players.removeWhere((p) => p.id.startsWith('pl_bpl_') || p.permanentPlayerCode == 'PLY-BPL-0001');
@@ -227,9 +250,23 @@ class MockDatabase extends ChangeNotifier {
       currentUser = null;
       _activeOverrideRole = null;
     }
+    final hadChanges = isDemoDataLoaded ||
+        tournaments.length != beforeT ||
+        teams.length != beforeTm ||
+        players.length != beforeP ||
+        matches.length != beforeM ||
+        inningsList.length != beforeI ||
+        deliveries.length != beforeD ||
+        battingScorecards.length != beforeB ||
+        bowlingScorecards.length != beforeBw ||
+        auctions.length != beforeA ||
+        auctionLots.length != beforeL ||
+        users.length != beforeU;
     isDemoDataLoaded = false;
-    persistState();
-    notifyListeners();
+    if (hadChanges) {
+      persistState();
+      notifyListeners();
+    }
   }
 
   /// Reloads sample demo tournament (BPL 2026) for testing and inspection

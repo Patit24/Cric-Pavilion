@@ -74,14 +74,14 @@ class FirestoreDatabaseService {
         }
       }
 
-      // 2. Perform initial pull from Cloud Firestore to hydrate local state
+      // 2. Perform initial parallel pull from Cloud Firestore to hydrate local state
       await _pullInitialCloudState(db);
 
-      // 3. Push any local records that don't exist in Firestore yet (e.g. offline created matches)
-      await _pushMissingLocalRecords(db);
-
-      // 4. Start Real-time Stream Listeners on Firestore collections
+      // 3. Start Real-time Stream Listeners on Firestore collections immediately
       _setupRealtimeListeners(db);
+
+      // 4. Push any missing local records in background without blocking UI/listeners
+      _pushMissingLocalRecords(db);
 
       isInitialized = true;
       isSyncingInitial = false;
@@ -513,8 +513,19 @@ class FirestoreDatabaseService {
     try {
       bool changed = false;
 
-      // 1. Tournaments
-      final tournSnap = await _firestore!.collection(colTournaments).get();
+      // Fetch all 8 collections concurrently in a single parallel batch
+      final results = await Future.wait([
+        _firestore!.collection(colTournaments).get(),
+        _firestore!.collection(colTeams).get(),
+        _firestore!.collection(colPlayers).get(),
+        _firestore!.collection(colMatches).get(),
+        _firestore!.collection(colInnings).get(),
+        _firestore!.collection(colDeliveries).get(),
+        _firestore!.collection(colBattingScorecards).get(),
+        _firestore!.collection(colBowlingScorecards).get(),
+      ]);
+
+      final tournSnap = results[0];
       for (final doc in tournSnap.docs) {
         final t = DatabasePersistenceService.tournamentFromMap(doc.data());
         final idx = db.tournaments.indexWhere((existing) => existing.id == t.id);
@@ -526,8 +537,7 @@ class FirestoreDatabaseService {
         }
       }
 
-      // 2. Teams
-      final teamSnap = await _firestore!.collection(colTeams).get();
+      final teamSnap = results[1];
       for (final doc in teamSnap.docs) {
         final tm = DatabasePersistenceService.teamFromMap(doc.data());
         final idx = db.teams.indexWhere((existing) => existing.id == tm.id);
@@ -539,8 +549,7 @@ class FirestoreDatabaseService {
         }
       }
 
-      // 3. Players
-      final playerSnap = await _firestore!.collection(colPlayers).get();
+      final playerSnap = results[2];
       for (final doc in playerSnap.docs) {
         final p = DatabasePersistenceService.playerFromMap(doc.data());
         final idx = db.players.indexWhere((existing) => existing.id == p.id);
@@ -552,8 +561,7 @@ class FirestoreDatabaseService {
         }
       }
 
-      // 4. Matches
-      final matchSnap = await _firestore!.collection(colMatches).get();
+      final matchSnap = results[3];
       for (final doc in matchSnap.docs) {
         final m = DatabasePersistenceService.matchFromMap(doc.data());
         final idx = db.matches.indexWhere((existing) => existing.id == m.id);
@@ -565,8 +573,7 @@ class FirestoreDatabaseService {
         }
       }
 
-      // 5. Innings
-      final inningsSnap = await _firestore!.collection(colInnings).get();
+      final inningsSnap = results[4];
       for (final doc in inningsSnap.docs) {
         final inn = DatabasePersistenceService.inningsFromMap(doc.data());
         final idx = db.inningsList.indexWhere((existing) => existing.id == inn.id);
@@ -578,8 +585,7 @@ class FirestoreDatabaseService {
         }
       }
 
-      // 6. Deliveries
-      final delivSnap = await _firestore!.collection(colDeliveries).get();
+      final delivSnap = results[5];
       final existingDelIds = db.deliveries.map((d) => d.id).toSet();
       for (final doc in delivSnap.docs) {
         final d = DatabasePersistenceService.deliveryFromMap(doc.data());
@@ -591,8 +597,7 @@ class FirestoreDatabaseService {
       }
       db.deliveries.sort((a, b) => a.deliverySequence.compareTo(b.deliverySequence));
 
-      // 7. Batting Scorecards
-      final batSnap = await _firestore!.collection(colBattingScorecards).get();
+      final batSnap = results[6];
       for (final doc in batSnap.docs) {
         final b = DatabasePersistenceService.battingScorecardFromMap(doc.data());
         final idx = db.battingScorecards.indexWhere((existing) => existing.id == b.id);
@@ -604,8 +609,7 @@ class FirestoreDatabaseService {
         }
       }
 
-      // 8. Bowling Scorecards
-      final bowlSnap = await _firestore!.collection(colBowlingScorecards).get();
+      final bowlSnap = results[7];
       for (final doc in bowlSnap.docs) {
         final bw = DatabasePersistenceService.bowlingScorecardFromMap(doc.data());
         final idx = db.bowlingScorecards.indexWhere((existing) => existing.id == bw.id);

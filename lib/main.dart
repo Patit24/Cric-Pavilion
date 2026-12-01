@@ -46,16 +46,23 @@ void main() {
 }
 
 Future<void> _bootstrapApp(MockDatabase db) async {
-  try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-  } catch (e) {
-    debugPrint('Firebase initialization notice: $e');
-  }
+  // Hydrate local SharedPreferences cache AND initialize Firebase in parallel
+  // so cached matches/tournaments appear immediately without waiting on Firebase.
+  await Future.wait([
+    db.hydrateLocalCache().then((_) => db.purgeAllDemoData()),
+    () async {
+      try {
+        await Firebase.initializeApp(
+          options: DefaultFirebaseOptions.currentPlatform,
+        );
+      } catch (e) {
+        debugPrint('Firebase initialization notice: $e');
+      }
+    }(),
+  ]);
 
-  await db.initPersistence(awaitRemoteSync: false);
-  db.purgeAllDemoData();
+  // Start Cloud Firestore real-time sync in the background immediately
+  db.syncRemoteInBackground();
 
   // Complete any pending Web Google Sign-In Redirect flow asynchronously
   try {
