@@ -294,10 +294,13 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
               );
             }),
             ActionChip(
-              avatar: const Icon(Icons.add, size: 14, color: Color(0xFF34D399)),
-              label: const Text('New Tournament', style: TextStyle(fontSize: 11, color: Color(0xFF34D399), fontWeight: FontWeight.bold)),
-              backgroundColor: const Color(0xFF064E3B).withValues(alpha: 0.3),
-              side: const BorderSide(color: Color(0xFF059669)),
+              avatar: const Icon(Icons.add_rounded, size: 15, color: Color(0xFF047857)),
+              label: const Text(
+                'New Tournament',
+                style: TextStyle(fontSize: 11.5, color: Color(0xFF047857), fontWeight: FontWeight.w800),
+              ),
+              backgroundColor: const Color(0xFFECFDF5),
+              side: BorderSide(color: const Color(0xFF10B981).withValues(alpha: 0.5)),
               onPressed: () {
                 showDialog(
                   context: context,
