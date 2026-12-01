@@ -450,11 +450,6 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                         'Room: ${activeTourn.roomId.isNotEmpty ? activeTourn.roomId : "TOURN-${activeTourn.shortName}"}',
                         style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700),
                       ),
-                      const SizedBox(width: 5),
-                      Text(
-                        '• PIN: ${activeTourn.passcode}',
-                        style: const TextStyle(color: Color(0xFFFBBF24), fontSize: 10.5, fontWeight: FontWeight.w800),
-                      ),
                     ],
                   ),
                 ),

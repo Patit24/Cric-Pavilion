@@ -104,7 +104,7 @@ class _TournamentStandingsScreenState extends State<TournamentStandingsScreen> {
                           border: Border.all(color: Colors.amber),
                         ),
                         child: Text(
-                          'Room: ${activeTourn.roomId.isNotEmpty ? activeTourn.roomId : "TOURN-BPL"} (PIN: ${activeTourn.passcode})',
+                          'Room: ${activeTourn.roomId.isNotEmpty ? activeTourn.roomId : "TOURN-BPL"}',
                           style: const TextStyle(color: Colors.amber, fontSize: 10, fontWeight: FontWeight.bold),
                         ),
                       ),
@@ -304,7 +304,7 @@ class _TournamentStandingsScreenState extends State<TournamentStandingsScreen> {
                   decoration: InputDecoration(
                     labelText: 'Host Passcode / PIN',
                     labelStyle: const TextStyle(color: GlassTokens.inkSecondary),
-                    hintText: 'e.g. ${tourn.passcode}',
+                    hintText: 'Enter Host PIN',
                     filled: true,
                     fillColor: Colors.white,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
