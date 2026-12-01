@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/models.dart';
 import '../../services/mock_database.dart';
+import '../../utils/photo_picker_helper.dart';
 import '../scorer/full_scorecard_dialog.dart';
 import '../../theme/neo_glass_theme.dart';
 
@@ -42,6 +44,7 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
     }
 
     final currentTeam = player.teamId != null ? db.getTeam(player.teamId!) : null;
+    final isOwnProfile = widget.isMyProfile || (db.currentPlayer?.id == player.id);
     int? yearFilter;
     if (_selectedFilter == '2026') yearFilter = 2026;
     if (_selectedFilter == '2025') yearFilter = 2025;
@@ -161,32 +164,7 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
                       children: [
                         Row(
                           children: [
-                            Stack(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(2.5),
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    border: Border.all(color: GlassTokens.electricBlue.withValues(alpha: 0.35), width: 2),
-                                  ),
-                                  child: CircleAvatar(
-                                    radius: 36,
-                                    backgroundColor: GlassTokens.bgLightBlue,
-                                    backgroundImage: NetworkImage(player.photoUrl),
-                                  ),
-                                ),
-                                if (player.isMobileVerified)
-                                  const Positioned(
-                                    bottom: 0,
-                                    right: 0,
-                                    child: CircleAvatar(
-                                      radius: 11,
-                                      backgroundColor: Colors.white,
-                                      child: Icon(Icons.verified, color: Color(0xFF047857), size: 17),
-                                    ),
-                                  ),
-                              ],
-                            ),
+                            _buildProfileAvatar(context, db, player, isOwnProfile),
                             const SizedBox(width: 16),
                             Expanded(
                               child: Column(
@@ -227,6 +205,30 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
                                         Text(
                                           '📱 •••• ${player.mobileNumber.length >= 4 ? player.mobileNumber.substring(player.mobileNumber.length - 4) : player.mobileNumber}',
                                           style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 11.5, fontWeight: FontWeight.w600),
+                                        ),
+                                      if (isOwnProfile)
+                                        InkWell(
+                                          onTap: () => _handleChangePhoto(context, db, player),
+                                          borderRadius: BorderRadius.circular(8),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFECFDF5),
+                                              borderRadius: BorderRadius.circular(8),
+                                              border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.45)),
+                                            ),
+                                            child: const Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(Icons.camera_alt_rounded, size: 12, color: Color(0xFF047857)),
+                                                SizedBox(width: 4),
+                                                Text(
+                                                  'Change Photo',
+                                                  style: TextStyle(color: Color(0xFF047857), fontSize: 11, fontWeight: FontWeight.w700),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
                                         ),
                                     ],
                                   ),
@@ -594,5 +596,99 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildProfileAvatar(BuildContext context, MockDatabase db, Player player, bool isOwnProfile) {
+    final initial = player.fullName.trim().isNotEmpty ? player.fullName.trim()[0].toUpperCase() : 'P';
+    Widget fallback() => Center(
+          child: Text(
+            initial,
+            style: const TextStyle(color: GlassTokens.electricBlue, fontSize: 26, fontWeight: FontWeight.w800),
+          ),
+        );
+
+    Widget imageWidget;
+    final photo = player.photoUrl.trim();
+    if (photo.startsWith('data:image')) {
+      try {
+        final bytes = base64Decode(photo.split(',').last);
+        imageWidget = Image.memory(bytes, width: 72, height: 72, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback());
+      } catch (_) {
+        imageWidget = fallback();
+      }
+    } else if (photo.isNotEmpty) {
+      imageWidget = Image.network(photo, width: 72, height: 72, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback());
+    } else {
+      imageWidget = fallback();
+    }
+
+    final avatar = Stack(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(2.5),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: GlassTokens.electricBlue.withValues(alpha: 0.35), width: 2),
+          ),
+          child: ClipOval(
+            child: Container(
+              width: 72,
+              height: 72,
+              color: GlassTokens.bgLightBlue,
+              child: imageWidget,
+            ),
+          ),
+        ),
+        if (isOwnProfile)
+          Positioned(
+            bottom: 0,
+            right: 0,
+            child: Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                color: const Color(0xFF009270),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+              ),
+              child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 12),
+            ),
+          )
+        else if (player.isMobileVerified)
+          const Positioned(
+            bottom: 0,
+            right: 0,
+            child: CircleAvatar(
+              radius: 11,
+              backgroundColor: Colors.white,
+              child: Icon(Icons.verified, color: Color(0xFF047857), size: 17),
+            ),
+          ),
+      ],
+    );
+
+    if (!isOwnProfile) return avatar;
+    return Tooltip(
+      message: 'Change Profile Picture',
+      child: InkWell(
+        onTap: () => _handleChangePhoto(context, db, player),
+        borderRadius: BorderRadius.circular(42),
+        child: avatar,
+      ),
+    );
+  }
+
+  Future<void> _handleChangePhoto(BuildContext context, MockDatabase db, Player player) async {
+    final picked = await pickPlayerPhotoDataUrl();
+    if (!context.mounted) return;
+    if (picked != null && picked.isNotEmpty) {
+      db.updatePlayerPhoto(player.id, picked);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Color(0xFF009270),
+          content: Text('Profile picture updated!'),
+        ),
+      );
+    }
   }
 }

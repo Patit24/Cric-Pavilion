@@ -475,7 +475,7 @@ class Player {
   final int experienceYears;
   final String category; // 'Marquee', 'Batsman', 'Bowler', 'All-Rounder', 'Wicketkeeper', 'Emerging'
   final int basePrice;
-  final String photoUrl;
+  String photoUrl;
   PlayerRegistrationStatus registrationStatus;
   PlayerAuctionStatus auctionStatus;
   String? teamId;
@@ -1263,7 +1263,7 @@ class TournamentLeaderboardBatter {
   final String teamName;
   final String teamShortName;
   final Color teamColor;
-  final String photoUrl;
+  String photoUrl;
   final int matches;
   final int innings;
   final int runs;
@@ -1303,7 +1303,7 @@ class TournamentLeaderboardBowler {
   final String teamName;
   final String teamShortName;
   final Color teamColor;
-  final String photoUrl;
+  String photoUrl;
   final int matches;
   final String oversStr;
   final int legalBalls;
@@ -1338,7 +1338,7 @@ class TournamentLeaderboardFielder {
   final String playerName;
   final String teamName;
   final String teamShortName;
-  final String photoUrl;
+  String photoUrl;
   final int matches;
   final int catches;
   final int stumpings;
@@ -1364,7 +1364,7 @@ class TournamentBoundaryLeader {
   final String playerName;
   final String teamName;
   final String teamShortName;
-  final String photoUrl;
+  String photoUrl;
   final int fours;
   final int sixes;
   final int totalBoundaries;
@@ -1389,7 +1389,7 @@ class TournamentMVP {
   final String teamName;
   final String teamShortName;
   final String roleString;
-  final String photoUrl;
+  String photoUrl;
   final double points;
   final int runs;
   final int wickets;

@@ -7109,6 +7109,17 @@ class MockDatabase extends ChangeNotifier {
     }
   }
 
+  void updatePlayerPhoto(String playerId, String photoUrl) {
+    final idx = players.indexWhere((p) => p.id == playerId);
+    if (idx == -1) return;
+    final clean = photoUrl.trim();
+    if (clean.isEmpty) return;
+    players[idx].photoUrl = clean;
+    FirestoreDatabaseService.pushPlayer(players[idx]);
+    persistState();
+    notifyListeners();
+  }
+
   void updateTeam({
     required String teamId,
     required String name,
