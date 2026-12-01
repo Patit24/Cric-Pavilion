@@ -114,24 +114,28 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     return Scaffold(
       backgroundColor: NeoGlassTheme.bgCanvas,
       appBar: AppBar(
-        backgroundColor: NeoGlassTheme.bgSurface,
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
         elevation: 0,
-        shape: const Border(bottom: BorderSide(color: Color(0x18FFFFFF))),
+        shape: const Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               activeTourn.name,
-              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+              style: const TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.w800, fontSize: 17),
               overflow: TextOverflow.ellipsis,
             ),
             Row(
               children: [
-                const Icon(Icons.location_on, size: 10, color: GlassTokens.inkSecondary),
+                const Icon(Icons.location_on_outlined, size: 11.5, color: Color(0xFF64748B)),
                 const SizedBox(width: 3),
-                Text(
-                  '${activeTourn.location} • ${activeTourn.overs} Overs',
-                  style: const TextStyle(fontSize: 10, color: GlassTokens.inkSecondary),
+                Flexible(
+                  child: Text(
+                    '${activeTourn.location} • ${activeTourn.overs} Overs',
+                    style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ],
             ),
@@ -139,24 +143,58 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
         ),
         actions: [
           const RoleSwitcherChip(compact: true),
-          const SizedBox(width: 4),
-          if (canScore)
-            IconButton(
-              tooltip: 'Edit Format & Tournament',
-              icon: const Icon(Icons.tune, color: Color(0xFFD97706), size: 20),
-              onPressed: () => _showEditTournamentDialog(context, db, activeTourn),
+          const SizedBox(width: 8),
+          if (canScore) ...[
+            Tooltip(
+              message: 'Edit Format & Tournament',
+              child: InkWell(
+                onTap: () => _showEditTournamentDialog(context, db, activeTourn),
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFBEB),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFFDE68A)),
+                  ),
+                  child: const Icon(Icons.tune_rounded, color: Color(0xFFD97706), size: 18),
+                ),
+              ),
             ),
-          IconButton(
-            tooltip: 'Organize New Tournament',
-            icon: const Icon(Icons.add_circle, color: GlassTokens.inkPrimary, size: 22),
-            onPressed: () {
-              showDialog(
-                context: context,
-                builder: (ctx) => CreateTournamentDialog(db: db),
-              );
-            },
+            const SizedBox(width: 8),
+          ],
+          Tooltip(
+            message: 'Organize New Tournament',
+            child: InkWell(
+              onTap: () {
+                showDialog(
+                  context: context,
+                  builder: (ctx) => CreateTournamentDialog(db: db),
+                );
+              },
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF009270), Color(0xFF059669)],
+                  ),
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF009270).withValues(alpha: 0.25),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: const Icon(Icons.add_rounded, color: Colors.white, size: 20),
+              ),
+            ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 12),
         ],
       ),
       body: NestedScrollView(
@@ -285,16 +323,14 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     bool canScore,
   ) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
-          colors: [Color(0xF5FFFFFF), Color(0xE8EAF2FF)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 1.2),
-        boxShadow: GlassTokens.softShadow(),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: const [
+          BoxShadow(color: Color(0x0A0F172A), blurRadius: 14, offset: Offset(0, 4)),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -303,17 +339,17 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
           Stack(
             children: [
               ClipRRect(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(19)),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(17)),
                 child: Image.network(
                   activeTourn.bannerUrl,
-                  height: 116,
+                  height: 124,
                   width: double.infinity,
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => Container(
-                    height: 116,
+                    height: 124,
                     decoration: const BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [Color(0xFF0F172A), Color(0xFF1E3A5F)],
+                        colors: [Color(0xFF0F172A), Color(0xFF065F46)],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
@@ -323,49 +359,53 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                 ),
               ),
               Container(
-                height: 116,
+                height: 124,
                 decoration: BoxDecoration(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(19)),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(17)),
                   gradient: LinearGradient(
                     colors: [
-                      const Color(0xFF0F172A).withValues(alpha: 0.55),
-                      const Color(0xFF0F172A).withValues(alpha: 0.35),
-                      const Color(0xFF0F172A).withValues(alpha: 0.88),
+                      const Color(0xFF0F172A).withValues(alpha: 0.72),
+                      const Color(0xFF064E3B).withValues(alpha: 0.58),
+                      const Color(0xFF0F172A).withValues(alpha: 0.90),
                     ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
                 ),
               ),
               Positioned(
-                left: 14,
-                bottom: 12,
-                right: 14,
+                left: 16,
+                bottom: 14,
+                right: 16,
                 child: Row(
                   children: [
                     Container(
-                      width: 44,
-                      height: 44,
+                      width: 48,
+                      height: 48,
                       decoration: BoxDecoration(
-                        gradient: GlassTokens.mintGradient,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.white, width: 1.8),
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF009270), Color(0xFF10B981)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.85), width: 1.6),
                         boxShadow: [
                           BoxShadow(
                             color: Colors.black.withValues(alpha: 0.25),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
                           ),
                         ],
                       ),
                       child: Center(
                         child: Text(
                           activeTourn.shortName.length > 3 ? activeTourn.shortName.substring(0, 3) : activeTourn.shortName,
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13),
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -374,17 +414,17 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                             activeTourn.name,
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 16,
+                              fontSize: 18,
                               fontWeight: FontWeight.w900,
-                              letterSpacing: -0.2,
+                              letterSpacing: -0.3,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 3),
                           Text(
-                            '${activeTourn.location} • Match Format: ${activeTourn.overs} Overs',
-                            style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 11, fontWeight: FontWeight.w500),
+                            '${activeTourn.location} • ${activeTourn.overs} Overs • ${activeTourn.totalTeams} Teams',
+                            style: TextStyle(color: Colors.white.withValues(alpha: 0.88), fontSize: 12, fontWeight: FontWeight.w600),
                           ),
                         ],
                       ),
@@ -393,27 +433,27 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                 ),
               ),
               Positioned(
-                top: 10,
-                right: 10,
+                top: 12,
+                right: 12,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF0F172A).withValues(alpha: 0.78),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFF34D399).withValues(alpha: 0.7)),
+                    color: const Color(0xFF0F172A).withValues(alpha: 0.82),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFF34D399).withValues(alpha: 0.6)),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.vpn_key, size: 10, color: Color(0xFF34D399)),
-                      const SizedBox(width: 4),
+                      const Icon(Icons.vpn_key_rounded, size: 11, color: Color(0xFF34D399)),
+                      const SizedBox(width: 5),
                       Text(
                         'Room: ${activeTourn.roomId.isNotEmpty ? activeTourn.roomId : "TOURN-${activeTourn.shortName}"}',
-                        style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
+                        style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700),
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 5),
                       Text(
                         '• PIN: ${activeTourn.passcode}',
-                        style: const TextStyle(color: Color(0xFFFBBF24), fontSize: 9.5, fontWeight: FontWeight.bold),
+                        style: const TextStyle(color: Color(0xFFFBBF24), fontSize: 10.5, fontWeight: FontWeight.w800),
                       ),
                     ],
                   ),
@@ -476,35 +516,40 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                       )
                     else
                       Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
+                        spacing: 8,
+                        runSpacing: 6,
                         children: [
                           OutlinedButton.icon(
                             onPressed: () => _showEditTournamentDialog(context, db, activeTourn),
-                            icon: const Icon(Icons.tune, size: 12, color: Color(0xFFB45309)),
-                            label: const Text('Edit Format', style: TextStyle(color: Color(0xFFB45309), fontSize: 10.5, fontWeight: FontWeight.bold)),
+                            icon: const Icon(Icons.tune_rounded, size: 13, color: Color(0xFFB45309)),
+                            label: const Text('Edit Format', style: TextStyle(color: Color(0xFFB45309), fontSize: 11, fontWeight: FontWeight.w700)),
                             style: OutlinedButton.styleFrom(
-                              backgroundColor: const Color(0xFFFEF3C7).withValues(alpha: 0.45),
-                              side: BorderSide(color: const Color(0xFFF59E0B).withValues(alpha: 0.5)),
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              backgroundColor: const Color(0xFFFFFBEB),
+                              side: const BorderSide(color: Color(0xFFFDE68A)),
+                              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
                           ),
                           OutlinedButton.icon(
                             onPressed: () => _showScheduleMatchDialog(context, db, activeTourn),
-                            icon: const Icon(Icons.calendar_today, size: 11, color: GlassTokens.inkPrimary),
-                            label: const Text('+ Match', style: TextStyle(color: GlassTokens.inkPrimary, fontSize: 10, fontWeight: FontWeight.bold)),
+                            icon: const Icon(Icons.calendar_today_rounded, size: 12, color: Color(0xFF047857)),
+                            label: const Text('+ Match', style: TextStyle(color: Color(0xFF047857), fontSize: 11, fontWeight: FontWeight.w700)),
                             style: OutlinedButton.styleFrom(
-                              side: const BorderSide(color: Color(0xFF34D399)),
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              backgroundColor: const Color(0xFFECFDF5),
+                              side: const BorderSide(color: Color(0xFFA7F3D0)),
+                              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
                           ),
                           OutlinedButton.icon(
                             onPressed: () => _showAddTeamDialog(context, db, activeTourn),
-                            icon: const Icon(Icons.group_add, size: 11, color: GlassTokens.inkPrimary),
-                            label: const Text('+ Team', style: TextStyle(color: GlassTokens.inkPrimary, fontSize: 10, fontWeight: FontWeight.bold)),
+                            icon: const Icon(Icons.group_add_rounded, size: 13, color: Color(0xFF334155)),
+                            label: const Text('+ Team', style: TextStyle(color: Color(0xFF334155), fontSize: 11, fontWeight: FontWeight.w700)),
                             style: OutlinedButton.styleFrom(
-                              side: const BorderSide(color: GlassTokens.inkMuted),
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              backgroundColor: const Color(0xFFF8FAFC),
+                              side: const BorderSide(color: Color(0xFFCBD5E1)),
+                              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
                           ),
                         ],
