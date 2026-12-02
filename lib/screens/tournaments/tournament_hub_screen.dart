@@ -3518,7 +3518,6 @@ class _QualificationScenariosSectionState extends State<_QualificationScenariosS
   late final TextEditingController _oversCtrl;
   late final TextEditingController _runsCtrl;
   bool _showCalculator = true;
-  int? _qualifySpots;
 
   @override
   void initState() {
@@ -3539,8 +3538,7 @@ class _QualificationScenariosSectionState extends State<_QualificationScenariosS
   @override
   Widget build(BuildContext context) {
     final tournTeamsCount = widget.db.teams.where((t) => t.tournamentId == widget.tournament.id).length;
-    final defaultSpots = tournTeamsCount <= 5 ? 2 : 4;
-    final activeSpots = _qualifySpots ?? defaultSpots;
+    final activeSpots = tournTeamsCount <= 5 ? 2 : 4;
     final scenarios = widget.db.getTournamentQualificationScenarios(
       widget.tournament.id,
       qualifySpots: activeSpots,
@@ -3605,77 +3603,20 @@ class _QualificationScenariosSectionState extends State<_QualificationScenariosS
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 10,
-              runSpacing: 8,
+            Row(
               children: [
-                const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.analytics_outlined, color: Color(0xFF1D4ED8), size: 18),
-                    SizedBox(width: 6),
-                    Text(
-                      'QUALIFICATION & NRR SCENARIOS',
-                      style: TextStyle(
-                        color: Color(0xFF0F172A),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
-                      ),
+                const Icon(Icons.analytics_outlined, color: Color(0xFF1D4ED8), size: 18),
+                const SizedBox(width: 6),
+                const Expanded(
+                  child: Text(
+                    'QUALIFICATION & NRR SCENARIOS',
+                    style: TextStyle(
+                      color: Color(0xFF0F172A),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.5,
                     ),
-                  ],
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text(
-                      'Qualify:',
-                      style: TextStyle(color: Color(0xFF64748B), fontSize: 11.5, fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(width: 6),
-                    ChoiceChip(
-                      label: Text(
-                        'Top 2',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: activeSpots == 2 ? Colors.white : const Color(0xFF0F172A),
-                        ),
-                      ),
-                      selected: activeSpots == 2,
-                      showCheckmark: false,
-                      selectedColor: const Color(0xFF1D4ED8),
-                      backgroundColor: const Color(0xFFF8FAFC),
-                      side: BorderSide(
-                        color: activeSpots == 2 ? const Color(0xFF1D4ED8) : const Color(0xFFCBD5E1),
-                      ),
-                      visualDensity: VisualDensity.compact,
-                      onSelected: (_) => setState(() => _qualifySpots = 2),
-                    ),
-                    if (tournTeamsCount >= 4) ...[
-                      const SizedBox(width: 4),
-                      ChoiceChip(
-                        label: Text(
-                          'Top 4',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: activeSpots == 4 ? Colors.white : const Color(0xFF0F172A),
-                          ),
-                        ),
-                        selected: activeSpots == 4,
-                        showCheckmark: false,
-                        selectedColor: const Color(0xFF1D4ED8),
-                        backgroundColor: const Color(0xFFF8FAFC),
-                        side: BorderSide(
-                          color: activeSpots == 4 ? const Color(0xFF1D4ED8) : const Color(0xFFCBD5E1),
-                        ),
-                        visualDensity: VisualDensity.compact,
-                        onSelected: (_) => setState(() => _qualifySpots = 4),
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
                 InkWell(
                   onTap: () => setState(() => _showCalculator = !_showCalculator),
