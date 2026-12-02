@@ -1801,37 +1801,39 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     return Column(
       children: [
         // Teams Header Strip with Join (OTP) & Add Team Action
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          color: GlassTokens.bgLightBlue,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Row(
             children: [
               Expanded(
                 child: Text(
                   'Tournament Teams (${tournTeams.length})',
-                  style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13, fontWeight: FontWeight.bold),
+                  style: const TextStyle(color: Color(0xFF0F172A), fontSize: 14, fontWeight: FontWeight.w900),
                 ),
               ),
               OutlinedButton.icon(
                 onPressed: () => _showJoinTeamWithOtpDialog(context, db, tourn),
-                icon: const Icon(Icons.mark_email_read_outlined, size: 13, color: Color(0xFF047857)),
-                label: const Text('Join Team (OTP)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF047857))),
+                icon: const Icon(Icons.mark_email_read_outlined, size: 14, color: Color(0xFF047857)),
+                label: const Text('Join Team (OTP)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF047857))),
                 style: OutlinedButton.styleFrom(
-                  backgroundColor: const Color(0xFFECFDF5),
+                  backgroundColor: Colors.white,
                   side: const BorderSide(color: Color(0xFFA7F3D0)),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
               ),
               if (canScore) ...[
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 ElevatedButton.icon(
                   onPressed: () => _showAddTeamDialog(context, db, tourn),
-                  icon: const Icon(Icons.add, size: 13),
-                  label: const Text('+ Add Team', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  icon: const Icon(Icons.add_rounded, size: 16),
+                  label: const Text('Add Team', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF009270),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                 ),
               ],
@@ -1839,126 +1841,189 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
           ),
         ),
 
-        // Teams Grid with Edit/Delete & Squad Management
+        // Responsive Natural-Height Team Cards (3 cols desktop, 2 cols tablet, 1 col mobile)
         Expanded(
-          child: GridView.builder(
-            padding: const EdgeInsets.all(12),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: 0.88,
-            ),
-            itemCount: tournTeams.length,
-            itemBuilder: (ctx, index) {
-              final t = tournTeams[index];
-              final squad = db.players.where((p) => p.teamId == t.id).toList();
-              final isReady = squad.length >= 2 && !squad.any((p) => p.fullName.trim().isEmpty || p.mobileNumber.trim().isEmpty);
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final double w = constraints.maxWidth;
+              final int cols = w >= 980 ? 3 : (w >= 640 ? 2 : 1);
+              const double gap = 14;
+              final double cardW = (w - 32 - gap * (cols - 1)) / cols;
 
-              return Card(
-                color: GlassTokens.bgLightBlue,
-                elevation: 2,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(color: t.primaryColor.withValues(alpha: 0.6), width: 1.5),
-                ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () => _showTeamSquadSheet(context, db, t, squad),
-                  child: Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        // Card Top Row: Avatar & Edit/Delete Actions
-                        Row(
-                          children: [
-                            _buildTeamLogoBadge(t, size: 34),
-                            const Spacer(),
-                            if (canScore) ...[
-                              InkWell(
-                                onTap: () => _showEditTeamDialog(context, db, t),
-                                borderRadius: BorderRadius.circular(6),
-                                child: Container(
-                                  padding: const EdgeInsets.all(4),
-                                  decoration: BoxDecoration(
-                                    color: Color(0xFFD97706).withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(6),
+              return SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
+                child: Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: tournTeams.map((t) {
+                    final squad = db.players.where((p) => p.teamId == t.id).toList();
+                    final isReady = squad.length >= 2 &&
+                        !squad.any((p) => p.fullName.trim().isEmpty || p.mobileNumber.trim().isEmpty);
+
+                    return SizedBox(
+                      width: cardW,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () => _showTeamSquadSheet(context, db, t, squad),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // Top Row: Team Logo, Name, Short Name, Edit/Delete
+                                Row(
+                                  children: [
+                                    _buildTeamLogoBadge(t, size: 42),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            t.name,
+                                            style: const TextStyle(
+                                              color: Color(0xFF0F172A),
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w900,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFF1F5F9),
+                                              borderRadius: BorderRadius.circular(6),
+                                            ),
+                                            child: Text(
+                                              t.shortName,
+                                              style: const TextStyle(
+                                                color: Color(0xFF475569),
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (canScore) ...[
+                                      IconButton(
+                                        onPressed: () => _showEditTeamDialog(context, db, t),
+                                        icon: const Icon(Icons.edit_outlined, size: 17, color: Color(0xFFD97706)),
+                                        tooltip: 'Edit Team',
+                                        constraints: const BoxConstraints(),
+                                        padding: const EdgeInsets.all(6),
+                                      ),
+                                      IconButton(
+                                        onPressed: () => _confirmDeleteTeam(context, db, t),
+                                        icon: const Icon(Icons.delete_outline_rounded, size: 17, color: Color(0xFFEF4444)),
+                                        tooltip: 'Delete Team',
+                                        constraints: const BoxConstraints(),
+                                        padding: const EdgeInsets.all(6),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+
+                                // Squad Preview Chips
+                                if (squad.isEmpty)
+                                  const Text(
+                                    'No players in squad yet',
+                                    style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12, fontWeight: FontWeight.w600),
+                                  )
+                                else
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: [
+                                      ...squad.take(4).map((p) => Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFF8FAFC),
+                                              borderRadius: BorderRadius.circular(8),
+                                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                                            ),
+                                            child: Text(
+                                              p.fullName,
+                                              style: const TextStyle(color: Color(0xFF334155), fontSize: 11, fontWeight: FontWeight.w700),
+                                            ),
+                                          )),
+                                      if (squad.length > 4)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFEFF6FF),
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          child: Text(
+                                            '+${squad.length - 4} more',
+                                            style: const TextStyle(color: Color(0xFF1D4ED8), fontSize: 11, fontWeight: FontWeight.w800),
+                                          ),
+                                        ),
+                                    ],
                                   ),
-                                  child: const Icon(Icons.edit, size: 13, color: Color(0xFFD97706)),
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              InkWell(
-                                onTap: () => _confirmDeleteTeam(context, db, t),
-                                borderRadius: BorderRadius.circular(6),
-                                child: Container(
-                                  padding: const EdgeInsets.all(4),
-                                  decoration: BoxDecoration(
-                                    color: Colors.redAccent.withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: const Icon(Icons.delete_outline, size: 13, color: Colors.redAccent),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
+                                const SizedBox(height: 14),
 
-                        // Center: Team Name & Short Name
-                        Column(
-                          children: [
-                            Text(
-                              t.name,
-                              style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13, fontWeight: FontWeight.bold),
-                              textAlign: TextAlign.center,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              t.shortName,
-                              style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 11),
-                            ),
-                          ],
-                        ),
-
-                        // Bottom: Squad Status Badge & Action Prompt
-                        Column(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: isReady
-                                    ? const Color(0xFF009270).withValues(alpha: 0.2)
-                                    : Colors.amber.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                  color: isReady ? const Color(0xFF34D399) : Colors.amber,
-                                  width: 0.8,
+                                // Bottom Row: Squad Status + View Squad CTA
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: isReady ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        isReady ? '${squad.length} Players Ready' : '${squad.length} Players (Need Phone)',
+                                        style: TextStyle(
+                                          color: isReady ? const Color(0xFF166534) : const Color(0xFFB45309),
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          canScore ? 'Manage Squad' : 'View Squad',
+                                          style: const TextStyle(
+                                            color: Color(0xFF009270),
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 3),
+                                        const Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xFF009270)),
+                                      ],
+                                    ),
+                                  ],
                                 ),
-                              ),
-                              child: Text(
-                                isReady ? 'Squad: ${squad.length} Players' : '⚠️ ${squad.length} Players (Need Phone)',
-                                style: TextStyle(
-                                  color: isReady ? const Color(0xFF34D399) : Color(0xFFD97706),
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                              ],
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              canScore ? 'Tap to View / Edit Squad' : 'Tap to View Public Squad',
-                              style: const TextStyle(color: GlassTokens.inkMuted, fontSize: 9),
-                            ),
-                          ],
+                          ),
                         ),
-                      ],
-                    ),
-                  ),
+                      ),
+                    );
+                  }).toList(),
                 ),
               );
             },

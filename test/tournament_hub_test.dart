@@ -672,7 +672,7 @@ void main() {
       expect(inn1.currentNonStrikerId, equals(p3.id));
     });
 
-    test('Tied match sets winnerId to tie, awards 1 point each, and allows creator-only Super Over or Draw', () {
+    test('Tied match sets winnerId to tie, awards 1 point each, and allows creator-only Super Over or Draw', () async {
       final db = MockDatabase(loadDemoSeed: false);
       db.registerUser(
         fullName: 'Creator',
@@ -744,6 +744,7 @@ void main() {
       expect(m.winnerId, equals('tie'));
 
       // Non-creator cannot start Super Over or divide points
+      await Future<void>.delayed(const Duration(milliseconds: 5));
       db.registerUser(
         fullName: 'Other',
         email: 'other@test.com',
