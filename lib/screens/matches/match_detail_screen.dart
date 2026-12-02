@@ -299,8 +299,9 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
           const SizedBox(width: 4),
         ],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(44),
+          preferredSize: const Size.fromHeight(54),
           child: Container(
+            width: double.infinity,
             decoration: const BoxDecoration(
               color: Colors.white,
               border: Border(
@@ -308,32 +309,49 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
                 bottom: BorderSide(color: _border),
               ),
             ),
-            child: TabBar(
-              controller: _tabController,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              indicatorColor: _emerald,
-              indicatorWeight: 3,
-              labelColor: _emeraldDark,
-              unselectedLabelColor: _inkMuted,
-              labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-              tabs: const [
-                Tab(text: 'Overview'),
-                Tab(text: 'Scorecard'),
-                Tab(text: 'Commentary'),
-                Tab(text: 'Analysis'),
-                Tab(text: 'Heroes'),
-                Tab(text: 'MVP'),
-                Tab(text: 'Teams'),
-                Tab(text: 'Info'),
-              ],
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1180),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  child: TabBar(
+                    controller: _tabController,
+                    isScrollable: true,
+                    tabAlignment: TabAlignment.start,
+                    indicator: BoxDecoration(
+                      color: const Color(0xFF009270),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    dividerColor: Colors.transparent,
+                    labelColor: Colors.white,
+                    unselectedLabelColor: const Color(0xFF475569),
+                    labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+                    unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 16),
+                    tabs: const [
+                      Tab(height: 36, text: 'Overview'),
+                      Tab(height: 36, text: 'Scorecard'),
+                      Tab(height: 36, text: 'Commentary'),
+                      Tab(height: 36, text: 'Analysis'),
+                      Tab(height: 36, text: 'Heroes'),
+                      Tab(height: 36, text: 'MVP'),
+                      Tab(height: 36, text: 'Teams'),
+                      Tab(height: 36, text: 'Info'),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
         ),
       ),
       body: Column(
         children: [
-          _buildSyncStatusBar(db),
+          _buildSyncStatusBar(
+            db,
+            isLive: match.status == MatchStatus.live || match.status == MatchStatus.inningsBreak,
+          ),
           Expanded(
             child: Center(
               child: ConstrainedBox(
@@ -504,18 +522,25 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
     );
   }
 
-  Widget _buildSyncStatusBar(MockDatabase db) {
+  Widget _buildSyncStatusBar(MockDatabase db, {required bool isLive}) {
     final hasError = FirestoreDatabaseService.hasConnectionError;
+    if (!isLive && !hasError) return const SizedBox.shrink();
     final lastTime = FirestoreDatabaseService.lastCloudSyncTime;
     final timeStr = lastTime != null ? DateFormat('h:mm:ss a').format(lastTime) : 'Syncing...';
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      color: hasError ? const Color(0xFFFEF2F2) : const Color(0xFFECFDF5),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1180),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1180),
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            color: hasError ? const Color(0xFFFEF2F2) : const Color(0xFFECFDF5),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: hasError ? const Color(0xFFFECACA) : const Color(0xFFA7F3D0),
+            ),
+          ),
           child: Row(
             children: [
               Icon(
@@ -530,8 +555,8 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
                       ? 'Live connection interrupted • Tap Retry to reconnect'
                       : 'Real-time updates active • Last updated $timeStr',
                   style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
                     color: hasError ? _liveRed : _emeraldDark,
                   ),
                   overflow: TextOverflow.ellipsis,
