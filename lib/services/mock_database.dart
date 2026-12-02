@@ -7869,9 +7869,13 @@ class MockDatabase extends ChangeNotifier {
             headline = 'In Top $qualifyCount (${st.points} pts) — ${r.rem} match${r.rem == 1 ? '' : 'es'} left to seal spot';
           } else {
             status = QualificationStatus.inContention;
-            headline = winsNeeded <= 1 && maxPts == cutoffPoints
-                ? 'Must win final match & beat ${cutoffStanding.teamShortName} NRR (${cutoffNrr >= 0 ? '+' : ''}${cutoffNrr.toStringAsFixed(3)})'
-                : 'Needs $winsNeeded win${winsNeeded == 1 ? '' : 's'} from ${r.rem} match${r.rem == 1 ? '' : 'es'} (max $maxPts pts)';
+            if (winsNeeded == 0) {
+              headline = 'Tied on $cutoffPoints pts — win next match to overtake ${cutoffStanding.teamShortName}';
+            } else {
+              headline = winsNeeded == 1 && maxPts == cutoffPoints
+                  ? 'Must win final match & beat ${cutoffStanding.teamShortName} NRR (${cutoffNrr >= 0 ? '+' : ''}${cutoffNrr.toStringAsFixed(3)})'
+                  : 'Needs $winsNeeded win${winsNeeded == 1 ? '' : 's'} from ${r.rem} match${r.rem == 1 ? '' : 'es'} (max $maxPts pts)';
+            }
           }
           scenarios.add(
             TeamQualificationScenario(
