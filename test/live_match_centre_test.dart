@@ -165,5 +165,70 @@ void main() {
       final gUser = db.signInWithGoogle(email: 'google.persist@gmail.com', displayName: 'Google Persist');
       expect(gUser.isProfileComplete, isTrue);
     });
+
+    testWidgets('MatchDetailScreen renders Analysis (Manhattan), Heroes, and MVP tabs', (tester) async {
+      final db = MockDatabase(loadDemoSeed: false);
+      final pA1 = db.registerPermanentPlayer(fullName: 'Sankalpa', mobileNumber: '9100000101', role: PlayerRole.allRounder);
+      final pA2 = db.registerPermanentPlayer(fullName: 'Nizam', mobileNumber: '9100000102', role: PlayerRole.batsman);
+      final pB1 = db.registerPermanentPlayer(fullName: 'Biswajit', mobileNumber: '9100000103', role: PlayerRole.bowler);
+      final pB2 = db.registerPermanentPlayer(fullName: 'Pronob', mobileNumber: '9100000104', role: PlayerRole.allRounder);
+
+      final match = db.createDirectMatch(
+        matchName: 'Heroes Match',
+        teamAName: 'J&J',
+        teamBName: 'TRINATH XI',
+        overs: 5,
+        venue: 'Kolkata',
+        playingXIA: [pA1.id, pA2.id],
+        playingXIB: [pB1.id, pB2.id],
+        strikerId: pA1.id,
+        nonStrikerId: pA2.id,
+        bowlerId: pB1.id,
+      );
+      final inn1 = db.inningsList.firstWhere((i) => i.matchId == match.id && i.inningsNumber == 1);
+      db.recordDelivery(inningsId: inn1.id, runsBatter: 6);
+      db.recordDelivery(inningsId: inn1.id, runsBatter: 4);
+      db.recordDelivery(
+        inningsId: inn1.id,
+        runsBatter: 0,
+        isWicket: true,
+        dismissalType: DismissalType.caught,
+        dismissedPlayerId: pA1.id,
+        fielderId: pB2.id,
+        nextBatterId: pA2.id,
+      );
+      db.endInningsEarly(inn1.id);
+      final inn2 = db.inningsList.firstWhere((i) => i.matchId == match.id && i.inningsNumber == 2);
+      db.endInningsEarly(inn2.id);
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<MockDatabase>.value(
+          value: db,
+          child: MaterialApp(home: MatchDetailScreen(matchId: match.id)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Analysis tab -> Manhattan chart
+      await tester.tap(find.text('Analysis'));
+      await tester.pumpAndSettle();
+      expect(find.text('Manhattan'), findsOneWidget);
+      expect(find.text('Both Teams'), findsOneWidget);
+
+      // Heroes tab -> POTM, Best Batter, Best Bowler
+      await tester.tap(find.text('Heroes'));
+      await tester.pumpAndSettle();
+      expect(find.text('PLAYER OF THE MATCH'), findsOneWidget);
+      expect(find.text('BEST BATTER'), findsOneWidget);
+      expect(find.text('BEST BOWLER'), findsOneWidget);
+
+      // MVP tab -> MVP leaderboard
+      await tester.tap(find.text('MVP'));
+      await tester.pumpAndSettle();
+      expect(find.text('MVP (Most Valuable Player)'), findsOneWidget);
+      expect(find.text('Batting'), findsWidgets);
+      expect(find.text('Bowling'), findsWidgets);
+      expect(find.text('Fielding'), findsWidgets);
+    });
   });
 }

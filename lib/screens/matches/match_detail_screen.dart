@@ -42,7 +42,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 5, vsync: this);
+    _tabController = TabController(length: 8, vsync: this);
   }
 
   @override
@@ -321,6 +321,9 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
                 Tab(text: 'Overview'),
                 Tab(text: 'Scorecard'),
                 Tab(text: 'Commentary'),
+                Tab(text: 'Analysis'),
+                Tab(text: 'Heroes'),
+                Tab(text: 'MVP'),
                 Tab(text: 'Teams'),
                 Tab(text: 'Info'),
               ],
@@ -366,6 +369,28 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
                       match,
                       currentInnings,
                       deliveries,
+                    ),
+                    _buildAnalysisTab(
+                      context,
+                      db,
+                      match,
+                      teamA,
+                      teamB,
+                      inn1,
+                      inn2,
+                      deliveries,
+                    ),
+                    _buildHeroesTab(
+                      context,
+                      db,
+                      match,
+                      teamA,
+                      teamB,
+                    ),
+                    _buildMvpTab(
+                      context,
+                      db,
+                      match,
                     ),
                     _buildTeamsTab(context, db, match, teamA, teamB),
                     _buildInfoTab(context, db, match, tournament, teamA, teamB),
@@ -2247,6 +2272,334 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
     }
   }
 
+  Widget _buildAnalysisTab(
+    BuildContext context,
+    MockDatabase db,
+    MatchModel match,
+    Team teamA,
+    Team teamB,
+    Innings? inn1,
+    Innings? inn2,
+    List<Delivery> deliveries,
+  ) {
+    final inn1Team = inn1 != null ? (db.getTeam(inn1.battingTeamId) ?? teamA) : teamA;
+    final inn2Team = inn2 != null
+        ? (db.getTeam(inn2.battingTeamId) ?? teamB)
+        : (inn1Team.id == teamA.id ? teamB : teamA);
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        _ManhattanChartCard(
+          match: match,
+          inn1: inn1,
+          inn2: inn2,
+          inn1Team: inn1Team,
+          inn2Team: inn2Team,
+          deliveries: deliveries,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHeroesTab(
+    BuildContext context,
+    MockDatabase db,
+    MatchModel match,
+    Team teamA,
+    Team teamB,
+  ) {
+    final mvpEntries = db.getMatchPlayerPoints(match.id);
+    final matchBatCards = db.battingScorecards.where((b) => b.matchId == match.id).toList();
+    final matchBowlCards = db.bowlingScorecards.where((b) => b.matchId == match.id).toList();
+
+    // Helper to build Batting + Bowling stat lines for any playerId
+    String? battingLineFor(String playerId) {
+      final cards = matchBatCards.where((c) => c.playerId == playerId).toList();
+      if (cards.isEmpty) return null;
+      final runs = cards.fold<int>(0, (s, c) => s + c.runs);
+      final balls = cards.fold<int>(0, (s, c) => s + c.balls);
+      final fours = cards.fold<int>(0, (s, c) => s + c.fours);
+      final sixes = cards.fold<int>(0, (s, c) => s + c.sixes);
+      final sr = balls > 0 ? (runs * 100.0 / balls) : 0.0;
+      return '$runs R  $balls B  $fours (4S)  $sixes (6S)  ${sr.toStringAsFixed(2)} (SR)';
+    }
+
+    String? bowlingLineFor(String playerId) {
+      final cards = matchBowlCards.where((c) => c.playerId == playerId).toList();
+      if (cards.isEmpty) return null;
+      final balls = cards.fold<int>(0, (s, c) => s + c.legalBalls);
+      final maidens = cards.fold<int>(0, (s, c) => s + c.maidens);
+      final runs = cards.fold<int>(0, (s, c) => s + c.runsConceded);
+      final wickets = cards.fold<int>(0, (s, c) => s + c.wickets);
+      final ovStr = '${balls ~/ 6}.${balls % 6}';
+      final eco = balls > 0 ? (runs / (balls / 6.0)) : 0.0;
+      return '$ovStr Ov.  $maidens M  $runs R  $wickets W  ${eco.toStringAsFixed(2)} ECO.';
+    }
+
+    // 1. Player of the Match
+    MatchPlayerPointsEntry? potmEntry;
+    if ((match.playerOfTheMatchId ?? '').isNotEmpty) {
+      potmEntry = mvpEntries.where((e) => e.playerId == match.playerOfTheMatchId).firstOrNull;
+    }
+    potmEntry ??= mvpEntries.where((e) => e.isWinningTeam).firstOrNull ?? mvpEntries.firstOrNull;
+
+    // 2. Best Batter
+    BattingScorecard? bestBatterCard;
+    if (matchBatCards.isNotEmpty) {
+      final sortedBat = List<BattingScorecard>.from(matchBatCards)
+        ..sort((a, b) {
+          final rCmp = b.runs.compareTo(a.runs);
+          if (rCmp != 0) return rCmp;
+          return b.strikeRate.compareTo(a.strikeRate);
+        });
+      bestBatterCard = sortedBat.first;
+    }
+
+    // 3. Best Bowler
+    BowlingScorecard? bestBowlerCard;
+    if (matchBowlCards.isNotEmpty) {
+      final sortedBowl = List<BowlingScorecard>.from(matchBowlCards)
+        ..sort((a, b) {
+          final wCmp = b.wickets.compareTo(a.wickets);
+          if (wCmp != 0) return wCmp;
+          final rCmp = a.runsConceded.compareTo(b.runsConceded);
+          if (rCmp != 0) return rCmp;
+          return a.economy.compareTo(b.economy);
+        });
+      bestBowlerCard = sortedBowl.first;
+    }
+
+    if (potmEntry == null && bestBatterCard == null && bestBowlerCard == null) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(32),
+          child: Text(
+            'Match heroes will appear once batting and bowling stats are recorded.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: _inkMuted, fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+        ),
+      );
+    }
+
+    String teamNameForPlayer(String playerId, {String? fallbackInningsId}) {
+      final p = db.players.where((x) => x.id == playerId).firstOrNull;
+      if (p?.teamId != null) {
+        final t = db.getTeam(p!.teamId);
+        if (t != null) return t.name;
+      }
+      if (fallbackInningsId != null) {
+        final inn = db.inningsList.where((i) => i.id == fallbackInningsId).firstOrNull;
+        if (inn != null) {
+          final t = db.getTeam(inn.battingTeamId);
+          if (t != null) return t.name;
+        }
+      }
+      return teamA.name;
+    }
+
+    String? photoForPlayer(String playerId) {
+      return db.players.where((x) => x.id == playerId).firstOrNull?.photoUrl;
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (potmEntry != null)
+          _HeroAwardCard(
+            title: 'PLAYER OF THE MATCH',
+            playerName: potmEntry.playerName,
+            teamName: db.getTeam(potmEntry.teamId)?.name ?? potmEntry.teamShortName,
+            photoUrl: photoForPlayer(potmEntry.playerId),
+            battingStats: battingLineFor(potmEntry.playerId),
+            bowlingStats: bowlingLineFor(potmEntry.playerId),
+            backgroundColor: const Color(0xFFE51923),
+          ),
+        if (bestBatterCard != null) ...[
+          const SizedBox(height: 14),
+          _HeroAwardCard(
+            title: 'BEST BATTER',
+            playerName: bestBatterCard.playerName,
+            teamName: teamNameForPlayer(bestBatterCard.playerId, fallbackInningsId: bestBatterCard.inningsId),
+            photoUrl: photoForPlayer(bestBatterCard.playerId),
+            battingStats: battingLineFor(bestBatterCard.playerId),
+            bowlingStats: null,
+            backgroundColor: const Color(0xFF009088),
+          ),
+        ],
+        if (bestBowlerCard != null) ...[
+          const SizedBox(height: 14),
+          _HeroAwardCard(
+            title: 'BEST BOWLER',
+            playerName: bestBowlerCard.playerName,
+            teamName: teamNameForPlayer(bestBowlerCard.playerId),
+            photoUrl: photoForPlayer(bestBowlerCard.playerId),
+            battingStats: null,
+            bowlingStats: bowlingLineFor(bestBowlerCard.playerId),
+            backgroundColor: const Color(0xFFF59E0B),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildMvpTab(
+    BuildContext context,
+    MockDatabase db,
+    MatchModel match,
+  ) {
+    final entries = db.getMatchPlayerPoints(match.id);
+    if (entries.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(32),
+          child: Text(
+            'MVP rankings will appear once players score runs, take wickets, or complete catches.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: _inkMuted, fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(bottom: 12),
+          child: Text(
+            'MVP (Most Valuable Player)',
+            style: TextStyle(
+              color: _inkPrimary,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: _border),
+          ),
+          child: Column(
+            children: entries.asMap().entries.map((item) {
+              final rank = item.key + 1;
+              final e = item.value;
+              final photoUrl = db.players.where((p) => p.id == e.playerId).firstOrNull?.photoUrl;
+              final isLast = item.key == entries.length - 1;
+
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  border: isLast ? null : Border(bottom: BorderSide(color: _border)),
+                ),
+                child: Row(
+                  children: [
+                    _PlayerPhotoBox(photoUrl: photoUrl, size: 46, borderRadius: 6),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          RichText(
+                            text: TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: e.playerName,
+                                  style: const TextStyle(
+                                    color: _inkPrimary,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text: ' (${e.teamShortName})',
+                                  style: const TextStyle(
+                                    color: _inkMuted,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 5),
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 6,
+                            runSpacing: 2,
+                            children: [
+                              _mvpStatChip('Batting', e.battingPoints),
+                              const Text('+', style: TextStyle(color: _inkMuted, fontSize: 12, fontWeight: FontWeight.w700)),
+                              _mvpStatChip('Bowling', e.bowlingPoints),
+                              const Text('+', style: TextStyle(color: _inkMuted, fontSize: 12, fontWeight: FontWeight.w700)),
+                              _mvpStatChip('Fielding', e.fieldingPoints),
+                              const Text('=', style: TextStyle(color: _inkMuted, fontSize: 12, fontWeight: FontWeight.w700)),
+                              _mvpStatChip('Total', e.totalPoints, isTotal: true),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF9C3),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: const Color(0xFFFACC15), width: 1.5),
+                      ),
+                      child: Center(
+                        child: Text(
+                          '$rank',
+                          style: const TextStyle(
+                            color: Color(0xFFB45309),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _mvpStatChip(String label, double value, {bool isTotal = false}) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: _inkMuted,
+            fontSize: 10.5,
+            fontWeight: isTotal ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+        Text(
+          value.toStringAsFixed(3),
+          style: TextStyle(
+            color: _inkPrimary,
+            fontSize: 12,
+            fontWeight: isTotal ? FontWeight.w900 : FontWeight.w700,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
+  }
+
   static const TextStyle _tableHeaderStyle = TextStyle(
     color: _inkMuted,
     fontSize: 11,
@@ -2593,4 +2946,535 @@ _DeliveryStyle _deliveryVisual(Delivery d) {
     fg: const Color(0xFF065F46),
     border: const Color(0xFFA7F3D0),
   );
+}
+
+class _OverManhattanStat {
+  final int overNumber; // 1-based
+  int runs = 0;
+  int wickets = 0;
+  _OverManhattanStat(this.overNumber);
+}
+
+class _ManhattanChartCard extends StatefulWidget {
+  final MatchModel match;
+  final Innings? inn1;
+  final Innings? inn2;
+  final Team inn1Team;
+  final Team inn2Team;
+  final List<Delivery> deliveries;
+
+  const _ManhattanChartCard({
+    required this.match,
+    required this.inn1,
+    required this.inn2,
+    required this.inn1Team,
+    required this.inn2Team,
+    required this.deliveries,
+  });
+
+  @override
+  State<_ManhattanChartCard> createState() => _ManhattanChartCardState();
+}
+
+class _ManhattanChartCardState extends State<_ManhattanChartCard> {
+  String _filter = 'both'; // 'both', 'inn1', 'inn2'
+
+  static const Color _team1Color = Color(0xFF1D8FE1);
+  static const Color _team2Color = Color(0xFFE67337);
+  static const Color _wicketBadgeColor = Color(0xFF7F1D1D);
+
+  Map<int, _OverManhattanStat> _aggregateInnings(Innings? inn) {
+    final Map<int, _OverManhattanStat> map = {};
+    if (inn == null) return map;
+    for (final d in widget.deliveries) {
+      if (d.inningsId != inn.id || d.isUndone) continue;
+      final ov = d.overNumber + 1;
+      final stat = map.putIfAbsent(ov, () => _OverManhattanStat(ov));
+      stat.runs += d.totalRuns;
+      if (d.isWicket) stat.wickets += 1;
+    }
+    return map;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final inn1Stats = _aggregateInnings(widget.inn1);
+    final inn2Stats = _aggregateInnings(widget.inn2);
+
+    int maxOver = 0;
+    for (final k in inn1Stats.keys) {
+      if (k > maxOver) maxOver = k;
+    }
+    for (final k in inn2Stats.keys) {
+      if (k > maxOver) maxOver = k;
+    }
+
+    if (maxOver == 0) {
+      return Container(
+        padding: const EdgeInsets.all(28),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: const Center(
+          child: Text(
+            'Manhattan over-by-over chart will appear once balls are bowled.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Color(0xFF64748B), fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+        ),
+      );
+    }
+
+    int maxRuns = 0;
+    if (_filter != 'inn2') {
+      for (final s in inn1Stats.values) {
+        if (s.runs > maxRuns) maxRuns = s.runs;
+      }
+    }
+    if (_filter != 'inn1') {
+      for (final s in inn2Stats.values) {
+        if (s.runs > maxRuns) maxRuns = s.runs;
+      }
+    }
+    final int yMax = (((maxRuns + 5) / 5).ceil() * 5).clamp(15, 60);
+    final int step = yMax <= 20 ? 5 : (yMax <= 35 ? 5 : 10);
+    final List<int> yTicks = [for (int y = 0; y <= yMax; y += step) y];
+    const double chartHeight = 230.0;
+
+    final showTeam1 = _filter == 'both' || _filter == 'inn1';
+    final showTeam2 = (_filter == 'both' || _filter == 'inn2') && widget.inn2 != null;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header + Team Filter Dropdown
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Manhattan',
+                  style: TextStyle(
+                    color: Color(0xFF1E293B),
+                    fontSize: 19,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: _filter,
+                    isDense: true,
+                    style: const TextStyle(
+                      color: Color(0xFF0F172A),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    items: [
+                      const DropdownMenuItem(value: 'both', child: Text('Both Teams')),
+                      DropdownMenuItem(value: 'inn1', child: Text(widget.inn1Team.shortName)),
+                      if (widget.inn2 != null)
+                        DropdownMenuItem(value: 'inn2', child: Text(widget.inn2Team.shortName)),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _filter = v);
+                    },
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Legend
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (showTeam1) ...[
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: const BoxDecoration(color: _team1Color, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  widget.inn1Team.shortName,
+                  style: const TextStyle(color: Color(0xFF475569), fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ],
+              if (showTeam1 && showTeam2) const SizedBox(width: 18),
+              if (showTeam2) ...[
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: const BoxDecoration(color: _team2Color, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  widget.inn2Team.shortName,
+                  style: const TextStyle(color: Color(0xFF475569), fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // Chart Body
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              // Y-Axis label + ticks
+              Padding(
+                padding: const EdgeInsets.only(bottom: 24, right: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    const RotatedBox(
+                      quarterTurns: 3,
+                      child: Text(
+                        'RUNS',
+                        style: TextStyle(color: Color(0xFF64748B), fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.8),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    SizedBox(
+                      height: chartHeight,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: yTicks.reversed
+                            .map((y) => Text(
+                                  '$y',
+                                  style: const TextStyle(color: Color(0xFF64748B), fontSize: 10.5, fontWeight: FontWeight.w600),
+                                ))
+                            .toList(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Bars Area
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        height: chartHeight,
+                        decoration: const BoxDecoration(
+                          border: Border(
+                            left: BorderSide(color: Color(0xFFCBD5E1)),
+                            bottom: BorderSide(color: Color(0xFFCBD5E1)),
+                          ),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: List.generate(maxOver, (idx) {
+                            final ov = idx + 1;
+                            final s1 = inn1Stats[ov];
+                            final s2 = inn2Stats[ov];
+                            final barW = (showTeam1 && showTeam2) ? 20.0 : 28.0;
+
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  if (showTeam1)
+                                    _buildManhattanBar(
+                                      runs: s1?.runs ?? 0,
+                                      wickets: s1?.wickets ?? 0,
+                                      yMax: yMax,
+                                      chartHeight: chartHeight,
+                                      barWidth: barW,
+                                      color: _team1Color,
+                                      hasData: s1 != null,
+                                    ),
+                                  if (showTeam1 && showTeam2) const SizedBox(width: 3),
+                                  if (showTeam2)
+                                    _buildManhattanBar(
+                                      runs: s2?.runs ?? 0,
+                                      wickets: s2?.wickets ?? 0,
+                                      yMax: yMax,
+                                      chartHeight: chartHeight,
+                                      barWidth: barW,
+                                      color: _team2Color,
+                                      hasData: s2 != null,
+                                    ),
+                                ],
+                              ),
+                            );
+                          }),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: List.generate(maxOver, (idx) {
+                          final ov = idx + 1;
+                          final colW = (showTeam1 && showTeam2) ? 43.0 : 28.0;
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: SizedBox(
+                              width: colW,
+                              child: Text(
+                                '$ov',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: Color(0xFF475569), fontSize: 11, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildManhattanBar({
+    required int runs,
+    required int wickets,
+    required int yMax,
+    required double chartHeight,
+    required double barWidth,
+    required Color color,
+    required bool hasData,
+  }) {
+    if (!hasData) {
+      return SizedBox(width: barWidth);
+    }
+    // Leave top room for stacked W badges (16px each)
+    final double usableHeight = chartHeight - 40;
+    final double barH = ((runs / yMax) * usableHeight).clamp(runs > 0 ? 14.0 : 2.0, usableHeight);
+
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        for (int w = 0; w < wickets; w++)
+          Container(
+            width: 16,
+            height: 16,
+            margin: const EdgeInsets.only(bottom: 2),
+            decoration: const BoxDecoration(
+              color: _wicketBadgeColor,
+              shape: BoxShape.circle,
+            ),
+            child: const Center(
+              child: Text(
+                'W',
+                style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900),
+              ),
+            ),
+          ),
+        Container(
+          width: barWidth,
+          height: barH,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+          ),
+          alignment: Alignment.center,
+          child: runs > 0
+              ? Text(
+                  '$runs',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                )
+              : null,
+        ),
+      ],
+    );
+  }
+}
+
+class _HeroAwardCard extends StatelessWidget {
+  final String title;
+  final String playerName;
+  final String teamName;
+  final String? photoUrl;
+  final String? battingStats;
+  final String? bowlingStats;
+  final Color backgroundColor;
+
+  const _HeroAwardCard({
+    required this.title,
+    required this.playerName,
+    required this.teamName,
+    required this.photoUrl,
+    required this.battingStats,
+    required this.bowlingStats,
+    required this.backgroundColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: backgroundColor.withValues(alpha: 0.25),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.6,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(height: 1, color: Colors.white.withValues(alpha: 0.3)),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      playerName,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      teamName,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.9),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (battingStats != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        'Batting',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        battingStats!,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                    if (bowlingStats != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        'Bowling',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        bowlingStats!,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              _PlayerPhotoBox(photoUrl: photoUrl, size: 98, borderRadius: 8),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PlayerPhotoBox extends StatelessWidget {
+  final String? photoUrl;
+  final double size;
+  final double borderRadius;
+
+  const _PlayerPhotoBox({
+    required this.photoUrl,
+    required this.size,
+    required this.borderRadius,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final clean = (photoUrl ?? '').trim();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(borderRadius),
+      child: Container(
+        width: size,
+        height: size,
+        color: const Color(0xFF1E293B),
+        child: clean.isNotEmpty
+            ? Image.network(
+                clean,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _fallback(),
+              )
+            : _fallback(),
+      ),
+    );
+  }
+
+  Widget _fallback() {
+    return Center(
+      child: Icon(
+        Icons.person_rounded,
+        size: size * 0.56,
+        color: Colors.white70,
+      ),
+    );
+  }
 }
