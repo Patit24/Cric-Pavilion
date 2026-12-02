@@ -200,57 +200,73 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
           const SizedBox(width: 12),
         ],
       ),
-      body: NestedScrollView(
-        headerSliverBuilder: (context, innerBoxIsScrolled) {
-          return [
-            SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // 1. Horizontal Tournament Switcher
-                  _buildTournamentSwitcher(db, activeTourn),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1160),
+          child: NestedScrollView(
+            headerSliverBuilder: (context, innerBoxIsScrolled) {
+              return [
+                SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // 1. Horizontal Tournament Switcher
+                      _buildTournamentSwitcher(db, activeTourn),
 
-                  // 2. Tournament Branding Banner & Stats Card
-                  _buildTournamentBanner(context, db, activeTourn, isCreator, isUnlocked, canScore),
+                      // 2. Tournament Branding Banner & Stats Card
+                      _buildTournamentBanner(context, db, activeTourn, isCreator, isUnlocked, canScore),
 
-                  // 3. 4 CricHeroes Sub-Tabs Bar
-                  Container(
-                    color: NeoGlassTheme.bgSurface,
-                    child: TabBar(
-                      controller: _tabController,
-                      indicatorColor: NeoGlassTheme.neonEmerald,
-                      indicatorWeight: 3,
-                      labelColor: NeoGlassTheme.neonEmerald,
-                      unselectedLabelColor: GlassTokens.inkSecondary,
-                      labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                      tabs: const [
-                        Tab(text: 'Matches', icon: Icon(Icons.sports_cricket, size: 16)),
-                        Tab(text: 'Leaderboard', icon: Icon(Icons.leaderboard, size: 16)),
-                        Tab(text: 'Points Table', icon: Icon(Icons.table_chart, size: 16)),
-                        Tab(text: 'Teams', icon: Icon(Icons.groups, size: 16)),
-                      ],
-                    ),
+                      // 3. Modern Segmented Sub-Tabs Bar
+                      Container(
+                        margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: TabBar(
+                          controller: _tabController,
+                          indicator: BoxDecoration(
+                            color: const Color(0xFF009270),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          indicatorSize: TabBarIndicatorSize.tab,
+                          dividerColor: Colors.transparent,
+                          labelColor: Colors.white,
+                          unselectedLabelColor: const Color(0xFF475569),
+                          labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                          unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                          tabs: const [
+                            Tab(height: 38, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.sports_cricket, size: 15), SizedBox(width: 6), Text('Matches')])),
+                            Tab(height: 38, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.leaderboard, size: 15), SizedBox(width: 6), Text('Leaderboard')])),
+                            Tab(height: 38, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.table_chart, size: 15), SizedBox(width: 6), Text('Points Table')])),
+                            Tab(height: 38, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.groups, size: 15), SizedBox(width: 6), Text('Teams')])),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ];
+            },
+            body: TabBarView(
+              controller: _tabController,
+              children: [
+                // TAB 1: Matches (Live, Upcoming, Past)
+                _buildMatchesTab(context, db, activeTourn, canScore),
+
+                // TAB 2: Leaderboard (Runs, Wickets, Catches, 4s & 6s, MVP)
+                _buildLeaderboardTab(context, db, activeTourn),
+
+                // TAB 3: Points Table (ICC compliant with NRR)
+                _buildPointsTableTab(context, db, activeTourn),
+
+                // TAB 4: Teams & Squads
+                _buildTeamsTab(context, db, activeTourn),
+              ],
             ),
-          ];
-        },
-        body: TabBarView(
-          controller: _tabController,
-          children: [
-            // TAB 1: Matches (Live, Upcoming, Past)
-            _buildMatchesTab(context, db, activeTourn, canScore),
-
-            // TAB 2: Leaderboard (Runs, Wickets, Catches, 4s & 6s, MVP)
-            _buildLeaderboardTab(context, db, activeTourn),
-
-            // TAB 3: Points Table (ICC compliant with NRR)
-            _buildPointsTableTab(context, db, activeTourn),
-
-            // TAB 4: Teams & Squads
-            _buildTeamsTab(context, db, activeTourn),
-          ],
+          ),
         ),
       ),
       floatingActionButton: canScore
@@ -292,9 +308,8 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
   }
 
   Widget _buildTournamentSwitcher(MockDatabase db, Tournament activeTourn) {
-    return Container(
-      color: GlassTokens.glassFillMid,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -636,24 +651,26 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
 
     return Column(
       children: [
-        // Sub-filter tabs (CricHeroes style: Live, Upcoming, Past)
-        Container(
-          color: GlassTokens.bgLightBlue,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          child: Row(
-            children: [
-              _buildFilterPill('All (${tournMatches.length})', 'all'),
-              const SizedBox(width: 6),
-              _buildFilterPill('Live (${tournMatches.where((m) => m.status == MatchStatus.live).length})', 'live'),
-              const SizedBox(width: 6),
-              _buildFilterPill('Upcoming (${tournMatches.where((m) => m.status == MatchStatus.scheduled || m.status == MatchStatus.toss).length})', 'upcoming'),
-              const SizedBox(width: 6),
-              _buildFilterPill('Past (${tournMatches.where((m) => m.status == MatchStatus.completed).length})', 'past'),
-            ],
+        // Sub-filter pills
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _buildFilterPill('All (${tournMatches.length})', 'all'),
+                const SizedBox(width: 8),
+                _buildFilterPill('Live (${tournMatches.where((m) => m.status == MatchStatus.live).length})', 'live'),
+                const SizedBox(width: 8),
+                _buildFilterPill('Upcoming (${tournMatches.where((m) => m.status == MatchStatus.scheduled || m.status == MatchStatus.toss).length})', 'upcoming'),
+                const SizedBox(width: 8),
+                _buildFilterPill('Past (${tournMatches.where((m) => m.status == MatchStatus.completed).length})', 'past'),
+              ],
+            ),
           ),
         ),
 
-        // Matches list
+        // Responsive 2-column grid on desktop, 1-column list on mobile
         Expanded(
           child: filtered.isEmpty
               ? Center(
@@ -680,13 +697,30 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                     ),
                   ),
                 )
-              : ListView.separated(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (ctx, index) {
-                    final m = filtered[index];
-                    return _buildMatchCard(context, db, m, canScore);
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    final isTwoCol = constraints.maxWidth >= 740;
+                    if (!isTwoCol) {
+                      return ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 12),
+                        itemBuilder: (ctx, index) => _buildMatchCard(context, db, filtered[index], canScore),
+                      );
+                    }
+                    return SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
+                      child: Wrap(
+                        spacing: 14,
+                        runSpacing: 14,
+                        children: filtered.map((m) {
+                          return SizedBox(
+                            width: (constraints.maxWidth - 32 - 14) / 2,
+                            child: _buildMatchCard(context, db, m, canScore),
+                          );
+                        }).toList(),
+                      ),
+                    );
                   },
                 ),
         ),
@@ -699,18 +733,18 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     return GestureDetector(
       onTap: () => setState(() => _matchFilter = value),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF009270) : Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: isSelected ? const Color(0xFF34D399) : GlassTokens.glassHairline),
+          color: isSelected ? const Color(0xFF0F172A) : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: isSelected ? const Color(0xFF0F172A) : const Color(0xFFE2E8F0)),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: isSelected ? Colors.white : GlassTokens.inkSecondary,
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
+            color: isSelected ? Colors.white : const Color(0xFF475569),
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
@@ -726,18 +760,41 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     final isLive = m.status == MatchStatus.live;
     final isCompleted = m.status == MatchStatus.completed;
 
-    return Card(
-      color: GlassTokens.glassFillMid,
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: isLive ? const Color(0xFF10B981) : Color(0xFFCBD5E1),
-          width: isLive ? 1.5 : 1,
+    final String statusText;
+    if (isCompleted) {
+      if (m.winnerId == 'tie' || m.winnerId == 'super_over') {
+        statusText = m.winMargin ?? 'Match Tied';
+      } else if (m.winMargin != null) {
+        statusText = '${db.getTeam(m.winnerId ?? "")?.name ?? "Winner"} won by ${m.winMargin}';
+      } else {
+        statusText = 'Match Completed';
+      }
+    } else if (isLive) {
+      statusText = 'Live ball-by-ball scoring active';
+    } else {
+      statusText = dateFormat.format(m.dateTime);
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isLive ? const Color(0xFF10B981) : const Color(0xFFE2E8F0),
+          width: isLive ? 1.6 : 1,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: isLive
+                ? const Color(0xFF10B981).withValues(alpha: 0.10)
+                : const Color(0xFF0F172A).withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -747,92 +804,108 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
               children: [
                 Expanded(
                   child: Text(
-                    m.stage,
-                    style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 11, fontWeight: FontWeight.w600),
+                    '${m.stage} • ${m.overs} Ov',
+                    style: const TextStyle(color: Color(0xFF64748B), fontSize: 11.5, fontWeight: FontWeight.w700),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                const SizedBox(width: 8),
                 if (isLive)
-                  const PulsingLiveBadge(label: 'LIVE SCORING', color: Color(0xFFEF4444))
+                  const PulsingLiveBadge(label: 'LIVE', color: Color(0xFFEF4444))
                 else
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
                     decoration: BoxDecoration(
-                      color: isCompleted ? GlassTokens.bgIcyWhite : const Color(0xFFE0F2FE),
+                      color: isCompleted ? const Color(0xFFF1F5F9) : const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: isCompleted
-                            ? GlassTokens.glassHairline
-                            : const Color(0xFF0284C7).withValues(alpha: 0.35),
-                      ),
                     ),
                     child: Text(
                       isCompleted ? 'RESULT' : 'UPCOMING',
                       style: TextStyle(
-                        color: isCompleted ? GlassTokens.inkSecondary : const Color(0xFF0369A1),
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w900,
+                        color: isCompleted ? const Color(0xFF475569) : const Color(0xFF1D4ED8),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
 
             // Team A Row
             Row(
               children: [
-                CircleAvatar(radius: 12, backgroundImage: NetworkImage(teamA.logoUrl)),
-                const SizedBox(width: 8),
+                CircleAvatar(radius: 14, backgroundImage: NetworkImage(teamA.logoUrl)),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     teamA.name,
-                    style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13, fontWeight: FontWeight.bold),
+                    style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 14, fontWeight: FontWeight.w800),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 if (inn1 != null)
                   Text(
-                    '${inn1.totalRuns}/${inn1.wickets} (${inn1.oversStr} ov)',
-                    style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13, fontWeight: FontWeight.w900),
+                    '${inn1.totalRuns}/${inn1.wickets} (${inn1.oversStr})',
+                    style: const TextStyle(
+                      color: GlassTokens.inkPrimary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
                   ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
 
             // Team B Row
             Row(
               children: [
-                CircleAvatar(radius: 12, backgroundImage: NetworkImage(teamB.logoUrl)),
-                const SizedBox(width: 8),
+                CircleAvatar(radius: 14, backgroundImage: NetworkImage(teamB.logoUrl)),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     teamB.name,
-                    style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13, fontWeight: FontWeight.bold),
+                    style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 14, fontWeight: FontWeight.w800),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 if (inn2 != null)
                   Text(
-                    '${inn2.totalRuns}/${inn2.wickets} (${inn2.oversStr} ov)',
-                    style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13, fontWeight: FontWeight.w900),
+                    '${inn2.totalRuns}/${inn2.wickets} (${inn2.oversStr})',
+                    style: const TextStyle(
+                      color: GlassTokens.inkPrimary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
                   ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
 
-            // Match Result / Timing info
-            Text(
-              isCompleted
-                  ? (m.winMargin != null ? '${db.getTeam(m.winnerId ?? "")?.name ?? "Winner"} won by ${m.winMargin}' : 'Match Completed')
-                  : isLive
-                      ? 'Live ball-by-ball scoring active'
-                      : dateFormat.format(m.dateTime),
-              style: TextStyle(
-                color: isCompleted ? Color(0xFFD97706) : (isLive ? const Color(0xFF34D399) : GlassTokens.inkSecondary),
-                fontSize: 11,
-                fontWeight: isCompleted || isLive ? FontWeight.bold : FontWeight.normal,
+            // Match Result / Timing strip
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: isCompleted
+                    ? const Color(0xFFFFFBEB)
+                    : (isLive ? const Color(0xFFECFDF5) : const Color(0xFFF8FAFC)),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                statusText,
+                style: TextStyle(
+                  color: isCompleted
+                      ? const Color(0xFFB45309)
+                      : (isLive ? const Color(0xFF047857) : const Color(0xFF64748B)),
+                  fontSize: 11.5,
+                  fontWeight: isCompleted || isLive ? FontWeight.w700 : FontWeight.w600,
+                ),
+                overflow: TextOverflow.ellipsis,
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
 
             // Buttons
             Row(
