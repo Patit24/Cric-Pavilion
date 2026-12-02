@@ -7737,23 +7737,17 @@ class MockDatabase extends ChangeNotifier {
         return (o.points + oRem * 2) >= st.points;
       }).length;
 
-      final MatchModel? nextOrLive = r.live ??
-          tournMatches
-              .where((m) => (m.teamAId == st.teamId || m.teamBId == st.teamId) && m.status != MatchStatus.completed)
-              .firstOrNull;
-      final int matchOvers = nextOrLive?.overs ?? 20;
+      // Determine NRR benchmark to overtake (if team's max points ties cutoffPoints, or if tied on points right now)
+      final TournamentStanding targetRival = rank <= qualifyCount
+          ? (standings.length > qualifyCount ? standings[qualifyCount] : cutoffStanding)
+          : cutoffStanding;
+      final double targetNrr = targetRival.netRunRate;
 
       // Ongoing match summary
       bool hasOngoing = false;
       String? ongoingSummary;
       String? chaseCriteria;
       String? defendCriteria;
-
-      // Determine NRR benchmark to overtake (if team's max points ties cutoffPoints, or if tied on points right now)
-      final TournamentStanding targetRival = rank <= qualifyCount
-          ? (standings.length > qualifyCount ? standings[qualifyCount] : cutoffStanding)
-          : cutoffStanding;
-      final double targetNrr = targetRival.netRunRate;
 
       if (r.live != null) {
         hasOngoing = true;
@@ -7867,65 +7861,9 @@ class MockDatabase extends ChangeNotifier {
             ? 'Out of Competition — finished #$rank with ${st.points} pts'
             : 'Out of Competition — max $maxPts pts cannot reach cutoff ($cutoffPoints pts)';
       } else {
-        // Check if maxPts == cutoffPoints and even an extreme NRR win cannot pass cutoffNrr
-        if (maxPts == cutoffPoints && rank > qualifyCount && r.rem == 1) {
-          final sampleChase = maxOversToChaseAndBeatNrr(
-            runsFor: r.rf,
-            oversFor: r.of,
-            runsAgainst: r.ra,
-            oversAgainst: r.oa,
-            targetRuns: 151,
-            matchOvers: matchOvers,
-            targetNrr: cutoffNrr,
-          );
-          final sampleDefend = minMarginToBeatNrr(
-            runsFor: r.rf,
-            oversFor: r.of,
-            runsAgainst: r.ra,
-            oversAgainst: r.oa,
-            teamRuns: 150,
-            matchOvers: matchOvers,
-            targetNrr: cutoffNrr,
-          );
-          chaseCriteria ??= sampleChase == null
-              ? 'Chasing 151: cannot catch NRR ${cutoffNrr.toStringAsFixed(3)}'
-              : (sampleChase == 'Any win'
-                  ? 'Chasing 151: any win overtakes ${cutoffStanding.teamShortName}'
-                  : 'Chasing 151 in $matchOvers ov: win within $sampleChase to qualify');
-          defendCriteria ??= sampleDefend == null
-              ? 'Defending 150: cannot catch NRR ${cutoffNrr.toStringAsFixed(3)}'
-              : (sampleDefend == 1
-                  ? 'Defending 150: any win overtakes ${cutoffStanding.teamShortName}'
-                  : 'Defending 150 in $matchOvers ov: win by $sampleDefend+ runs to qualify');
-        } else if (r.rem > 0) {
+        if (r.rem > 0) {
           final ptsNeeded = max(0, cutoffPoints - st.points);
           final winsNeeded = (ptsNeeded / 2).ceil();
-          if (chaseCriteria == null && defendCriteria == null) {
-            final sampleChase = maxOversToChaseAndBeatNrr(
-              runsFor: r.rf,
-              oversFor: r.of,
-              runsAgainst: r.ra,
-              oversAgainst: r.oa,
-              targetRuns: 151,
-              matchOvers: matchOvers,
-              targetNrr: targetNrr,
-            );
-            final sampleDefend = minMarginToBeatNrr(
-              runsFor: r.rf,
-              oversFor: r.of,
-              runsAgainst: r.ra,
-              oversAgainst: r.oa,
-              teamRuns: 150,
-              matchOvers: matchOvers,
-              targetNrr: targetNrr,
-            );
-            if (sampleChase != null && sampleChase != 'Any win') {
-              chaseCriteria = 'Chasing 151 in $matchOvers ov: win within $sampleChase to boost NRR > ${targetNrr.toStringAsFixed(3)}';
-            }
-            if (sampleDefend != null && sampleDefend > 1) {
-              defendCriteria = 'Defending 150 in $matchOvers ov: win by $sampleDefend+ runs to boost NRR > ${targetNrr.toStringAsFixed(3)}';
-            }
-          }
           if (rank <= qualifyCount) {
             status = QualificationStatus.inContention;
             headline = 'In Top $qualifyCount (${st.points} pts) — ${r.rem} match${r.rem == 1 ? '' : 'es'} left to seal spot';
