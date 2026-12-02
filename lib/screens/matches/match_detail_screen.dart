@@ -624,7 +624,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
             ManOfTheMatchSpotlightCard(match: match, db: db),
             const SizedBox(height: 12),
           ],
-          _buildCompletedQuickActionsCard(context),
+          _buildCompletedQuickActionsCard(context, db, match),
           const SizedBox(height: 12),
           MatchPlayerPointsCard(match: match, db: db),
         ] else
@@ -1427,7 +1427,8 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
     );
   }
 
-  Widget _buildCompletedQuickActionsCard(BuildContext context) {
+  Widget _buildCompletedQuickActionsCard(BuildContext context, MockDatabase db, MatchModel match) {
+    final waNotifs = db.getMatchResultNotifications(match.id);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -1443,6 +1444,111 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
           _quickTabChip(Icons.bar_chart_rounded, 'Manhattan Chart', () => _tabController.animateTo(3)),
           _quickTabChip(Icons.military_tech_rounded, 'Match Heroes', () => _tabController.animateTo(4)),
           _quickTabChip(Icons.emoji_events_outlined, 'MVP Rankings', () => _tabController.animateTo(5)),
+          _quickTabChip(
+            Icons.chat_rounded,
+            waNotifs.isNotEmpty
+                ? 'WhatsApp Sent (${waNotifs.length} Players)'
+                : 'Send Result to Players (WhatsApp)',
+            () => _showPlayerWhatsAppDispatchDialog(context, db, match),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showPlayerWhatsAppDispatchDialog(
+    BuildContext context,
+    MockDatabase db,
+    MatchModel match,
+  ) {
+    var notifs = db.getMatchResultNotifications(match.id);
+    if (notifs.isEmpty) {
+      notifs = db.dispatchMatchResultToPlayersWhatsApp(match.id);
+    }
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.chat_rounded, color: Color(0xFF16A34A), size: 22),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Player WhatsApp Result Dispatch',
+                style: TextStyle(color: _inkPrimary, fontSize: 16, fontWeight: FontWeight.w900),
+              ),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: 460,
+          child: notifs.isEmpty
+              ? const Text(
+                  'No registered player mobile numbers found for this match.',
+                  style: TextStyle(color: _inkSecondary, fontSize: 13),
+                )
+              : SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Match result, personal stats, website link & app download link queued/sent to ${notifs.length} player(s):',
+                        style: const TextStyle(color: _inkSecondary, fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 10),
+                      ...notifs.map((n) {
+                        final digits = n.recipientMobile.replaceAll(RegExp(r'[^0-9]'), '');
+                        final waPhone = digits.length == 10 ? '91$digits' : digits;
+                        final waUrl = 'https://wa.me/$waPhone?text=${Uri.encodeComponent(n.messageBody)}';
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.check_circle, size: 16, color: Color(0xFF16A34A)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      n.playerName,
+                                      style: const TextStyle(color: _inkPrimary, fontSize: 13, fontWeight: FontWeight.w800),
+                                    ),
+                                    Text(
+                                      n.recipientMobile,
+                                      style: const TextStyle(color: _inkMuted, fontSize: 11.5, fontWeight: FontWeight.w600),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              TextButton.icon(
+                                onPressed: () => openExternalShareUrl(waUrl),
+                                icon: const Icon(Icons.open_in_new, size: 14, color: Color(0xFF16A34A)),
+                                label: const Text('Open WA', style: TextStyle(color: Color(0xFF16A34A), fontSize: 11.5, fontWeight: FontWeight.w800)),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
+          ),
         ],
       ),
     );

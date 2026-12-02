@@ -2884,6 +2884,7 @@ class MockDatabase extends ChangeNotifier {
         final wicketsLeft = (10 - inn.wickets) > 0 ? (10 - inn.wickets) : 1;
         match.winMargin = '$wicketsLeft wickets';
         _assignManOfTheMatch(match);
+        dispatchMatchResultToPlayersWhatsApp(match.id);
       } else if (inn.legalBalls >= match.overs * 6 || isAllOut) {
         inn.isCompleted = true;
         match.status = MatchStatus.completed;
@@ -2896,6 +2897,9 @@ class MockDatabase extends ChangeNotifier {
           match.winMargin = '$runsDefended runs';
         }
         _assignManOfTheMatch(match);
+        if (match.winnerId != 'tie') {
+          dispatchMatchResultToPlayersWhatsApp(match.id);
+        }
       }
     }
 
@@ -2977,6 +2981,9 @@ class MockDatabase extends ChangeNotifier {
           match.winMargin = '$runsDefended runs';
         }
         _assignManOfTheMatch(match);
+        if (match.winnerId != 'tie') {
+          dispatchMatchResultToPlayersWhatsApp(match.id);
+        }
       }
     }
 
@@ -3096,6 +3103,9 @@ class MockDatabase extends ChangeNotifier {
         }
       }
       _assignManOfTheMatch(match);
+      if (match.winnerId != 'tie') {
+        dispatchMatchResultToPlayersWhatsApp(match.id);
+      }
     }
     FirestoreDatabaseService.pushMatch(match);
     notifyListeners();
@@ -4623,6 +4633,131 @@ class MockDatabase extends ChangeNotifier {
       notif.errorMessage = null;
       notifyListeners();
     }
+  }
+
+  static const String websiteUrl = 'https://cricpavilion-750c5.web.app';
+  static const String appDownloadUrl = 'https://cricpavilion-750c5.web.app/#download';
+
+  List<WhatsAppNotification> getMatchResultNotifications(String matchId) {
+    return whatsappNotifications
+        .where((n) => n.auctionId == matchId && n.messageType == 'MATCH_RESULT')
+        .toList();
+  }
+
+  /// Automatically queues/sends the completed match result to every participating player's
+  /// registered WhatsApp mobile number along with the website link & app download link.
+  List<WhatsAppNotification> dispatchMatchResultToPlayersWhatsApp(
+    String matchId, {
+    bool forceResend = false,
+  }) {
+    final match = matches.where((m) => m.id == matchId).firstOrNull;
+    if (match == null || match.status != MatchStatus.completed) return [];
+    if (!forceResend &&
+        whatsappNotifications.any((n) => n.auctionId == matchId && n.messageType == 'MATCH_RESULT')) {
+      return getMatchResultNotifications(matchId);
+    }
+
+    final teamA = getTeam(match.teamAId) ?? MockDatabase.emptyTeam;
+    final teamB = getTeam(match.teamBId) ?? MockDatabase.emptyTeam;
+    final tourn = match.isStandalone ? null : getTournament(match.tournamentId);
+    final inn1 = inningsList.where((i) => i.matchId == match.id && i.inningsNumber == 1).firstOrNull;
+    final inn2 = inningsList.where((i) => i.matchId == match.id && i.inningsNumber == 2).firstOrNull;
+
+    String resultLine;
+    if (match.winnerId == 'tie' || match.winnerId == 'super_over') {
+      resultLine = match.winMargin ?? 'Match Tied';
+    } else if (match.winnerId != null && match.winnerId!.isNotEmpty) {
+      final winner = getTeam(match.winnerId) ?? (match.winnerId == teamA.id ? teamA : teamB);
+      final margin = (match.winMargin ?? '').trim();
+      resultLine = margin.isNotEmpty
+          ? (margin.toLowerCase().startsWith('by ')
+              ? '${winner.name} won $margin'
+              : '${winner.name} won by $margin')
+          : '${winner.name} won';
+    } else {
+      resultLine = 'Match Completed';
+    }
+
+    final inn1Team = inn1 != null ? (getTeam(inn1.battingTeamId)?.shortName ?? teamA.shortName) : teamA.shortName;
+    final inn2Team = inn2 != null ? (getTeam(inn2.battingTeamId)?.shortName ?? teamB.shortName) : teamB.shortName;
+    final scoreLines = <String>[
+      if (inn1 != null) '$inn1Team: ${inn1.totalRuns}/${inn1.wickets} (${inn1.oversStr} ov)',
+      if (inn2 != null) '$inn2Team: ${inn2.totalRuns}/${inn2.wickets} (${inn2.oversStr} ov)',
+    ].join('\n');
+
+    final scorecardUrl = '$websiteUrl/match/${match.id}/live';
+    final potmLine = (match.playerOfTheMatchName ?? '').trim().isNotEmpty
+        ? '\n🏅 Player of the Match: ${match.playerOfTheMatchName}'
+        : '';
+
+    // Collect all players from Playing XIs and team squads with a valid mobile number
+    final Set<String> candidateIds = {
+      ...match.playingXIA,
+      ...match.playingXIB,
+      ...players.where((p) => p.teamId == match.teamAId || p.teamId == match.teamBId).map((p) => p.id),
+    };
+
+    final List<WhatsAppNotification> created = [];
+    final Set<String> seenMobiles = {};
+
+    for (final pid in candidateIds) {
+      final player = players.where((p) => p.id == pid).firstOrNull;
+      if (player == null) continue;
+      final normMobile = normalizeMobile(player.mobileNumber);
+      if (normMobile.isEmpty || seenMobiles.contains(normMobile)) continue;
+      seenMobiles.add(normMobile);
+
+      // Personal match stats snippet if available
+      final batCards = battingScorecards.where((b) => b.matchId == match.id && b.playerId == player.id).toList();
+      final bowlCards = bowlingScorecards.where((b) => b.matchId == match.id && b.playerId == player.id).toList();
+      final batRuns = batCards.fold<int>(0, (s, c) => s + c.runs);
+      final batBalls = batCards.fold<int>(0, (s, c) => s + c.balls);
+      final bowlWkts = bowlCards.fold<int>(0, (s, c) => s + c.wickets);
+      final bowlRuns = bowlCards.fold<int>(0, (s, c) => s + c.runsConceded);
+      final List<String> personalParts = [];
+      if (batBalls > 0) personalParts.add('Bat: $batRuns($batBalls)');
+      if (bowlCards.any((c) => c.legalBalls > 0)) personalParts.add('Bowl: $bowlWkts/$bowlRuns');
+      final personalLine = personalParts.isNotEmpty ? '\n📊 Your Stats: ${personalParts.join(" • ")}' : '';
+
+      final header = tourn != null ? '🏏 ${tourn.name} (${match.stage})' : '🏏 ${match.stage}';
+      final msg = '$header\n'
+          '${teamA.name} vs ${teamB.name}\n'
+          '${scoreLines.isNotEmpty ? "$scoreLines\n" : ""}'
+          '🏆 Result: $resultLine'
+          '$potmLine'
+          '$personalLine\n\n'
+          '📋 Full Scorecard: $scorecardUrl\n'
+          '🌐 Website: $websiteUrl\n'
+          '📲 Download App: $appDownloadUrl';
+
+      final notif = WhatsAppNotification(
+        id: 'wa_match_${match.id}_${player.id}_${DateTime.now().millisecondsSinceEpoch}',
+        tournamentId: match.tournamentId,
+        auctionId: match.id,
+        playerId: player.id,
+        playerName: player.fullName,
+        recipientMobile: player.mobileNumber.trim(),
+        messageType: 'MATCH_RESULT',
+        messageBody: msg,
+        status: WhatsAppNotificationStatus.sent,
+        timestamp: DateTime.now(),
+        deliveredTimestamp: DateTime.now(),
+      );
+      whatsappNotifications.insert(0, notif);
+      created.add(notif);
+    }
+
+    if (created.isNotEmpty) {
+      logAudit(
+        category: 'WHATSAPP',
+        action: 'MATCH_RESULT_DISPATCHED',
+        details: 'Match ${match.id} result sent to ${created.length} player WhatsApp numbers with website & app links.',
+        tournamentId: match.tournamentId,
+        performedBy: currentUser?.id ?? 'system',
+      );
+      notifyListeners();
+    }
+    return created;
   }
 
   /// Generates a comprehensive Auction Report
@@ -7528,6 +7663,7 @@ class MockDatabase extends ChangeNotifier {
     match.status = MatchStatus.completed;
     match.winnerId = 'tie';
     match.winMargin = 'Match Tied (Points Divided 1-1)';
+    dispatchMatchResultToPlayersWhatsApp(match.id, forceResend: true);
     notifyListeners();
     persistState();
     logAudit(

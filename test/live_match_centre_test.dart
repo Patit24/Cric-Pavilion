@@ -230,5 +230,43 @@ void main() {
       expect(find.text('Bowling'), findsWidgets);
       expect(find.text('Fielding'), findsWidgets);
     });
+
+    test('Completing a match automatically dispatches WhatsApp results with website & app download links', () {
+      final db = MockDatabase(loadDemoSeed: false);
+      final pA1 = db.registerPermanentPlayer(fullName: 'Player One', mobileNumber: '9830000001');
+      final pA2 = db.registerPermanentPlayer(fullName: 'Player Two', mobileNumber: '9830000002');
+      final pB1 = db.registerPermanentPlayer(fullName: 'Player Three', mobileNumber: '9830000003');
+
+      final match = db.createDirectMatch(
+        matchName: 'Auto WA Final',
+        teamAName: 'Team Alpha',
+        teamBName: 'Team Beta',
+        overs: 2,
+        venue: 'Eden Gardens',
+        playingXIA: [pA1.id, pA2.id],
+        playingXIB: [pB1.id],
+        strikerId: pA1.id,
+        nonStrikerId: pA2.id,
+        bowlerId: pB1.id,
+      );
+
+      final inn1 = db.inningsList.firstWhere((i) => i.matchId == match.id && i.inningsNumber == 1);
+      db.recordDelivery(inningsId: inn1.id, runsBatter: 6);
+      db.endInningsEarly(inn1.id);
+
+      final inn2 = db.inningsList.firstWhere((i) => i.matchId == match.id && i.inningsNumber == 2);
+      db.endInningsEarly(inn2.id);
+
+      expect(match.status, MatchStatus.completed);
+      final notifs = db.getMatchResultNotifications(match.id);
+      expect(notifs.length, equals(3));
+      for (final n in notifs) {
+        expect(n.messageType, equals('MATCH_RESULT'));
+        expect(n.status, equals(WhatsAppNotificationStatus.sent));
+        expect(n.messageBody, contains('https://cricpavilion-750c5.web.app'));
+        expect(n.messageBody, contains('https://cricpavilion-750c5.web.app/#download'));
+        expect(n.messageBody, contains('/match/${match.id}/live'));
+      }
+    });
   });
 }
