@@ -4637,6 +4637,7 @@ class MockDatabase extends ChangeNotifier {
 
   static const String websiteUrl = 'https://cricpavilion-750c5.web.app';
   static const String appDownloadUrl = 'https://cricpavilion-750c5.web.app/#download';
+  static const String whatsappSenderNumber = '919609079663';
 
   List<WhatsAppNotification> getMatchResultNotifications(String matchId) {
     return whatsappNotifications
@@ -4748,10 +4749,23 @@ class MockDatabase extends ChangeNotifier {
     }
 
     if (created.isNotEmpty) {
+      final backendRecipients = created
+          .map((n) => {
+                'playerId': n.playerId,
+                'playerName': n.playerName,
+                'mobile': n.recipientMobile,
+                'message': n.messageBody,
+              })
+          .toList();
+      ServerSyncService.dispatchMatchResultWhatsApp(
+        matchId: match.id,
+        senderNumber: whatsappSenderNumber,
+        recipients: backendRecipients,
+      );
       logAudit(
         category: 'WHATSAPP',
         action: 'MATCH_RESULT_DISPATCHED',
-        details: 'Match ${match.id} result sent to ${created.length} player WhatsApp numbers with website & app links.',
+        details: 'Match ${match.id} result dispatched via backend ($whatsappSenderNumber) to ${created.length} player WhatsApp numbers with website & app links.',
         tournamentId: match.tournamentId,
         performedBy: currentUser?.id ?? 'system',
       );

@@ -151,4 +151,36 @@ class ServerSyncService {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(_keyServerUrl);
   }
+
+  /// Sends completed match results to the backend WhatsApp dispatcher (no frontend UI).
+  static Future<bool> dispatchMatchResultWhatsApp({
+    required String matchId,
+    required String senderNumber,
+    required List<Map<String, String>> recipients,
+  }) async {
+    if (recipients.isEmpty) return false;
+    try {
+      final custom = await getCustomServerUrl();
+      final base = (custom != null && custom.trim().isNotEmpty)
+          ? custom.trim()
+          : (isHostedStaticFrontend ? null : getBaseUrl());
+      if (base == null || base.isEmpty) return false;
+
+      final uri = Uri.parse('$base/api/whatsapp/match-result');
+      final response = await http
+          .post(
+            uri,
+            headers: {'Content-Type': 'application/json; charset=utf-8'},
+            body: jsonEncode({
+              'matchId': matchId,
+              'senderNumber': senderNumber,
+              'recipients': recipients,
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+      return response.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
 }
