@@ -585,6 +585,9 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
       children: [
         _buildMatchHeaderCard(match, tournament, teamA, teamB, inn1, inn2, activeInn),
         const SizedBox(height: 12),
+        if (!match.isStandalone && match.status != MatchStatus.completed) ...[
+          _buildTournamentQualificationBanner(db, match),
+        ],
         if (activeInn != null &&
             (match.status == MatchStatus.live ||
                 match.status == MatchStatus.inningsBreak ||
@@ -2270,6 +2273,75 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
           textColor: Color(0xFF1D4ED8),
         );
     }
+  }
+
+  Widget _buildTournamentQualificationBanner(MockDatabase db, MatchModel match) {
+    final scenarios = db.getTournamentQualificationScenarios(match.tournamentId);
+    final relevant = scenarios
+        .where((s) => s.teamId == match.teamAId || s.teamId == match.teamBId)
+        .toList();
+    if (relevant.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEFF6FF),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFF93C5FD)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.analytics_outlined, size: 17, color: Color(0xFF1D4ED8)),
+              SizedBox(width: 8),
+              Text(
+                'TOURNAMENT QUALIFICATION EQUATION',
+                style: TextStyle(
+                  color: Color(0xFF1E3A8A),
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.6,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ...relevant.map((sc) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '#${sc.rank} ${sc.teamShortName} (${sc.currentPoints} pts, NRR ${sc.currentNrr >= 0 ? '+' : ''}${sc.currentNrr.toStringAsFixed(3)}): ${sc.headline}',
+                    style: const TextStyle(color: _inkPrimary, fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                  if (sc.chaseCriteria != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        '🏏 ${sc.chaseCriteria}',
+                        style: const TextStyle(color: Color(0xFF047857), fontSize: 11.5, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  if (sc.defendCriteria != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        '🎯 ${sc.defendCriteria}',
+                        style: const TextStyle(color: Color(0xFF1D4ED8), fontSize: 11.5, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
   }
 
   Widget _buildAnalysisTab(

@@ -7809,6 +7809,47 @@ class MockDatabase extends ChangeNotifier {
           }
         } else if (inn1 != null) {
           ongoingSummary = 'Live vs $oppShort: ${inn1.totalRuns}/${inn1.wickets} (${inn1.oversStr} ov)';
+          if (inn1.totalRuns > 0) {
+            if (inn1.bowlingTeamId == st.teamId) {
+              final targetRuns = inn1.totalRuns + 1;
+              final oversStr = maxOversToChaseAndBeatNrr(
+                runsFor: r.rf,
+                oversFor: r.of,
+                runsAgainst: r.ra,
+                oversAgainst: r.oa,
+                targetRuns: targetRuns,
+                matchOvers: live.overs,
+                targetNrr: targetNrr,
+              );
+              if (st.points + 2 > cutoffPoints && rank > qualifyCount) {
+                chaseCriteria = 'Chase $targetRuns in ${live.overs} ov to reach ${st.points + 2} pts';
+              } else if (oversStr == 'Any win') {
+                chaseCriteria = 'Chase $targetRuns in any overs (of ${live.overs} ov) to beat ${targetRival.teamShortName} NRR';
+              } else if (oversStr != null) {
+                chaseCriteria = 'To pass ${targetRival.teamShortName} (${targetNrr.toStringAsFixed(3)}): Chase $targetRuns within $oversStr (of ${live.overs} ov)';
+              } else {
+                chaseCriteria = 'Even fastest chase of $targetRuns cannot beat ${targetRival.teamShortName} NRR (${targetNrr.toStringAsFixed(3)})';
+              }
+            } else if (inn1.battingTeamId == st.teamId) {
+              final teamRuns = inn1.totalRuns;
+              final margin = minMarginToBeatNrr(
+                runsFor: r.rf,
+                oversFor: r.of,
+                runsAgainst: r.ra,
+                oversAgainst: r.oa,
+                teamRuns: teamRuns,
+                matchOvers: live.overs,
+                targetNrr: targetNrr,
+              );
+              if (st.points + 2 > cutoffPoints && rank > qualifyCount) {
+                defendCriteria = 'Defend $teamRuns to reach ${st.points + 2} pts';
+              } else if (margin == 1) {
+                defendCriteria = 'Any win defending $teamRuns beats ${targetRival.teamShortName} NRR';
+              } else if (margin != null) {
+                defendCriteria = 'Defending $teamRuns: win by $margin+ runs to beat ${targetRival.teamShortName} NRR (${targetNrr.toStringAsFixed(3)})';
+              }
+            }
+          }
         }
       }
 

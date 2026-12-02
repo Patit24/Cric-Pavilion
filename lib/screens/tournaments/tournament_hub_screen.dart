@@ -3381,9 +3381,16 @@ class _QualificationScenariosSection extends StatefulWidget {
 class _QualificationScenariosSectionState extends State<_QualificationScenariosSection> {
   String? _selectedTeamId;
   String? _targetTeamId;
-  final TextEditingController _oversCtrl = TextEditingController(text: '20');
+  late final TextEditingController _oversCtrl;
   final TextEditingController _runsCtrl = TextEditingController(text: '150');
-  bool _showCalculator = false;
+  bool _showCalculator = true;
+  int? _qualifySpots;
+
+  @override
+  void initState() {
+    super.initState();
+    _oversCtrl = TextEditingController(text: '${widget.tournament.overs > 0 ? widget.tournament.overs : 10}');
+  }
 
   @override
   void dispose() {
@@ -3394,21 +3401,33 @@ class _QualificationScenariosSectionState extends State<_QualificationScenariosS
 
   @override
   Widget build(BuildContext context) {
-    final scenarios = widget.db.getTournamentQualificationScenarios(widget.tournament.id);
+    final tournTeamsCount = widget.db.teams.where((t) => t.tournamentId == widget.tournament.id).length;
+    final defaultSpots = tournTeamsCount <= 5 ? 2 : 4;
+    final activeSpots = _qualifySpots ?? defaultSpots;
+    final scenarios = widget.db.getTournamentQualificationScenarios(
+      widget.tournament.id,
+      qualifySpots: activeSpots,
+    );
     if (scenarios.isEmpty) return const SizedBox.shrink();
 
-    _selectedTeamId ??= scenarios.last.teamId;
+    // Default selected team to the 3rd/4th/highest-ranked non-qualified team
+    _selectedTeamId ??= scenarios
+        .where((s) => s.status == QualificationStatus.inContention)
+        .lastOrNull
+        ?.teamId ??
+        scenarios.last.teamId;
     if (!scenarios.any((s) => s.teamId == _selectedTeamId)) {
       _selectedTeamId = scenarios.last.teamId;
     }
-    _targetTeamId ??= scenarios.first.teamId;
+    final cutoffIdx = (activeSpots - 1).clamp(0, scenarios.length - 1);
+    _targetTeamId ??= scenarios[cutoffIdx].teamId;
     if (!scenarios.any((s) => s.teamId == _targetTeamId)) {
-      _targetTeamId = scenarios.first.teamId;
+      _targetTeamId = scenarios[cutoffIdx].teamId;
     }
 
     final selectedTeam = scenarios.firstWhere((s) => s.teamId == _selectedTeamId);
     final targetTeam = scenarios.firstWhere((s) => s.teamId == _targetTeamId);
-    final matchOvers = int.tryParse(_oversCtrl.text.trim()) ?? 20;
+    final matchOvers = int.tryParse(_oversCtrl.text.trim()) ?? (widget.tournament.overs > 0 ? widget.tournament.overs : 10);
     final baseRuns = int.tryParse(_runsCtrl.text.trim()) ?? 150;
 
     final chaseRes = widget.db.maxOversToChaseAndBeatNrr(
@@ -3455,6 +3474,21 @@ class _QualificationScenariosSectionState extends State<_QualificationScenariosS
                     ),
                   ),
                 ),
+                ChoiceChip(
+                  label: const Text('Top 2', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800)),
+                  selected: activeSpots == 2,
+                  visualDensity: VisualDensity.compact,
+                  onSelected: (_) => setState(() => _qualifySpots = 2),
+                ),
+                const SizedBox(width: 4),
+                if (tournTeamsCount >= 4)
+                  ChoiceChip(
+                    label: const Text('Top 4', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800)),
+                    selected: activeSpots == 4,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => setState(() => _qualifySpots = 4),
+                  ),
+                const SizedBox(width: 4),
                 TextButton.icon(
                   onPressed: () => setState(() => _showCalculator = !_showCalculator),
                   icon: Icon(_showCalculator ? Icons.expand_less : Icons.calculate_outlined, size: 16),

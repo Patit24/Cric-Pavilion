@@ -886,6 +886,38 @@ void main() {
       expect(s3.hasOngoingMatch, isTrue);
       expect(s3.chaseCriteria, isNotNull);
       expect(s4.status, equals(QualificationStatus.eliminated));
+
+      // Verify 1st-innings live score (e.g. 150 in 10 overs) also computes exact chase overs for bowling team
+      final mInns1 = MatchModel(
+        id: 'qm_inn1_150',
+        tournamentId: t.id,
+        stage: 'Last Match',
+        teamAId: t2.id,
+        teamBId: t3.id,
+        venue: 'Arena',
+        dateTime: DateTime.now(),
+        overs: 10,
+        status: MatchStatus.live,
+        currentInningsNumber: 1,
+      );
+      db.matches.removeWhere((m) => m.id == 'qm_live');
+      db.inningsList.removeWhere((i) => i.matchId == 'qm_live');
+      db.matches.add(mInns1);
+      db.inningsList.add(Innings(
+        id: 'qm_inn1_150_1',
+        matchId: mInns1.id,
+        inningsNumber: 1,
+        battingTeamId: t2.id,
+        bowlingTeamId: t3.id,
+        totalRuns: 150,
+        legalBalls: 60,
+        oversStr: '10.0',
+      ));
+
+      final scenariosInn1 = db.getTournamentQualificationScenarios(t.id, qualifySpots: 2);
+      final chsInn1 = scenariosInn1.firstWhere((s) => s.teamId == t3.id);
+      expect(chsInn1.chaseCriteria, isNotNull);
+      expect(chsInn1.chaseCriteria!, contains('151'));
     });
   });
 }
