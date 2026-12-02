@@ -3459,48 +3459,96 @@ class _QualificationScenariosSectionState extends State<_QualificationScenariosS
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                const Icon(Icons.analytics_outlined, color: GlassTokens.electricBlue, size: 18),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    'QUALIFICATION & NRR SCENARIOS',
-                    style: TextStyle(
-                      color: GlassTokens.inkPrimary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.6,
+                const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.analytics_outlined, color: GlassTokens.electricBlue, size: 18),
+                    SizedBox(width: 6),
+                    Text(
+                      'QUALIFICATION & NRR SCENARIOS',
+                      style: TextStyle(
+                        color: GlassTokens.inkPrimary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.6,
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-                ChoiceChip(
-                  label: const Text('Top 2', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800)),
-                  selected: activeSpots == 2,
-                  visualDensity: VisualDensity.compact,
-                  onSelected: (_) => setState(() => _qualifySpots = 2),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Qualify:',
+                      style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 11, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(width: 6),
+                    ChoiceChip(
+                      label: Text(
+                        'Top 2',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: activeSpots == 2 ? Colors.white : GlassTokens.inkPrimary,
+                        ),
+                      ),
+                      selected: activeSpots == 2,
+                      showCheckmark: false,
+                      selectedColor: const Color(0xFF1D4ED8),
+                      backgroundColor: Colors.white,
+                      side: BorderSide(
+                        color: activeSpots == 2 ? const Color(0xFF1D4ED8) : const Color(0xFFCBD5E1),
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) => setState(() => _qualifySpots = 2),
+                    ),
+                    if (tournTeamsCount >= 4) ...[
+                      const SizedBox(width: 4),
+                      ChoiceChip(
+                        label: Text(
+                          'Top 4',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: activeSpots == 4 ? Colors.white : GlassTokens.inkPrimary,
+                          ),
+                        ),
+                        selected: activeSpots == 4,
+                        showCheckmark: false,
+                        selectedColor: const Color(0xFF1D4ED8),
+                        backgroundColor: Colors.white,
+                        side: BorderSide(
+                          color: activeSpots == 4 ? const Color(0xFF1D4ED8) : const Color(0xFFCBD5E1),
+                        ),
+                        visualDensity: VisualDensity.compact,
+                        onSelected: (_) => setState(() => _qualifySpots = 4),
+                      ),
+                    ],
+                  ],
                 ),
-                const SizedBox(width: 4),
-                if (tournTeamsCount >= 4)
-                  ChoiceChip(
-                    label: const Text('Top 4', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800)),
-                    selected: activeSpots == 4,
-                    visualDensity: VisualDensity.compact,
-                    onSelected: (_) => setState(() => _qualifySpots = 4),
-                  ),
-                const SizedBox(width: 4),
-                TextButton.icon(
+                OutlinedButton.icon(
                   onPressed: () => setState(() => _showCalculator = !_showCalculator),
-                  icon: Icon(_showCalculator ? Icons.expand_less : Icons.calculate_outlined, size: 16),
-                  label: Text(
-                    _showCalculator ? 'Hide Calc' : 'Calculator',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                  icon: Icon(
+                    _showCalculator ? Icons.keyboard_arrow_up_rounded : Icons.calculate_outlined,
+                    size: 16,
+                    color: const Color(0xFF1D4ED8),
                   ),
-                  style: TextButton.styleFrom(
-                    foregroundColor: GlassTokens.electricBlue,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  label: Text(
+                    _showCalculator ? 'Hide NRR Calculator' : 'NRR Calculator',
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF1D4ED8)),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: Color(0xFF93C5FD)),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                   ),
                 ),
               ],
