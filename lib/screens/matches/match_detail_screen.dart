@@ -590,17 +590,18 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
         ],
         if (activeInn != null &&
             (match.status == MatchStatus.live ||
-                match.status == MatchStatus.inningsBreak ||
-                match.status == MatchStatus.completed)) ...[
+                match.status == MatchStatus.inningsBreak)) ...[
           _buildBattingAndBowlingCards(db, activeInn),
           const SizedBox(height: 12),
           _buildRecentBallsCard(activeDeliveries),
-          if (match.status == MatchStatus.completed) ...[
-            const SizedBox(height: 12),
+        ] else if (match.status == MatchStatus.completed) ...[
+          if ((match.playerOfTheMatchName ?? '').isNotEmpty) ...[
             ManOfTheMatchSpotlightCard(match: match, db: db),
             const SizedBox(height: 12),
-            MatchPlayerPointsCard(match: match, db: db),
           ],
+          _buildCompletedQuickActionsCard(context),
+          const SizedBox(height: 12),
+          MatchPlayerPointsCard(match: match, db: db),
         ] else
           _buildUpcomingPreviewCard(match, teamA, teamB),
       ],
@@ -661,8 +662,17 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
     String? situationText;
     String? rrrText;
     if (match.status == MatchStatus.completed && match.winnerId != null) {
-      final winner = match.winnerId == teamA.id ? teamA : teamB;
-      situationText = '${winner.name} won ${match.winMargin ?? ""}'.trim();
+      if (match.winnerId == 'tie' || match.winnerId == 'super_over') {
+        situationText = match.winMargin ?? 'Match Tied';
+      } else {
+        final winner = match.winnerId == teamA.id ? teamA : teamB;
+        final margin = (match.winMargin ?? '').trim();
+        situationText = margin.isNotEmpty
+            ? (margin.toLowerCase().startsWith('by ')
+                ? '${winner.name} won $margin'
+                : '${winner.name} won by $margin')
+            : '${winner.name} won';
+      }
     } else if (match.status == MatchStatus.abandoned) {
       situationText = 'Match abandoned / No result';
     } else if (match.status == MatchStatus.inningsBreak && inn1 != null) {
@@ -687,12 +697,30 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
           '${tossTeam.name} won the toss and elected to ${match.tossDecision ?? "bat"}';
     }
 
+    final Innings? teamAInn = inn1 != null && inn1.battingTeamId == teamA.id
+        ? inn1
+        : (inn2 != null && inn2.battingTeamId == teamA.id ? inn2 : null);
+    final Innings? teamBInn = inn1 != null && inn1.battingTeamId == teamB.id
+        ? inn1
+        : (inn2 != null && inn2.battingTeamId == teamB.id ? inn2 : null);
+
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: _bgCard,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _border),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0F172A), Color(0xFF064E3B), Color(0xFF0F172A)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.35)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.18),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -702,10 +730,10 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
             children: [
               Expanded(
                 child: Text(
-                  '${tournament != null ? "${tournament.shortName} • " : ""}${match.stage} • ${match.venue}',
-                  style: const TextStyle(
-                    color: _inkMuted,
-                    fontSize: 12,
+                  '${tournament != null ? "${tournament.shortName} • " : ""}${match.stage} • ${match.venue} • $dateStr',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.78),
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                   ),
                   overflow: TextOverflow.ellipsis,
@@ -715,24 +743,30 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: statusInfo.bgColor,
+                  color: match.status == MatchStatus.live
+                      ? const Color(0xFFEF4444).withValues(alpha: 0.22)
+                      : Colors.white.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: statusInfo.borderColor),
+                  border: Border.all(
+                    color: match.status == MatchStatus.live
+                        ? const Color(0xFFF87171)
+                        : Colors.white.withValues(alpha: 0.25),
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (match.status == MatchStatus.live) ...[
-                      const PulsingLiveDot(color: _liveRed, size: 7),
+                      const PulsingLiveDot(color: Color(0xFFF87171), size: 7),
                       const SizedBox(width: 6),
                     ],
                     Text(
                       statusInfo.label,
-                      style: TextStyle(
-                        color: statusInfo.textColor,
-                        fontSize: 11,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10.5,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: 0.4,
+                        letterSpacing: 0.5,
                       ),
                     ),
                   ],
@@ -740,78 +774,190 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            dateStr,
-            style: const TextStyle(color: _inkMuted, fontSize: 11),
-          ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
 
-          // Team A & Team B Score Rows
-          _buildTeamScoreRow(
-            team: teamA,
-            innings: inn1 != null && inn1.battingTeamId == teamA.id
-                ? inn1
-                : (inn2 != null && inn2.battingTeamId == teamA.id ? inn2 : null),
-            isCurrentlyBatting:
-                match.status == MatchStatus.live && activeInn?.battingTeamId == teamA.id,
-          ),
-          const SizedBox(height: 10),
-          _buildTeamScoreRow(
-            team: teamB,
-            innings: inn1 != null && inn1.battingTeamId == teamB.id
-                ? inn1
-                : (inn2 != null && inn2.battingTeamId == teamB.id ? inn2 : null),
-            isCurrentlyBatting:
-                match.status == MatchStatus.live && activeInn?.battingTeamId == teamB.id,
+          // Broadcast VS Matchup Row
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isCompact = constraints.maxWidth < 460;
+              Widget teamBlock(Team t, Innings? inn, bool isWinner, bool isLiveBat) {
+                return Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: isWinner || isLiveBat
+                        ? Colors.white.withValues(alpha: 0.10)
+                        : Colors.white.withValues(alpha: 0.05),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: isWinner || isLiveBat
+                          ? const Color(0xFF34D399).withValues(alpha: 0.6)
+                          : Colors.white.withValues(alpha: 0.12),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      _TeamAvatar(team: t, size: 38),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              t.name,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (isWinner)
+                              const Text(
+                                'WINNER',
+                                style: TextStyle(color: Color(0xFF34D399), fontSize: 9.5, fontWeight: FontWeight.w900, letterSpacing: 0.5),
+                              )
+                            else if (isLiveBat)
+                              const Text(
+                                'BATTING',
+                                style: TextStyle(color: Color(0xFFFBBF24), fontSize: 9.5, fontWeight: FontWeight.w900, letterSpacing: 0.5),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          if (inn != null)
+                            Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: '${inn.totalRuns}/${inn.wickets} ',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w900,
+                                      fontFeatures: [FontFeature.tabularFigures()],
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text: '(${inn.oversStr})',
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(alpha: 0.75),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          else
+                            const Text(
+                              'Yet to bat',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+              final winA = match.status == MatchStatus.completed && match.winnerId == teamA.id;
+              final winB = match.status == MatchStatus.completed && match.winnerId == teamB.id;
+              final batA = match.status == MatchStatus.live && activeInn?.battingTeamId == teamA.id;
+              final batB = match.status == MatchStatus.live && activeInn?.battingTeamId == teamB.id;
+
+              if (isCompact) {
+                return Column(
+                  children: [
+                    teamBlock(teamA, teamAInn, winA, batA),
+                    const SizedBox(height: 8),
+                    teamBlock(teamB, teamBInn, winB, batB),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: teamBlock(teamA, teamAInn, winA, batA)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Text(
+                        'VS',
+                        style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                  ),
+                  Expanded(child: teamBlock(teamB, teamBInn, winB, batB)),
+                ],
+              );
+            },
           ),
 
           if (activeInn != null) ...[
-            const SizedBox(height: 12),
-            const Divider(color: _border, height: 1),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
             Wrap(
-              spacing: 16,
+              spacing: 10,
               runSpacing: 6,
               children: [
-                _metricChip('CRR', activeInn.runRate.toStringAsFixed(2)),
+                _heroStatPill('CRR', activeInn.runRate.toStringAsFixed(2)),
                 if (activeInn.targetRuns != null)
-                  _metricChip('TARGET', '${activeInn.targetRuns}'),
-                if (rrrText != null) _metricChip('RRR', rrrText),
-                _metricChip('EXTRAS', '${activeInn.totalExtras}'),
+                  _heroStatPill('TARGET', '${activeInn.targetRuns}'),
+                if (rrrText != null) _heroStatPill('RRR', rrrText),
+                _heroStatPill('EXTRAS', '${activeInn.totalExtras}'),
               ],
             ),
           ],
 
           if (situationText != null && situationText.isNotEmpty) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: match.status == MatchStatus.completed
-                    ? const Color(0xFFECFDF5)
-                    : const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: match.status == MatchStatus.completed
-                      ? const Color(0xFFA7F3D0)
-                      : _border,
+                gradient: LinearGradient(
+                  colors: match.status == MatchStatus.completed
+                      ? [const Color(0xFF059669), const Color(0xFF0D9488)]
+                      : [Colors.white.withValues(alpha: 0.14), Colors.white.withValues(alpha: 0.08)],
                 ),
+                borderRadius: BorderRadius.circular(10),
               ),
-              child: Text(
-                situationText,
-                style: TextStyle(
-                  color: match.status == MatchStatus.completed ? _emeraldDark : _inkPrimary,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                ),
+              child: Row(
+                children: [
+                  Icon(
+                    match.status == MatchStatus.completed ? Icons.emoji_events_rounded : Icons.info_outline_rounded,
+                    size: 16,
+                    color: match.status == MatchStatus.completed ? const Color(0xFFFDE68A) : Colors.white,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      situationText,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
 
           if (match.status == MatchStatus.completed &&
               (match.playerOfTheMatchName ?? '').isNotEmpty) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Row(
               children: [
                 const Icon(Icons.emoji_events, size: 15, color: Color(0xFFD97706)),
@@ -832,95 +978,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
     );
   }
 
-  Widget _buildTeamScoreRow({
-    required Team team,
-    required Innings? innings,
-    required bool isCurrentlyBatting,
-  }) {
-    return Row(
-      children: [
-        _TeamAvatar(team: team, size: 34),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Row(
-            children: [
-              Flexible(
-                child: Text(
-                  team.name,
-                  style: TextStyle(
-                    color: _inkPrimary,
-                    fontSize: 15,
-                    fontWeight: isCurrentlyBatting ? FontWeight.w800 : FontWeight.w600,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (isCurrentlyBatting) ...[
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFECFDF5),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: const Text(
-                    'BATTING',
-                    style: TextStyle(
-                      color: _emeraldDark,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        if (innings != null)
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
-            child: Text(
-              '${innings.totalRuns}/${innings.wickets} (${innings.oversStr})',
-              key: ValueKey('${innings.id}_${innings.totalRuns}_${innings.wickets}_${innings.legalBalls}'),
-              style: TextStyle(
-                color: isCurrentlyBatting ? _inkPrimary : _inkSecondary,
-                fontSize: isCurrentlyBatting ? 19 : 16,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          )
-        else
-          const Text(
-            'Yet to bat',
-            style: TextStyle(color: _inkMuted, fontSize: 12.5, fontWeight: FontWeight.w500),
-          ),
-      ],
-    );
-  }
 
-  Widget _metricChip(String label, String value) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          '$label: ',
-          style: const TextStyle(
-            color: _inkMuted,
-            fontSize: 11.5,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        Text(
-          value,
-          style: const TextStyle(
-            color: _inkPrimary,
-            fontSize: 12,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-      ],
-    );
-  }
 
   Widget _buildBattingAndBowlingCards(MockDatabase db, Innings inn) {
     final striker = inn.currentStrikerId != null
@@ -1321,6 +1379,73 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
     );
   }
 
+  Widget _heroStatPill(String label, String value) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '$label: ',
+            style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 11, fontWeight: FontWeight.w700),
+          ),
+          Text(
+            value,
+            style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w900),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCompletedQuickActionsCard(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _border),
+      ),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 8,
+        children: [
+          _quickTabChip(Icons.scoreboard_outlined, 'Full Scorecard', () => _tabController.animateTo(1)),
+          _quickTabChip(Icons.bar_chart_rounded, 'Manhattan Chart', () => _tabController.animateTo(3)),
+          _quickTabChip(Icons.military_tech_rounded, 'Match Heroes', () => _tabController.animateTo(4)),
+          _quickTabChip(Icons.emoji_events_outlined, 'MVP Rankings', () => _tabController.animateTo(5)),
+        ],
+      ),
+    );
+  }
+
+  Widget _quickTabChip(IconData icon, String label, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15, color: const Color(0xFF009270)),
+            const SizedBox(width: 6),
+            Text(label, style: const TextStyle(color: _inkPrimary, fontSize: 12, fontWeight: FontWeight.w800)),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildQuickMatchFactsCard(
     MatchModel match,
     Tournament? tournament,
@@ -1347,7 +1472,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
             ),
           ),
           const SizedBox(height: 10),
-          _infoRow('Match', '${teamA.shortName} vs ${teamB.shortName} (${match.stage})'),
+          _infoRow('Match', '${teamA.name} vs ${teamB.name} (${match.stage})'),
           if (tournament != null) _infoRow('Tournament', tournament.name),
           _infoRow('Venue', match.venue),
           _infoRow('Format', '${match.overs} Overs'),
