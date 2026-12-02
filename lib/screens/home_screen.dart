@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +11,7 @@ import '../../widgets/cricbeat_logo.dart';
 import 'scorer/scorer_screen.dart';
 import 'scorer/full_scorecard_dialog.dart';
 import 'tournaments/create_tournament_dialog.dart';
+import 'tournaments/tournament_hub_screen.dart';
 import 'auction/auction_screen.dart';
 import 'matches/match_detail_screen.dart';
 import 'matches/create_direct_match_dialog.dart';
@@ -58,9 +60,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final searchQuery = _tournamentSearchController.text.trim().toLowerCase();
 
-    // 1. Gather all tournaments that have matches in the database
+    // 1. Gather all tournaments that have matches or are upcoming
     final tournamentIdsWithMatches = db.matches.map((m) => m.tournamentId).toSet();
-    final activeTournaments = db.tournaments.where((t) => tournamentIdsWithMatches.contains(t.id)).toList();
+    final activeTournaments = db.tournaments
+        .where((t) => tournamentIdsWithMatches.contains(t.id) || t.status.toLowerCase() == 'upcoming')
+        .toList();
 
     // 2. Filter matches based on tournament search query & selected tournament chip
     final filteredMatches = db.matches.where((m) {
@@ -816,6 +820,17 @@ class _HomeScreenState extends State<HomeScreen> {
     required String filterTitle,
   }) {
     final hasSearchFilter = searchQuery.isNotEmpty || _selectedTournamentId != 'all';
+    final upcomingTournaments = db.tournaments.where((t) {
+      if (t.status.toLowerCase() != 'upcoming') return false;
+      if (_selectedTournamentId != 'all' && t.id != _selectedTournamentId) return false;
+      if (searchQuery.isNotEmpty) {
+        final q = searchQuery.toLowerCase();
+        return t.name.toLowerCase().contains(q) ||
+            t.shortName.toLowerCase().contains(q) ||
+            t.location.toLowerCase().contains(q);
+      }
+      return true;
+    }).toList();
 
     if (selectedFilter == 'featured' || selectedFilter == 'live') {
       return Column(
@@ -1032,7 +1047,38 @@ class _HomeScreenState extends State<HomeScreen> {
               ...upcomingMatches.take(2).map((um) => _buildUpcomingFixtureCard(context, db, um)),
             ],
 
-            if (liveMatches.isEmpty && pastMatches.isEmpty && upcomingMatches.isEmpty) ...[
+            if (upcomingTournaments.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'UPCOMING TOURNAMENTS',
+                    style: TextStyle(
+                      color: Color(0xFF0F172A),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => setState(() => selectedFilter = 'upcoming'),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('View All', style: TextStyle(color: Color(0xFF009270), fontSize: 11, fontWeight: FontWeight.bold)),
+                        SizedBox(width: 2),
+                        Icon(Icons.chevron_right, size: 14, color: Color(0xFF009270)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ...upcomingTournaments.map((ut) => _buildUpcomingTournamentCard(context, db, ut)),
+            ],
+
+            if (liveMatches.isEmpty && pastMatches.isEmpty && upcomingMatches.isEmpty && upcomingTournaments.isEmpty) ...[
               if (hasSearchFilter)
                 _buildEmptySearchResultsCard(context, searchQuery)
               else if (liveAuction == null)
@@ -1049,7 +1095,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     if (selectedFilter == 'upcoming') {
-      if (upcomingMatches.isEmpty) {
+      if (upcomingMatches.isEmpty && upcomingTournaments.isEmpty) {
         return _buildEmptyStateCard(
           title: hasSearchFilter ? 'No Upcoming Fixtures for "$filterTitle"' : 'No Upcoming Fixtures',
           subtitle: hasSearchFilter
@@ -1072,7 +1118,40 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       }
       return Column(
-        children: upcomingMatches.map((um) => _buildUpcomingFixtureCard(context, db, um)).toList(),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (upcomingTournaments.isNotEmpty) ...[
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text(
+                'UPCOMING TOURNAMENTS',
+                style: TextStyle(
+                  color: Color(0xFF0F172A),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.6,
+                ),
+              ),
+            ),
+            ...upcomingTournaments.map((ut) => _buildUpcomingTournamentCard(context, db, ut)),
+            if (upcomingMatches.isNotEmpty) const SizedBox(height: 12),
+          ],
+          if (upcomingMatches.isNotEmpty) ...[
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text(
+                'UPCOMING FIXTURES',
+                style: TextStyle(
+                  color: Color(0xFF0F172A),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.6,
+                ),
+              ),
+            ),
+            ...upcomingMatches.map((um) => _buildUpcomingFixtureCard(context, db, um)),
+          ],
+        ],
       );
     }
 
@@ -2038,6 +2117,156 @@ class _HomeScreenState extends State<HomeScreen> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
             child: Text(actionLabel, style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUpcomingTournamentCard(BuildContext context, MockDatabase db, Tournament tourn) {
+    final registeredTeams = db.teams.where((t) => t.tournamentId == tourn.id).toList();
+    final fixturesCount = db.matches.where((m) => m.tournamentId == tourn.id).length;
+    final logo = tourn.logoUrl.trim();
+
+    Widget logoWidget() {
+      Widget fallback() => Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF0F172A), Color(0xFF1D4ED8)]),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Center(
+              child: Text(
+                tourn.shortName.isNotEmpty ? tourn.shortName : 'T',
+                style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900),
+              ),
+            ),
+          );
+      if (logo.startsWith('data:image')) {
+        try {
+          final bytes = base64Decode(logo.split(',').last);
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.memory(bytes, width: 48, height: 48, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback()),
+          );
+        } catch (_) {
+          return fallback();
+        }
+      }
+      if (logo.isNotEmpty) {
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Image.network(logo, width: 48, height: 48, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback()),
+        );
+      }
+      return fallback();
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFBFDBFE)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF1D4ED8).withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              logoWidget(),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            tourn.name,
+                            style: const TextStyle(color: Color(0xFF0F172A), fontSize: 15, fontWeight: FontWeight.w900),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFDBEAFE),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Text(
+                            'UPCOMING',
+                            style: TextStyle(color: Color(0xFF1D4ED8), fontSize: 10, fontWeight: FontWeight.w900),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${tourn.location} • ${tourn.overs} Overs • ${tourn.startDate} to ${tourn.endDate}',
+                      style: const TextStyle(color: Color(0xFF475569), fontSize: 11.5, fontWeight: FontWeight.w600),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (tourn.description.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              tourn.description.trim(),
+              style: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '${registeredTeams.length}/${tourn.totalTeams} Teams • $fixturesCount Fixtures',
+                  style: const TextStyle(color: Color(0xFF334155), fontSize: 11, fontWeight: FontWeight.w700),
+                ),
+              ),
+              const Spacer(),
+              ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => TournamentHubScreen(initialTournamentId: tourn.id),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.emoji_events_outlined, size: 14),
+                label: const Text('View Details & Squads', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF1D4ED8),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+            ],
           ),
         ],
       ),
