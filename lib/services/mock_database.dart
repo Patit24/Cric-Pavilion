@@ -2630,6 +2630,26 @@ class MockDatabase extends ChangeNotifier {
       return;
     }
 
+    final bowlingPlayers = players.where((p) => p.teamId == inn.bowlingTeamId).toList();
+    // Enforce bowler selection & rotation BEFORE incrementing runs/balls when starting a new over
+    final isStartOfNewOver = inn.legalBalls > 0 && inn.legalBalls % 6 == 0;
+    if (isStartOfNewOver) {
+      final candidateBowlerId = inn.currentBowlerId ?? '';
+      if (candidateBowlerId.isEmpty || !players.any((p) => p.id == candidateBowlerId)) {
+        return; // Must select a new bowler before scoring next over
+      }
+      final prevOverBowlerId = CricketRulesEngine.getPreviousOverBowlerId(
+        deliveries: deliveries,
+        inningsId: inningsId,
+        legalBalls: inn.legalBalls,
+      );
+      if (prevOverBowlerId != null &&
+          prevOverBowlerId == candidateBowlerId &&
+          bowlingPlayers.length > 1) {
+        return; // Same bowler cannot bowl consecutive overs
+      }
+    }
+
     final isLegal = extrasType != ExtrasType.wide && extrasType != ExtrasType.noBall;
     final totalBallRuns = runsBatter + extrasRuns;
 
@@ -2646,7 +2666,6 @@ class MockDatabase extends ChangeNotifier {
 
     // Striker & Bowler (Resilient against null IDs or non-existent fallback IDs)
     final battingPlayers = players.where((p) => p.teamId == inn.battingTeamId || (inn.inningsNumber == 1 ? match.playingXIA.contains(p.id) : match.playingXIB.contains(p.id))).toList();
-    final bowlingPlayers = players.where((p) => p.teamId == inn.bowlingTeamId).toList();
 
     String strikerId = inn.currentStrikerId ?? '';
     if (strikerId.isEmpty || !players.any((p) => p.id == strikerId)) {

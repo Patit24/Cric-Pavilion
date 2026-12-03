@@ -184,5 +184,47 @@ void main() {
       expect(p2Card.isOut, isFalse);
       expect(p2Card.dismissalText, 'not out');
     });
+
+    test('Over completion requires selecting a different bowler before next ball can be scored', () {
+      final db = MockDatabase(loadDemoSeed: false);
+      final p1 = db.registerPermanentPlayer(fullName: 'Bat 1', mobileNumber: '9800004001');
+      final p2 = db.registerPermanentPlayer(fullName: 'Bat 2', mobileNumber: '9800004002');
+      final b1 = db.registerPermanentPlayer(fullName: 'Bowler A', mobileNumber: '9800004003', role: PlayerRole.bowler);
+      final b2 = db.registerPermanentPlayer(fullName: 'Bowler B', mobileNumber: '9800004004', role: PlayerRole.bowler);
+
+      final match = db.createDirectMatch(
+        matchName: 'Bowler Change Test',
+        teamAName: 'Team One',
+        teamBName: 'Team Two',
+        overs: 2,
+        venue: 'Eden',
+        playingXIA: [p1.id, p2.id],
+        playingXIB: [b1.id, b2.id],
+        strikerId: p1.id,
+        nonStrikerId: p2.id,
+        bowlerId: b1.id,
+      );
+      final inn1 = db.inningsList.firstWhere((i) => i.matchId == match.id && i.inningsNumber == 1);
+
+      for (int i = 0; i < 6; i++) {
+        db.recordDelivery(inningsId: inn1.id, runsBatter: 1);
+      }
+      expect(inn1.legalBalls, 6);
+      expect(inn1.currentBowlerId, isNull);
+
+      // Cannot score without selecting a bowler
+      db.recordDelivery(inningsId: inn1.id, runsBatter: 4);
+      expect(inn1.legalBalls, 6);
+
+      // Cannot bowl consecutive over with the same bowler (b1)
+      db.setBowler(inn1.id, b1.id);
+      db.recordDelivery(inningsId: inn1.id, runsBatter: 4);
+      expect(inn1.legalBalls, 6);
+
+      // Selecting a different bowler (b2) allows scoring the next over
+      db.setBowler(inn1.id, b2.id);
+      db.recordDelivery(inningsId: inn1.id, runsBatter: 4);
+      expect(inn1.legalBalls, 7);
+    });
   });
 }

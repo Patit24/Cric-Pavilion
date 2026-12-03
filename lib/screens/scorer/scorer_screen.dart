@@ -125,21 +125,33 @@ class _ScorerScreenState extends State<ScorerScreen> {
     final battingTeamPlayers = battingTeamId == teamA.id ? safeTeamAPlayers : safeTeamBPlayers;
     final bowlingTeamPlayers = battingTeamId == teamA.id ? safeTeamBPlayers : safeTeamAPlayers;
 
-    // Crease Players
-    final striker = db.players.where((p) => p.id == currentInnings?.currentStrikerId).firstOrNull ?? battingTeamPlayers.firstOrNull;
-    final nonStriker = db.players.where((p) => p.id == currentInnings?.currentNonStrikerId).firstOrNull ?? (battingTeamPlayers.length > 1 ? battingTeamPlayers[1] : null);
-    final bowler = db.players.where((p) => p.id == currentInnings?.currentBowlerId).firstOrNull ??
-        bowlingTeamPlayers.where((p) => p.role == PlayerRole.bowler).firstOrNull ??
-        bowlingTeamPlayers.firstOrNull;
+    // Crease Players (do NOT auto-fill bowler between overs or batter after a wicket)
+    final isAwaitingNewBowler = currentInnings != null &&
+        currentInnings.legalBalls > 0 &&
+        currentInnings.legalBalls % 6 == 0 &&
+        currentInnings.currentBowlerId == null;
+    final isAwaitingNewBatter = currentInnings != null &&
+        currentInnings.wickets > 0 &&
+        (currentInnings.currentStrikerId == null || currentInnings.currentNonStrikerId == null);
+
+    final striker = db.players.where((p) => p.id == currentInnings?.currentStrikerId).firstOrNull ??
+        (isAwaitingNewBatter ? null : battingTeamPlayers.firstOrNull);
+    final nonStriker = db.players.where((p) => p.id == currentInnings?.currentNonStrikerId).firstOrNull ??
+        (isAwaitingNewBatter ? null : (battingTeamPlayers.length > 1 ? battingTeamPlayers[1] : null));
+    final bowler = isAwaitingNewBowler
+        ? null
+        : (db.players.where((p) => p.id == currentInnings?.currentBowlerId).firstOrNull ??
+            bowlingTeamPlayers.where((p) => p.role == PlayerRole.bowler).firstOrNull ??
+            bowlingTeamPlayers.firstOrNull);
 
     if (currentInnings != null) {
-      if (currentInnings.currentStrikerId == null && striker != null) {
+      if (currentInnings.currentStrikerId == null && striker != null && !isAwaitingNewBatter) {
         currentInnings.currentStrikerId = striker.id;
       }
-      if (currentInnings.currentNonStrikerId == null && nonStriker != null) {
+      if (currentInnings.currentNonStrikerId == null && nonStriker != null && !isAwaitingNewBatter) {
         currentInnings.currentNonStrikerId = nonStriker.id;
       }
-      if (currentInnings.currentBowlerId == null && bowler != null) {
+      if (currentInnings.currentBowlerId == null && bowler != null && !isAwaitingNewBowler) {
         currentInnings.currentBowlerId = bowler.id;
       }
     }
@@ -3058,7 +3070,17 @@ class _ScorerScreenState extends State<ScorerScreen> {
         _isAwaitingBowlerSelection = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
-            _showBowlerSelectDialog(context, db, liveInn, bowlingPlayers, liveInn.currentBowlerId);
+            _showBowlerSelectDialog(
+              context,
+              db,
+              liveInn,
+              bowlingPlayers,
+              CricketRulesEngine.getPreviousOverBowlerId(
+                deliveries: db.deliveries,
+                inningsId: liveInn.id,
+                legalBalls: liveInn.legalBalls,
+              ),
+            );
           }
         });
       }
@@ -3252,6 +3274,7 @@ class _ScorerScreenState extends State<ScorerScreen> {
   void _showBowlerSelectDialog(BuildContext context, MockDatabase db, Innings inn, List<Player> bowlers, String? prevBowlerId) {
     showDialog(
       context: context,
+      barrierDismissible: false,
       builder: (ctx) => OverCompleteDialog(
         completedOverNumber: (inn.legalBalls ~/ 6),
         bowlingTeamPlayers: bowlers,
