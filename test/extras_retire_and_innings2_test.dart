@@ -134,5 +134,55 @@ void main() {
       expect(inn2.targetRuns, inn1.totalRuns + 1);
       expect(match.currentInningsNumber, 2);
     });
+
+    test('Undo restores previous state across wickets and innings transition', () {
+      final db = MockDatabase(loadDemoSeed: false);
+      final p1 = db.registerPermanentPlayer(fullName: 'Batter One', mobileNumber: '9800003001');
+      final p2 = db.registerPermanentPlayer(fullName: 'Batter Two', mobileNumber: '9800003002');
+      final p3 = db.registerPermanentPlayer(fullName: 'Batter Three', mobileNumber: '9800003003');
+      final b1 = db.registerPermanentPlayer(fullName: 'Bowler One', mobileNumber: '9800003004', role: PlayerRole.bowler);
+
+      final match = db.createDirectMatch(
+        matchName: 'Undo Test',
+        teamAName: 'Team One',
+        teamBName: 'Team Two',
+        overs: 1,
+        venue: 'Eden',
+        playingXIA: [p1.id, p2.id, p3.id],
+        playingXIB: [b1.id],
+        strikerId: p1.id,
+        nonStrikerId: p2.id,
+        bowlerId: b1.id,
+      );
+      final inn1 = db.inningsList.firstWhere((i) => i.matchId == match.id && i.inningsNumber == 1);
+
+      // 5 legal balls + 1 wicket on 6th ball -> ends Innings 1 & starts Innings 2
+      for (int i = 0; i < 5; i++) {
+        db.recordDelivery(inningsId: inn1.id, runsBatter: 1);
+      }
+      db.recordDelivery(
+        inningsId: inn1.id,
+        runsBatter: 0,
+        isWicket: true,
+        dismissalType: DismissalType.bowled,
+        dismissedPlayerId: p2.id,
+        nextBatterId: p3.id,
+      );
+      expect(inn1.isCompleted, isTrue);
+      expect(match.currentInningsNumber, 2);
+      final inn2 = db.inningsList.firstWhere((i) => i.matchId == match.id && i.inningsNumber == 2);
+
+      // Undo from Innings 2 (0 balls) reverts back to Innings 1 at 0.5 overs & restores dismissed batter
+      db.undoLastDelivery(inn2.id);
+      expect(match.currentInningsNumber, 1);
+      expect(match.status, MatchStatus.live);
+      expect(inn1.isCompleted, isFalse);
+      expect(inn1.legalBalls, 5);
+      expect(inn1.wickets, 0);
+      expect(db.inningsList.where((i) => i.matchId == match.id && i.inningsNumber == 2), isEmpty);
+      final p2Card = db.battingScorecards.firstWhere((b) => b.inningsId == inn1.id && b.playerId == p2.id);
+      expect(p2Card.isOut, isFalse);
+      expect(p2Card.dismissalText, 'not out');
+    });
   });
 }

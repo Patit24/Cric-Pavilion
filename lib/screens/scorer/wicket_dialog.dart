@@ -35,11 +35,9 @@ class WicketDialog extends StatefulWidget {
 }
 
 class _WicketDialogState extends State<WicketDialog> {
-  int step = 1; // 1 = dismissal details, 2 = select incoming batter
   DismissalType selectedType = DismissalType.caught;
   late String dismissedBatterId;
   String? selectedFielderId;
-  String? nextBatterId;
 
   @override
   void initState() {
@@ -109,9 +107,9 @@ class _WicketDialogState extends State<WicketDialog> {
                         letterSpacing: 1.0,
                       ),
                     ),
-                    Text(
-                      step == 1 ? 'Step 1: How Out?' : 'Step 2: Incoming Batter',
-                      style: const TextStyle(fontSize: 11, color: GlassTokens.inkSecondary),
+                    const Text(
+                      'Select Dismissal Type & Out Batter',
+                      style: TextStyle(fontSize: 11, color: GlassTokens.inkSecondary),
                     ),
                   ],
                 ),
@@ -119,8 +117,7 @@ class _WicketDialogState extends State<WicketDialog> {
             ),
             const SizedBox(height: 16),
 
-            if (step == 1) ...[
-              // Out Player Choice
+            // Out Player Choice
               const Text('Dismissed Batter:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: GlassTokens.inkSecondary)),
               const SizedBox(height: 6),
               Row(
@@ -233,130 +230,25 @@ class _WicketDialogState extends State<WicketDialog> {
                 const SizedBox(height: 12),
               ],
 
-              // Next Button
+              // Confirm Wicket Button (next batter is chosen in a separate popup afterwards)
               NeoGlassButton(
                 onPressed: () {
-                  if (isAllOutAfterThis) {
-                    Navigator.pop(context);
-                    widget.onConfirmWicket(
-                      dismissalType: selectedType,
-                      dismissedPlayerId: dismissedBatterId,
-                      fielderId: selectedFielderId,
-                      nextBatterId: null,
-                    );
-                  } else {
-                    setState(() {
-                      if (availableDugout.isNotEmpty) {
-                        nextBatterId = availableDugout.first.id;
-                      }
-                      step = 2;
-                    });
-                  }
+                  Navigator.pop(context);
+                  widget.onConfirmWicket(
+                    dismissalType: selectedType,
+                    dismissedPlayerId: dismissedBatterId,
+                    fielderId: selectedFielderId,
+                    nextBatterId: null,
+                  );
                 },
-                gradient: NeoGlassTheme.neonGradient,
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFEF4444), Color(0xFFDC2626)],
+                ),
                 child: Text(
-                  isAllOutAfterThis ? 'Confirm Wicket (All Out)' : 'Next: Select Incoming Batter →',
-                  style: const TextStyle(fontWeight: FontWeight.w900),
+                  isAllOutAfterThis ? 'Confirm Wicket (All Out)' : 'Confirm Wicket (Out)',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
                 ),
               ),
-            ] else ...[
-              // Step 2: Select incoming batter
-              Text(
-                'Select Incoming Batter (${availableDugout.length} in dugout):',
-                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: GlassTokens.inkSecondary),
-              ),
-              const SizedBox(height: 10),
-
-              Flexible(
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: availableDugout.length,
-                  separatorBuilder: (context, index) => const SizedBox(height: 6),
-                  itemBuilder: (context, index) {
-                    final b = availableDugout[index];
-                    final isSelected = nextBatterId == b.id;
-                    final bName = b.fullName.isNotEmpty ? b.fullName : b.displayName;
-
-                    return InkWell(
-                      onTap: () => setState(() => nextBatterId = b.id),
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: isSelected ? const Color(0xFFECFDF5) : Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isSelected ? GlassTokens.mintGreen : GlassTokens.glassHairline,
-                            width: isSelected ? 1.5 : 1.0,
-                          ),
-                          boxShadow: GlassTokens.softShadow(),
-                        ),
-                        child: Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 16,
-                              backgroundImage: NetworkImage(b.photoUrl),
-                              backgroundColor: GlassTokens.bgLightBlue,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    bName,
-                                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: GlassTokens.inkPrimary),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  Text(
-                                    '${b.roleString} • ${b.battingStyle}',
-                                    style: const TextStyle(fontSize: 10, color: GlassTokens.inkSecondary),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (isSelected)
-                              const Icon(Icons.check_circle, color: NeoGlassTheme.neonEmerald, size: 20),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              Row(
-                children: [
-                  TextButton(
-                    onPressed: () => setState(() => step = 1),
-                    child: const Text('← Back', style: TextStyle(color: GlassTokens.inkSecondary)),
-                  ),
-                  const Spacer(),
-                  NeoGlassButton(
-                    onPressed: nextBatterId == null
-                        ? null
-                        : () {
-                            Navigator.pop(context);
-                            widget.onConfirmWicket(
-                              dismissalType: selectedType,
-                              dismissedPlayerId: dismissedBatterId,
-                              fielderId: selectedFielderId,
-                              nextBatterId: nextBatterId,
-                            );
-                          },
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFEF4444), Color(0xFFDC2626)],
-                    ),
-                    child: const Text(
-                      'Confirm Out & Bat 🏏',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ],
-              ),
-            ],
           ],
         ),
         ),

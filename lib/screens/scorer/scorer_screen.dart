@@ -1120,6 +1120,25 @@ class _ScorerScreenState extends State<ScorerScreen> {
                 const SizedBox(height: 14),
                 ManOfTheMatchSpotlightCard(match: match, db: db),
               ],
+              if (isScorer) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    final targetInn = inn2 ?? inn1;
+                    if (targetInn != null) {
+                      db.undoLastDelivery(targetInn.id);
+                    }
+                  },
+                  icon: const Icon(Icons.undo_rounded, size: 16),
+                  label: const Text('Undo Last Ball (Restore Live Match)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFB45309),
+                    side: const BorderSide(color: Color(0xFFF59E0B)),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
 
               // Innings Summaries
@@ -2555,6 +2574,20 @@ class _ScorerScreenState extends State<ScorerScreen> {
                                       fielderId: fielderId,
                                       nextBatterId: nextBatterId,
                                     );
+                                    if (!currentInnings.isCompleted &&
+                                        (currentInnings.currentStrikerId == null ||
+                                            currentInnings.currentNonStrikerId == null)) {
+                                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                                        if (mounted) {
+                                          _showNextBatterSelectDialog(
+                                            context,
+                                            db,
+                                            currentInnings,
+                                            battingTeamPlayers,
+                                          );
+                                        }
+                                      });
+                                    }
                                   },
                                 ),
                               );
@@ -2846,6 +2879,98 @@ class _ScorerScreenState extends State<ScorerScreen> {
     final dn = p.displayName.trim();
     if (dn.isNotEmpty) return dn;
     return fallback;
+  }
+
+  void _showNextBatterSelectDialog(
+    BuildContext context,
+    MockDatabase db,
+    Innings inn,
+    List<Player> batters,
+  ) {
+    final available = CricketRulesEngine.getAvailableIncomingBatsmen(
+      teamPlayers: batters,
+      deliveries: db.deliveries,
+      inningsId: inn.id,
+      currentStrikerId: inn.currentStrikerId,
+      currentNonStrikerId: inn.currentNonStrikerId,
+    );
+    if (available.isEmpty) return;
+
+    final needStriker = inn.currentStrikerId == null;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.person_add_alt_1_rounded, color: Color(0xFF009270), size: 22),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Select Next Batter',
+                style: TextStyle(color: GlassTokens.inkPrimary, fontSize: 16, fontWeight: FontWeight.w900),
+              ),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: 400,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  needStriker
+                      ? 'Choose the incoming batter to take strike:'
+                      : 'Choose the incoming batter for the non-striker end:',
+                  style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 10),
+                ...available.map((p) {
+                  final pName = _formatPlayerName(p, 'Batter');
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: ListTile(
+                      dense: true,
+                      leading: CircleAvatar(
+                        radius: 16,
+                        backgroundColor: const Color(0xFFECFDF5),
+                        child: const Icon(Icons.sports_cricket, color: Color(0xFF009270), size: 16),
+                      ),
+                      title: Text(
+                        pName,
+                        style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13.5, fontWeight: FontWeight.w800),
+                      ),
+                      subtitle: Text(
+                        '${p.roleString} • ${p.battingStyle}',
+                        style: const TextStyle(color: GlassTokens.inkMuted, fontSize: 11),
+                      ),
+                      trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Color(0xFF009270)),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        if (needStriker) {
+                          db.setStriker(inn.id, p.id);
+                        } else {
+                          db.setNonStriker(inn.id, p.id);
+                        }
+                      },
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   void _showBatterSelectDialog(

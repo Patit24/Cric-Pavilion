@@ -3359,12 +3359,32 @@ class MockDatabase extends ChangeNotifier {
   }
 
   void undoLastDelivery(String inningsId) {
-    final idx = deliveries.lastIndexWhere((d) => d.inningsId == inningsId && !d.isUndone);
+    final innIdx = inningsList.indexWhere((i) => i.id == inningsId);
+    if (innIdx == -1) return;
+    final inn = inningsList[innIdx];
+    var idx = deliveries.lastIndexWhere((d) => d.inningsId == inningsId && !d.isUndone);
+
+    // Cross-innings undo: if Innings 2 has 0 active balls, revert back to Innings 1 and undo its last ball
+    if (idx == -1 && inn.inningsNumber == 2) {
+      final inn1 = inningsList
+          .where((i) => i.matchId == inn.matchId && i.inningsNumber == 1)
+          .firstOrNull;
+      if (inn1 != null) {
+        inningsList.removeWhere((i) => i.id == inningsId);
+        final match = matches.where((m) => m.id == inn.matchId).firstOrNull;
+        if (match != null) {
+          match.currentInningsNumber = 1;
+          match.status = MatchStatus.live;
+        }
+        undoLastDelivery(inn1.id);
+      }
+      return;
+    }
     if (idx == -1) return;
+
     final last = deliveries[idx];
     last.isUndone = true;
 
-    final inn = inningsList.firstWhere((i) => i.id == inningsId);
     inn.totalRuns = (inn.totalRuns - last.totalRuns).clamp(0, 99999);
     if (last.isLegal && inn.legalBalls > 0) inn.legalBalls--;
     if (last.isWicket && inn.wickets > 0) inn.wickets--;
@@ -3413,7 +3433,7 @@ class MockDatabase extends ChangeNotifier {
           strikerCard.balls > 0 ? (strikerCard.runs / strikerCard.balls) * 100.0 : 0.0;
     }
 
-    // Revert Wicket on dismissed batter's BattingScorecard
+    // Revert Wicket on dismissed batter's BattingScorecard & remove unused replacement card
     if (last.isWicket) {
       final outPlayerId = last.dismissedPlayerId ?? last.strikerId;
       final outCard = battingScorecards
@@ -3423,6 +3443,13 @@ class MockDatabase extends ChangeNotifier {
         outCard.isOut = false;
         outCard.dismissalText = 'not out';
       }
+      battingScorecards.removeWhere((b) =>
+          b.inningsId == inningsId &&
+          b.playerId != last.strikerId &&
+          b.playerId != last.nonStrikerId &&
+          b.balls == 0 &&
+          b.runs == 0 &&
+          !b.isOut);
     }
 
     // Revert Bowler BowlingScorecard
@@ -3449,17 +3476,36 @@ class MockDatabase extends ChangeNotifier {
           : 0.0;
     }
 
-    // If the undone delivery had ended the match, restore live state
+    // If the undone delivery had ended Innings 1 or the match, restore live state
     final match = matches.where((m) => m.id == inn.matchId).firstOrNull;
-    if (match != null && match.status == MatchStatus.completed) {
-      match.status = MatchStatus.live;
-      match.winnerId = null;
-      match.winMargin = null;
-      match.playerOfTheMatchId = null;
-      match.playerOfTheMatchName = null;
+    if (match != null) {
+      if (inn.inningsNumber == 1 && match.currentInningsNumber == 2) {
+        final inn2 = inningsList.where((i) => i.matchId == match.id && i.inningsNumber == 2).firstOrNull;
+        final inn2HasBalls = inn2 != null &&
+            deliveries.any((d) => d.inningsId == inn2.id && !d.isUndone);
+        if (!inn2HasBalls) {
+          if (inn2 != null) {
+            inningsList.removeWhere((i) => i.id == inn2.id);
+          }
+          match.currentInningsNumber = 1;
+          match.status = MatchStatus.live;
+        }
+      }
+      if (match.status == MatchStatus.completed || match.status == MatchStatus.inningsBreak) {
+        match.status = MatchStatus.live;
+        match.winnerId = null;
+        match.winMargin = null;
+        match.playerOfTheMatchId = null;
+        match.playerOfTheMatchName = null;
+        whatsappNotifications.removeWhere(
+          (n) => n.auctionId == match.id && n.messageType == 'MATCH_RESULT',
+        );
+      }
+      FirestoreDatabaseService.pushMatch(match);
     }
 
     notifyListeners();
+    persistState();
   }
 
   void setupMatchPlayingXI({

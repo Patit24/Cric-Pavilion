@@ -617,10 +617,12 @@ class _CreateDirectMatchDialogState extends State<CreateDirectMatchDialog> {
               Row(
                 children: [
                   _buildStepPill(0, '1. Details'),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 4),
                   _buildStepPill(1, '2. Lineups'),
-                  const SizedBox(width: 6),
-                  _buildStepPill(2, '3. Toss & Crease'),
+                  const SizedBox(width: 4),
+                  _buildStepPill(2, '3. Toss'),
+                  const SizedBox(width: 4),
+                  _buildStepPill(3, '4. Crease'),
                 ],
               ),
               const SizedBox(height: 14),
@@ -662,12 +664,22 @@ class _CreateDirectMatchDialogState extends State<CreateDirectMatchDialog> {
                           return;
                         }
 
-                        if (_currentStep < 2) {
+                        if (_currentStep < 3) {
                           setState(() => _currentStep++);
                         } else {
                           final isTeamABatting = (_tossWinnerIndex == 0 && _tossDecision == 'bat') ||
                               (_tossWinnerIndex == 1 && _tossDecision == 'bowl');
                           final battingPlayers = isTeamABatting ? _teamAPlayers : _teamBPlayers;
+                          if (_directStrikerId == null ||
+                              (battingPlayers.length > 1 && _directNonStrikerId == null) ||
+                              _directBowlerId == null) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Please select Opening Striker, Non-Striker, and Bowler.'),
+                              ),
+                            );
+                            return;
+                          }
                           if (battingPlayers.length > 1 && _directStrikerId == _directNonStrikerId) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(content: Text('Striker and Non-Striker must be two different players.')),
@@ -687,8 +699,10 @@ class _CreateDirectMatchDialogState extends State<CreateDirectMatchDialog> {
                         _currentStep == 0
                             ? 'Next: Lineups →'
                             : _currentStep == 1
-                                ? 'Next: Toss & Crease →'
-                                : 'Start Live Scoring ⚡',
+                                ? 'Next: Toss →'
+                                : _currentStep == 2
+                                    ? 'Next: Crease Lineup →'
+                                    : 'Start Live Scoring ⚡',
                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                     ),
@@ -899,28 +913,10 @@ class _CreateDirectMatchDialogState extends State<CreateDirectMatchDialog> {
         );
 
       case 2:
-        final bool isTeamABatting = (_tossWinnerIndex == 0 && _tossDecision == 'bat') ||
+        final isTeamABatting = (_tossWinnerIndex == 0 && _tossDecision == 'bat') ||
             (_tossWinnerIndex == 1 && _tossDecision == 'bowl');
         final battingTeamName = isTeamABatting ? _teamANameController.text : _teamBNameController.text;
         final bowlingTeamName = isTeamABatting ? _teamBNameController.text : _teamANameController.text;
-        final battingPlayers = isTeamABatting ? _teamAPlayers : _teamBPlayers;
-        final bowlingPlayers = isTeamABatting ? _teamBPlayers : _teamAPlayers;
-
-        if (_directStrikerId == null || !battingPlayers.any((p) => p.id == _directStrikerId)) {
-          _directStrikerId = battingPlayers.firstOrNull?.id;
-        }
-        if (_directNonStrikerId == null || !battingPlayers.any((p) => p.id == _directNonStrikerId)) {
-          _directNonStrikerId = battingPlayers.length > 1 ? battingPlayers[1].id : battingPlayers.firstOrNull?.id;
-        }
-        if (_directBowlerId == null || !bowlingPlayers.any((p) => p.id == _directBowlerId)) {
-          _directBowlerId = bowlingPlayers.where((p) => p.role == PlayerRole.bowler).firstOrNull?.id ??
-              (bowlingPlayers.isNotEmpty ? bowlingPlayers.first.id : (battingPlayers.isNotEmpty ? battingPlayers.first.id : null));
-        }
-
-        final isSameBatter = _directStrikerId != null &&
-            _directNonStrikerId != null &&
-            _directStrikerId == _directNonStrikerId &&
-            battingPlayers.length > 1;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -948,19 +944,23 @@ class _CreateDirectMatchDialogState extends State<CreateDirectMatchDialog> {
                             _directBowlerId = null;
                           }),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
                             decoration: BoxDecoration(
-                              color: _tossWinnerIndex == 0 ? const Color(0xFF00F5A0) : Colors.white,
+                              color: _tossWinnerIndex == 0 ? const Color(0xFF009270) : Colors.white,
                               borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: _tossWinnerIndex == 0 ? const Color(0xFF009270) : const Color(0xFFCBD5E1),
+                              ),
                             ),
                             child: Center(
                               child: Text(
                                 _teamANameController.text,
                                 style: TextStyle(
-                                  color: _tossWinnerIndex == 0 ? Colors.black : Colors.white,
+                                  color: _tossWinnerIndex == 0 ? Colors.white : GlassTokens.inkPrimary,
                                   fontWeight: FontWeight.bold,
                                   fontSize: 12,
                                 ),
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ),
@@ -976,19 +976,23 @@ class _CreateDirectMatchDialogState extends State<CreateDirectMatchDialog> {
                             _directBowlerId = null;
                           }),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
                             decoration: BoxDecoration(
-                              color: _tossWinnerIndex == 1 ? const Color(0xFF00D9F5) : Colors.white,
+                              color: _tossWinnerIndex == 1 ? const Color(0xFF0284C7) : Colors.white,
                               borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: _tossWinnerIndex == 1 ? const Color(0xFF0284C7) : const Color(0xFFCBD5E1),
+                              ),
                             ),
                             child: Center(
                               child: Text(
                                 _teamBNameController.text,
                                 style: TextStyle(
-                                  color: _tossWinnerIndex == 1 ? Colors.black : Colors.white,
+                                  color: _tossWinnerIndex == 1 ? Colors.white : GlassTokens.inkPrimary,
                                   fontWeight: FontWeight.bold,
                                   fontSize: 12,
                                 ),
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ),
@@ -1012,14 +1016,17 @@ class _CreateDirectMatchDialogState extends State<CreateDirectMatchDialog> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 10),
                             decoration: BoxDecoration(
-                              color: _tossDecision == 'bat' ? Colors.white : Colors.white,
+                              color: _tossDecision == 'bat' ? const Color(0xFF0F172A) : Colors.white,
                               borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: _tossDecision == 'bat' ? const Color(0xFF0F172A) : const Color(0xFFCBD5E1),
+                              ),
                             ),
                             child: Center(
                               child: Text(
                                 '🏏 Elected to BAT',
                                 style: TextStyle(
-                                  color: _tossDecision == 'bat' ? Colors.black : GlassTokens.inkSecondary,
+                                  color: _tossDecision == 'bat' ? Colors.white : GlassTokens.inkSecondary,
                                   fontWeight: FontWeight.bold,
                                   fontSize: 12,
                                 ),
@@ -1040,14 +1047,17 @@ class _CreateDirectMatchDialogState extends State<CreateDirectMatchDialog> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 10),
                             decoration: BoxDecoration(
-                              color: _tossDecision == 'bowl' ? Colors.white : Colors.white,
+                              color: _tossDecision == 'bowl' ? const Color(0xFF0F172A) : Colors.white,
                               borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: _tossDecision == 'bowl' ? const Color(0xFF0F172A) : const Color(0xFFCBD5E1),
+                              ),
                             ),
                             child: Center(
                               child: Text(
                                 '⚾ Elected to BOWL',
                                 style: TextStyle(
-                                  color: _tossDecision == 'bowl' ? Colors.black : GlassTokens.inkSecondary,
+                                  color: _tossDecision == 'bowl' ? Colors.white : GlassTokens.inkSecondary,
                                   fontWeight: FontWeight.bold,
                                   fontSize: 12,
                                 ),
@@ -1058,10 +1068,51 @@ class _CreateDirectMatchDialogState extends State<CreateDirectMatchDialog> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFECFDF5),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFA7F3D0)),
+                    ),
+                    child: Text(
+                      'Innings 1: $battingTeamName will BAT • $bowlingTeamName will BOWL',
+                      style: const TextStyle(color: Color(0xFF065F46), fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                  ),
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+          ],
+        );
+
+      case 3:
+        final bool isTeamABatting = (_tossWinnerIndex == 0 && _tossDecision == 'bat') ||
+            (_tossWinnerIndex == 1 && _tossDecision == 'bowl');
+        final battingTeamName = isTeamABatting ? _teamANameController.text : _teamBNameController.text;
+        final bowlingTeamName = isTeamABatting ? _teamBNameController.text : _teamANameController.text;
+        final battingPlayers = isTeamABatting ? _teamAPlayers : _teamBPlayers;
+        final bowlingPlayers = isTeamABatting ? _teamBPlayers : _teamAPlayers;
+
+        if (_directStrikerId != null && !battingPlayers.any((p) => p.id == _directStrikerId)) {
+          _directStrikerId = null;
+        }
+        if (_directNonStrikerId != null && !battingPlayers.any((p) => p.id == _directNonStrikerId)) {
+          _directNonStrikerId = null;
+        }
+        if (_directBowlerId != null && !bowlingPlayers.any((p) => p.id == _directBowlerId)) {
+          _directBowlerId = null;
+        }
+
+        final isSameBatter = _directStrikerId != null &&
+            _directNonStrikerId != null &&
+            _directStrikerId == _directNonStrikerId &&
+            battingPlayers.length > 1;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
 
             // Opening Crease Lineup (Innings 1)
             Container(
@@ -1103,6 +1154,7 @@ class _CreateDirectMatchDialogState extends State<CreateDirectMatchDialog> {
                   const SizedBox(height: 4),
                   DropdownButtonFormField<String>(
                     value: _directStrikerId,
+                    hint: const Text('Select Opening Striker', style: TextStyle(color: GlassTokens.inkMuted, fontSize: 12)),
                     isExpanded: true,
                     dropdownColor: Colors.white,
                     style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12),
@@ -1125,6 +1177,7 @@ class _CreateDirectMatchDialogState extends State<CreateDirectMatchDialog> {
                   const SizedBox(height: 4),
                   DropdownButtonFormField<String>(
                     value: _directNonStrikerId,
+                    hint: const Text('Select Opening Non-Striker', style: TextStyle(color: GlassTokens.inkMuted, fontSize: 12)),
                     isExpanded: true,
                     dropdownColor: Colors.white,
                     style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12),
@@ -1152,6 +1205,7 @@ class _CreateDirectMatchDialogState extends State<CreateDirectMatchDialog> {
                   const SizedBox(height: 4),
                   DropdownButtonFormField<String>(
                     value: _directBowlerId,
+                    hint: const Text('Select Opening Bowler', style: TextStyle(color: GlassTokens.inkMuted, fontSize: 12)),
                     isExpanded: true,
                     dropdownColor: Colors.white,
                     style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12),
