@@ -813,7 +813,29 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                 const SizedBox(width: 8),
                 if (isLive)
                   const PulsingLiveBadge(label: 'LIVE', color: Color(0xFFEF4444))
-                else
+                else ...[
+                  if ((db.isTournamentCreator(m.tournamentId) || db.isMatchCreator(m.id)) &&
+                      (m.status == MatchStatus.scheduled || m.status == MatchStatus.toss)) ...[
+                    IconButton(
+                      onPressed: () {
+                        final tourn = db.getTournament(m.tournamentId) ?? db.tournament;
+                        _showScheduleMatchDialog(context, db, tourn, existingMatch: m);
+                      },
+                      icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFFD97706)),
+                      tooltip: 'Edit Match',
+                      constraints: const BoxConstraints(),
+                      padding: const EdgeInsets.all(4),
+                    ),
+                    const SizedBox(width: 2),
+                    IconButton(
+                      onPressed: () => _confirmDeleteScheduledMatch(context, db, m),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFEF4444)),
+                      tooltip: 'Delete Match',
+                      constraints: const BoxConstraints(),
+                      padding: const EdgeInsets.all(4),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
                     decoration: BoxDecoration(
@@ -829,6 +851,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                       ),
                     ),
                   ),
+                ],
               ],
             ),
             const SizedBox(height: 12),
@@ -2864,7 +2887,46 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     );
   }
 
-  void _showScheduleMatchDialog(BuildContext context, MockDatabase db, Tournament tourn) {
+  void _confirmDeleteScheduledMatch(BuildContext context, MockDatabase db, MatchModel match) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Delete Scheduled Match?', style: TextStyle(color: Color(0xFF0F172A), fontSize: 16, fontWeight: FontWeight.w900)),
+        content: Text(
+          'Remove "${match.stage}" from the tournament fixtures? This cannot be undone.',
+          style: const TextStyle(color: Color(0xFF475569), fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final ok = db.deleteTournamentMatch(match.id);
+              Navigator.pop(ctx);
+              if (ok) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Scheduled match deleted.')),
+                );
+              }
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
+            child: const Text('Delete', style: TextStyle(fontWeight: FontWeight.w800)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showScheduleMatchDialog(
+    BuildContext context,
+    MockDatabase db,
+    Tournament tourn, {
+    MatchModel? existingMatch,
+  }) {
     final tournTeams = db.teams.where((t) => t.tournamentId == tourn.id).toList();
     if (tournTeams.length < 2) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -2876,14 +2938,22 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
       return;
     }
 
-    String teamAId = tournTeams[0].id;
-    String teamBId = tournTeams[1].id;
-    final stageController = TextEditingController(text: '${tourn.shortName} League Match');
-    final venueController = TextEditingController(text: tourn.location);
-    final oversController = TextEditingController(text: '${tourn.overs}');
-    int matchOvers = tourn.overs;
+    String teamAId = existingMatch != null && tournTeams.any((t) => t.id == existingMatch.teamAId)
+        ? existingMatch.teamAId
+        : tournTeams[0].id;
+    String teamBId = existingMatch != null && tournTeams.any((t) => t.id == existingMatch.teamBId)
+        ? existingMatch.teamBId
+        : tournTeams[1].id;
+    final stageController = TextEditingController(
+      text: existingMatch?.stage ?? '${tourn.shortName} League Match',
+    );
+    final venueController = TextEditingController(
+      text: existingMatch?.venue ?? tourn.location,
+    );
+    int matchOvers = existingMatch?.overs ?? tourn.overs;
+    final oversController = TextEditingController(text: '$matchOvers');
     final presetOvers = [6, 10, 15, 20, 30, 50];
-    DateTime scheduledDateTime = DateTime.now().add(const Duration(hours: 2));
+    DateTime scheduledDateTime = existingMatch?.dateTime ?? DateTime.now().add(const Duration(hours: 2));
 
     showDialog(
       context: context,
@@ -2893,13 +2963,13 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
             backgroundColor: GlassTokens.bgLightBlue,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             title: Row(
-              children: const [
-                Icon(Icons.calendar_month, color: Color(0xFF34D399), size: 20),
-                SizedBox(width: 8),
+              children: [
+                const Icon(Icons.calendar_month, color: Color(0xFF34D399), size: 20),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Schedule Tournament Match',
-                    style: TextStyle(color: GlassTokens.inkPrimary, fontSize: 15, fontWeight: FontWeight.bold),
+                    existingMatch != null ? 'Edit Scheduled Match' : 'Schedule Tournament Match',
+                    style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 15, fontWeight: FontWeight.bold),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -3070,26 +3140,45 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
 
                   final finalOvers = int.tryParse(oversController.text.trim()) ?? matchOvers;
 
-                  db.scheduleMatchForTournament(
-                    tournamentId: tourn.id,
-                    teamAId: teamAId,
-                    teamBId: teamBId,
-                    venue: venueController.text,
-                    dateTime: scheduledDateTime,
-                    overs: finalOvers,
-                    stage: stageController.text,
-                  );
+                  if (existingMatch != null) {
+                    db.updateTournamentMatch(
+                      matchId: existingMatch.id,
+                      teamAId: teamAId,
+                      teamBId: teamBId,
+                      stage: stageController.text,
+                      venue: venueController.text,
+                      dateTime: scheduledDateTime,
+                      overs: finalOvers,
+                    );
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        backgroundColor: Color(0xFF009270),
+                        content: Text('Scheduled match updated!'),
+                      ),
+                    );
+                  } else {
+                    db.scheduleMatchForTournament(
+                      tournamentId: tourn.id,
+                      teamAId: teamAId,
+                      teamBId: teamBId,
+                      venue: venueController.text,
+                      dateTime: scheduledDateTime,
+                      overs: finalOvers,
+                      stage: stageController.text,
+                    );
 
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      backgroundColor: const Color(0xFF009270),
-                      content: Text('Match scheduled ($finalOvers Ov)! Scorer Room PIN: ${tourn.passcode}'),
-                    ),
-                  );
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        backgroundColor: const Color(0xFF009270),
+                        content: Text('Match scheduled ($finalOvers Ov)! Scorer Room PIN: ${tourn.passcode}'),
+                      ),
+                    );
+                  }
                 },
                 style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF34D399), foregroundColor: Colors.black),
-                child: const Text('Schedule Match', style: TextStyle(fontWeight: FontWeight.bold)),
+                child: Text(existingMatch != null ? 'Save Changes' : 'Schedule Match', style: const TextStyle(fontWeight: FontWeight.bold)),
               ),
             ],
           );

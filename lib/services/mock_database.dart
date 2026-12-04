@@ -7360,6 +7360,109 @@ class MockDatabase extends ChangeNotifier {
     return newMatch;
   }
 
+  /// Host-only: edits a scheduled/upcoming tournament match (teams, stage, venue, date/time, overs).
+  bool updateTournamentMatch({
+    required String matchId,
+    required String teamAId,
+    required String teamBId,
+    required String stage,
+    required String venue,
+    required DateTime dateTime,
+    required int overs,
+  }) {
+    final idx = matches.indexWhere((m) => m.id == matchId);
+    if (idx == -1) return false;
+    final old = matches[idx];
+    if (!isTournamentCreator(old.tournamentId) && !isMatchCreator(old.id)) {
+      return false;
+    }
+    if (old.status != MatchStatus.scheduled && old.status != MatchStatus.toss) {
+      return false;
+    }
+    if (teamAId == teamBId) return false;
+
+    final updated = MatchModel(
+      id: old.id,
+      tournamentId: old.tournamentId,
+      stage: stage.trim().isNotEmpty ? stage.trim() : old.stage,
+      teamAId: teamAId,
+      teamBId: teamBId,
+      venue: venue.trim().isNotEmpty ? venue.trim() : old.venue,
+      dateTime: dateTime,
+      overs: overs > 0 ? overs : old.overs,
+      status: old.status,
+      tossWonBy: old.tossWonBy,
+      tossDecision: old.tossDecision,
+      battingFirstId: old.battingFirstId,
+      winnerId: old.winnerId,
+      winMargin: old.winMargin,
+      currentInningsNumber: old.currentInningsNumber,
+      playingXIA: old.teamAId == teamAId ? old.playingXIA : const [],
+      playingXIB: old.teamBId == teamBId ? old.playingXIB : const [],
+      captainAId: old.teamAId == teamAId ? old.captainAId : null,
+      captainBId: old.teamBId == teamBId ? old.captainBId : null,
+      keeperAId: old.teamAId == teamAId ? old.keeperAId : null,
+      keeperBId: old.teamBId == teamBId ? old.keeperBId : null,
+      createdByUserId: old.createdByUserId,
+      createdByEmail: old.createdByEmail,
+    );
+    matches[idx] = updated;
+
+    // Keep unstarted innings aligned with edited teams
+    for (final inn in inningsList.where((i) => i.matchId == matchId && i.legalBalls == 0)) {
+      if (inn.inningsNumber == 1) {
+        inn.battingTeamId = teamAId;
+        inn.bowlingTeamId = teamBId;
+      } else {
+        inn.battingTeamId = teamBId;
+        inn.bowlingTeamId = teamAId;
+      }
+    }
+
+    FirestoreDatabaseService.pushMatch(updated);
+    persistState();
+    logAudit(
+      category: 'MATCH',
+      action: 'SCHEDULED_MATCH_UPDATED',
+      details: 'Updated scheduled fixture ${updated.stage} (${updated.id}).',
+      tournamentId: updated.tournamentId,
+      performedBy: currentUser?.id ?? 'system',
+    );
+    notifyListeners();
+    return true;
+  }
+
+  /// Host-only: deletes a scheduled/upcoming tournament match.
+  bool deleteTournamentMatch(String matchId) {
+    final idx = matches.indexWhere((m) => m.id == matchId);
+    if (idx == -1) return false;
+    final m = matches[idx];
+    if (!isTournamentCreator(m.tournamentId) && !isMatchCreator(m.id)) {
+      return false;
+    }
+    if (m.status == MatchStatus.completed) {
+      return false;
+    }
+
+    matches.removeAt(idx);
+    inningsList.removeWhere((i) => i.matchId == matchId);
+    deliveries.removeWhere((d) => d.matchId == matchId);
+    battingScorecards.removeWhere((b) => b.matchId == matchId);
+    bowlingScorecards.removeWhere((b) => b.matchId == matchId);
+    scoringRooms.removeWhere((r) => r.matchId == matchId);
+
+    persistState();
+    logAudit(
+      category: 'MATCH',
+      action: 'SCHEDULED_MATCH_DELETED',
+      details: 'Deleted scheduled fixture ${m.stage} (${m.id}).',
+      tournamentId: m.tournamentId,
+      performedBy: currentUser?.id ?? 'system',
+    );
+    notifyListeners();
+    return true;
+  }
+
   Team addTeamToTournament({
     required String tournamentId,
     required String name,
