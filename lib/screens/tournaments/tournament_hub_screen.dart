@@ -761,6 +761,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     final isCompleted = m.status == MatchStatus.completed;
 
     final String statusText;
+    final String timingText = dateFormat.format(m.dateTime);
     if (isCompleted) {
       if (m.winnerId == 'tie' || m.winnerId == 'super_over') {
         statusText = m.winMargin ?? 'Match Tied';
@@ -770,9 +771,9 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
         statusText = 'Match Completed';
       }
     } else if (isLive) {
-      statusText = 'Live ball-by-ball scoring active';
+      statusText = 'Live ball-by-ball scoring • Started $timingText';
     } else {
-      statusText = dateFormat.format(m.dateTime);
+      statusText = 'Scheduled: $timingText';
     }
 
     return Container(
@@ -942,7 +943,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                       label: Text(
                         !db.areTeamsReadyForScoring(m.teamAId, m.teamBId)
                             ? 'Fill Players to Score'
-                            : (isLive ? '🔴 Live Scorer Console' : 'Start Scoring'),
+                            : (isLive ? '🔴 Live Scorer Console' : '🪙 Coin Toss & Start'),
                         style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
                       ),
                       style: ElevatedButton.styleFrom(
@@ -2882,6 +2883,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     final oversController = TextEditingController(text: '${tourn.overs}');
     int matchOvers = tourn.overs;
     final presetOvers = [6, 10, 15, 20, 30, 50];
+    DateTime scheduledDateTime = DateTime.now().add(const Duration(hours: 2));
 
     showDialog(
       context: context,
@@ -2940,6 +2942,78 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                     controller: venueController,
                     style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
                     decoration: const InputDecoration(labelText: 'Ground / Venue', labelStyle: TextStyle(color: GlassTokens.inkSecondary)),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('MATCH DATE & TIMING', style: TextStyle(color: Color(0xFF009270), fontSize: 11, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: scheduledDateTime,
+                              firstDate: DateTime(2024),
+                              lastDate: DateTime(2030),
+                            );
+                            if (picked != null) {
+                              setDlg(() {
+                                scheduledDateTime = DateTime(
+                                  picked.year,
+                                  picked.month,
+                                  picked.day,
+                                  scheduledDateTime.hour,
+                                  scheduledDateTime.minute,
+                                );
+                              });
+                            }
+                          },
+                          icon: const Icon(Icons.calendar_today, size: 14),
+                          label: Text(
+                            DateFormat('d MMM yyyy').format(scheduledDateTime),
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: GlassTokens.inkPrimary,
+                            backgroundColor: Colors.white,
+                            side: const BorderSide(color: GlassTokens.glassHairline),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final picked = await showTimePicker(
+                              context: context,
+                              initialTime: TimeOfDay.fromDateTime(scheduledDateTime),
+                            );
+                            if (picked != null) {
+                              setDlg(() {
+                                scheduledDateTime = DateTime(
+                                  scheduledDateTime.year,
+                                  scheduledDateTime.month,
+                                  scheduledDateTime.day,
+                                  picked.hour,
+                                  picked.minute,
+                                );
+                              });
+                            }
+                          },
+                          icon: const Icon(Icons.access_time, size: 14),
+                          label: Text(
+                            DateFormat('h:mm a').format(scheduledDateTime),
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: GlassTokens.inkPrimary,
+                            backgroundColor: Colors.white,
+                            side: const BorderSide(color: GlassTokens.glassHairline),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   const Text('MATCH OVERS', style: TextStyle(color: Color(0xFFD97706), fontSize: 11, fontWeight: FontWeight.bold)),
@@ -3001,7 +3075,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                     teamAId: teamAId,
                     teamBId: teamBId,
                     venue: venueController.text,
-                    dateTime: DateTime.now().add(const Duration(hours: 2)),
+                    dateTime: scheduledDateTime,
                     overs: finalOvers,
                     stage: stageController.text,
                   );

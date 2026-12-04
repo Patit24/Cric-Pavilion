@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../models/models.dart';
 import '../../services/mock_database.dart';
@@ -739,7 +740,7 @@ class _ScorerScreenState extends State<ScorerScreen> {
                 shape: BoxShape.circle,
                 border: Border.all(color: const Color(0xFF34D399), width: 2),
               ),
-              child: const Icon(Icons.sports_cricket, size: 48, color: GlassTokens.inkPrimary),
+              child: const Icon(Icons.sports_cricket, size: 48, color: Colors.white),
             ),
             const SizedBox(height: 20),
             Text(
@@ -753,7 +754,7 @@ class _ScorerScreenState extends State<ScorerScreen> {
             ),
             const SizedBox(height: 4),
             Text(
-              '${match.venue} • ${match.overs} Overs T20',
+              '${match.venue} • ${match.overs} Overs • ${DateFormat('EEE, d MMM • h:mm a').format(match.dateTime)}',
               style: const TextStyle(color: GlassTokens.inkMuted, fontSize: 12),
             ),
             const SizedBox(height: 28),

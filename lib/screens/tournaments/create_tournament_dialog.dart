@@ -1,12 +1,10 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import '../../models/models.dart';
 import '../../services/mock_database.dart';
 import '../../theme/neo_glass_theme.dart';
 import '../../utils/photo_picker_helper.dart';
 import '../../widgets/app_animations.dart';
 import '../../widgets/auth_modal_dialog.dart';
-import '../scorer/scorer_screen.dart';
 import 'tournament_hub_screen.dart';
 
 class CreateTournamentDialog extends StatefulWidget {
@@ -1834,183 +1832,18 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
 
     Navigator.pop(context);
 
-    final inauguralMatch = widget.db.matches.where((m) => m.tournamentId == created.id).firstOrNull;
-    if (inauguralMatch != null) {
-      _showTournamentCreatedIdPassDialog(context, created, inauguralMatch);
-    } else {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (ctx) => TournamentHubScreen(initialTournamentId: created.id),
-        ),
-      );
-    }
-  }
-
-  void _showTournamentCreatedIdPassDialog(BuildContext context, Tournament tourn, MatchModel inauguralMatch) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: GlassTokens.bgLightBlue,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: Color(0xFF00F5A0), width: 1.4),
-        ),
-        contentPadding: const EdgeInsets.all(22),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Header Badge & Title
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF00F5A0).withValues(alpha: 0.15),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.emoji_events, color: Color(0xFF00F5A0), size: 26),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          tourn.name,
-                          style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 16, fontWeight: FontWeight.bold),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          'Tournament Created • ${tourn.overs} Overs T20',
-                          style: const TextStyle(color: Color(0xFF34D399), fontSize: 11, fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // ID & Passcode Box
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: GlassTokens.glassHairline),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text('Scorer Room ID:', style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 12)),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: GlassTokens.bgLightBlue,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: GlassTokens.electricBlue.withValues(alpha: 0.35)),
-                          ),
-                          child: Text(
-                            tourn.roomId,
-                            style: const TextStyle(color: GlassTokens.electricBlue, fontSize: 13, fontWeight: FontWeight.bold, letterSpacing: 1),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Divider(color: GlassTokens.glassHairline, height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text('Scorer PIN / Passcode:', style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 12)),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: GlassTokens.bgLightBlue,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: Color(0xFFD97706).withValues(alpha: 0.5)),
-                          ),
-                          child: Text(
-                            tourn.passcode,
-                            style: const TextStyle(color: Color(0xFFD97706), fontSize: 13, fontWeight: FontWeight.bold, letterSpacing: 2),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              // Organizer Access Notice
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF009270).withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFF059669)),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
-                    Icon(Icons.verified_user, color: Color(0xFF34D399), size: 16),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'You are the Organizer: Live scoring is unlocked for you immediately! Share this Room ID and PIN only with delegates or other scorers if you want someone else to score.',
-                        style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 11, height: 1.3),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 18),
-
-              // Buttons
-              ElevatedButton.icon(
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => ScorerScreen(initialMatchId: inauguralMatch.id),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.sports_cricket, size: 18, color: Colors.black),
-                label: const Text('Conduct Toss & Start Match Scoring 🚀', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 13)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF00F5A0),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                ),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton(
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => TournamentHubScreen(initialTournamentId: tourn.id),
-                    ),
-                  );
-                },
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: GlassTokens.glassHairline),
-                  padding: const EdgeInsets.symmetric(vertical: 11),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                ),
-                child: const Text('View Tournament Hub', style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 12)),
-              ),
-            ],
-          ),
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (ctx) => TournamentHubScreen(initialTournamentId: created.id),
+      ),
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: const Color(0xFF009270),
+        duration: const Duration(seconds: 5),
+        content: Text(
+          '🏆 ${created.name} created! Room: ${created.roomId} • PIN: ${created.passcode}. Add teams, players & fixtures here.',
         ),
       ),
     );
