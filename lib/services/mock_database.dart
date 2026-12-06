@@ -7,6 +7,7 @@ import 'database_persistence_service.dart';
 import 'server_sync_service.dart';
 import 'firestore_database_service.dart';
 import 'google_auth_service.dart';
+import 'tournament_bracket_engine.dart';
 
 class MockDatabase extends ChangeNotifier {
   bool _persistScheduled = false;
@@ -2903,6 +2904,7 @@ class MockDatabase extends ChangeNotifier {
         final wicketsLeft = (10 - inn.wickets) > 0 ? (10 - inn.wickets) : 1;
         match.winMargin = '$wicketsLeft wickets';
         _assignManOfTheMatch(match);
+        progressKnockoutBracketOnMatchComplete(match);
         dispatchMatchResultToPlayersWhatsApp(match.id);
       } else if (inn.legalBalls >= match.overs * 6 || isAllOut) {
         inn.isCompleted = true;
@@ -2916,6 +2918,7 @@ class MockDatabase extends ChangeNotifier {
           match.winMargin = '$runsDefended runs';
         }
         _assignManOfTheMatch(match);
+        progressKnockoutBracketOnMatchComplete(match);
         if (match.winnerId != 'tie') {
           dispatchMatchResultToPlayersWhatsApp(match.id);
         }
@@ -3000,6 +3003,7 @@ class MockDatabase extends ChangeNotifier {
           match.winMargin = '$runsDefended runs';
         }
         _assignManOfTheMatch(match);
+        progressKnockoutBracketOnMatchComplete(match);
         if (match.winnerId != 'tie') {
           dispatchMatchResultToPlayersWhatsApp(match.id);
         }
@@ -3122,6 +3126,7 @@ class MockDatabase extends ChangeNotifier {
         }
       }
       _assignManOfTheMatch(match);
+      progressKnockoutBracketOnMatchComplete(match);
       if (match.winnerId != 'tie') {
         dispatchMatchResultToPlayersWhatsApp(match.id);
       }
@@ -5000,6 +5005,7 @@ class MockDatabase extends ChangeNotifier {
     String endDate = '2026-12-15',
     String description = '',
     List<Map<String, dynamic>>? customTeamsWithPlayers,
+    TournamentStructureConfig? structureConfig,
   }) {
     final cleanId = 'tourn_${shortName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_')}_${DateTime.now().millisecondsSinceEpoch}';
     final cleanRoomId = roomId.trim().toUpperCase();
@@ -5034,6 +5040,7 @@ class MockDatabase extends ChangeNotifier {
       createdBy: creatorName,
       createdByUserId: creatorId,
       createdByEmail: creatorEmail,
+      structureConfig: structureConfig,
     );
     tournaments.insert(0, newTourn);
 
@@ -5150,8 +5157,32 @@ class MockDatabase extends ChangeNotifier {
       }
     }
 
-    // Create inaugural match between Team 1 and Team 2
-    if (createdTeams.length >= 2) {
+    // Wire TournamentStructureConfig groups & planned bracket if configured
+    if (newTourn.structureConfig != null) {
+      final cfg = newTourn.structureConfig!;
+      final createdIds = createdTeams.map((t) => t.id).toList();
+      if (cfg.format != TournamentCompetitionFormat.directKnockout &&
+          cfg.groups.isEmpty) {
+        cfg.groups = TournamentBracketEngine.buildDefaultGroups(
+          numberOfGroups: cfg.numberOfGroups,
+          teamsPerGroup: cfg.teamsPerGroup,
+          teamIds: createdIds,
+        );
+      } else if (cfg.groups.isNotEmpty &&
+          createdIds.isNotEmpty &&
+          cfg.groups.every((g) => g.teamIds.isEmpty)) {
+        for (int i = 0; i < createdIds.length; i++) {
+          cfg.groups[i % cfg.groups.length].teamIds.add(createdIds[i]);
+        }
+      }
+      if (cfg.bracketSlots.isEmpty) {
+        cfg.bracketSlots = TournamentBracketEngine.generateBracketSlots(
+          config: cfg,
+          directTeamIds: createdIds,
+        );
+      }
+    } else if (createdTeams.length >= 2) {
+      // Create inaugural match between Team 1 and Team 2 for quick tournaments without structured format
       final newMatchId = 'match_${cleanId}_1';
       final inauguralMatch = MatchModel(
         id: newMatchId,
@@ -7217,16 +7248,66 @@ class MockDatabase extends ChangeNotifier {
       return [];
     }
 
-    final tournMatches = matches.where((m) => m.tournamentId == tournamentId).toList();
+    final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    final rules = tourn?.structureConfig?.rules ?? TournamentQualificationRule();
+    final tournMatches = matches
+        .where((m) => m.tournamentId == tournamentId && m.bracketSlotId.isEmpty)
+        .toList();
 
+    return _computeStandingsForTeams(
+      targetTeams: tournTeams,
+      relevantMatches: tournMatches,
+      rules: rules,
+    );
+  }
+
+  List<TournamentStanding> getGroupStandings(
+      String tournamentId, String groupId) {
+    final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    final cfg = tourn?.structureConfig;
+    if (cfg == null) return [];
+    final group = cfg.groups.where((g) => g.id == groupId).firstOrNull;
+    if (group == null) return [];
+
+    final groupTeams = teams
+        .where((t) => t.tournamentId == tournamentId && group.teamIds.contains(t.id))
+        .toList();
+    if (groupTeams.isEmpty) return [];
+
+    final groupTeamSet = group.teamIds.toSet();
+    final groupMatches = matches.where((m) {
+      if (m.tournamentId != tournamentId) return false;
+      if (m.bracketSlotId.isNotEmpty) return false;
+      if (m.groupId == groupId) return true;
+      return m.groupId.isEmpty &&
+          groupTeamSet.contains(m.teamAId) &&
+          groupTeamSet.contains(m.teamBId);
+    }).toList();
+
+    return _computeStandingsForTeams(
+      targetTeams: groupTeams,
+      relevantMatches: groupMatches,
+      rules: cfg.rules,
+    );
+  }
+
+  List<TournamentStanding> _computeStandingsForTeams({
+    required List<Team> targetTeams,
+    required List<MatchModel> relevantMatches,
+    required TournamentQualificationRule rules,
+  }) {
     final List<TournamentStanding> list = [];
-    for (final t in tournTeams) {
-      final teamMatches = tournMatches.where((m) => m.teamAId == t.id || m.teamBId == t.id).toList();
-      final completed = teamMatches.where((m) => m.status == MatchStatus.completed).toList();
+    for (final t in targetTeams) {
+      final teamMatches = relevantMatches
+          .where((m) => m.teamAId == t.id || m.teamBId == t.id)
+          .toList();
+      final completed =
+          teamMatches.where((m) => m.status == MatchStatus.completed).toList();
 
       int won = 0;
       int lost = 0;
       int tied = 0;
+      int noResult = 0;
       int playedCount = 0;
       int runsFor = 0;
       double oversFor = 0.0;
@@ -7235,7 +7316,6 @@ class MockDatabase extends ChangeNotifier {
 
       for (final m in completed) {
         if (m.winnerId == 'super_over') {
-          // Original tied match resolved via Super Over: Super Over carries the result/points
           continue;
         }
         playedCount++;
@@ -7243,8 +7323,14 @@ class MockDatabase extends ChangeNotifier {
           won++;
         } else if (m.winnerId == 'tie') {
           tied++;
+        } else if (m.winnerId == 'no_result' || m.winnerId == 'abandoned') {
+          noResult++;
         } else if (m.winnerId != null && m.winnerId!.isNotEmpty) {
           lost++;
+        }
+
+        if (m.winnerId == 'no_result' || m.winnerId == 'abandoned') {
+          continue;
         }
 
         final matchInns = inningsList.where((i) => i.matchId == m.id).toList();
@@ -7265,7 +7351,12 @@ class MockDatabase extends ChangeNotifier {
 
       final forRate = oversFor > 0 ? (runsFor / oversFor) : 0.0;
       final againstRate = oversAgainst > 0 ? (runsAgainst / oversAgainst) : 0.0;
-      final nrr = (oversFor > 0 || oversAgainst > 0) ? (forRate - againstRate) : 0.0;
+      final nrr =
+          (oversFor > 0 || oversAgainst > 0) ? (forRate - againstRate) : 0.0;
+      final pts = (won * rules.winPoints) +
+          (tied * rules.tiePoints) +
+          (noResult * rules.noResultPoints) +
+          (lost * rules.lossPoints);
 
       list.add(
         TournamentStanding(
@@ -7276,19 +7367,46 @@ class MockDatabase extends ChangeNotifier {
           matchesPlayed: playedCount,
           won: won,
           lost: lost,
-          points: (won * 2) + tied,
+          tied: tied,
+          noResult: noResult,
+          points: pts,
           netRunRate: double.parse(nrr.toStringAsFixed(3)),
         ),
       );
     }
 
     list.sort((a, b) {
-      final cmp = b.points.compareTo(a.points);
-      if (cmp != 0) return cmp;
-      return b.netRunRate.compareTo(a.netRunRate);
+      final cmpPts = b.points.compareTo(a.points);
+      if (cmpPts != 0) return cmpPts;
+      final cmpNrr = b.netRunRate.compareTo(a.netRunRate);
+      if (cmpNrr != 0) return cmpNrr;
+      if (rules.useHeadToHeadTieBreaker) {
+        final h2h = _headToHeadCompare(a.teamId, b.teamId, relevantMatches);
+        if (h2h != 0) return h2h;
+      }
+      return a.teamName.compareTo(b.teamName);
     });
 
     return list;
+  }
+
+  /// Returns negative if [teamAId] beat [teamBId] more often (so A ranks first).
+  int _headToHeadCompare(
+    String teamAId,
+    String teamBId,
+    List<MatchModel> relevantMatches,
+  ) {
+    int aWins = 0;
+    int bWins = 0;
+    for (final m in relevantMatches) {
+      if (m.status != MatchStatus.completed) continue;
+      final involvesBoth = (m.teamAId == teamAId && m.teamBId == teamBId) ||
+          (m.teamAId == teamBId && m.teamBId == teamAId);
+      if (!involvesBoth) continue;
+      if (m.winnerId == teamAId) aWins++;
+      if (m.winnerId == teamBId) bWins++;
+    }
+    return bWins.compareTo(aWins);
   }
 
   MatchModel scheduleMatchForTournament({
@@ -7299,10 +7417,13 @@ class MockDatabase extends ChangeNotifier {
     required DateTime dateTime,
     required int overs,
     String stage = 'League Stage',
+    String groupId = '',
+    int roundNumber = 0,
+    String bracketSlotId = '',
   }) {
     final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull ?? tournament;
     final matchIndex = matches.where((m) => m.tournamentId == tournamentId).length + 1;
-    final newMatchId = 'match_${tournamentId}_${DateTime.now().millisecondsSinceEpoch}';
+    final newMatchId = 'match_${tournamentId}_${DateTime.now().millisecondsSinceEpoch}_$matchIndex';
 
     final inn1Id = 'inn_${newMatchId}_1';
     final inn2Id = 'inn_${newMatchId}_2';
@@ -7339,6 +7460,9 @@ class MockDatabase extends ChangeNotifier {
       createdByEmail: (currentUser?.email.trim().isNotEmpty == true)
           ? currentUser!.email.trim().toLowerCase()
           : tourn.createdByEmail,
+      groupId: groupId,
+      roundNumber: roundNumber,
+      bracketSlotId: bracketSlotId,
     );
     matches.add(newMatch);
 
@@ -7845,6 +7969,7 @@ class MockDatabase extends ChangeNotifier {
     match.status = MatchStatus.completed;
     match.winnerId = 'tie';
     match.winMargin = 'Match Tied (Points Divided 1-1)';
+    progressKnockoutBracketOnMatchComplete(match);
     dispatchMatchResultToPlayersWhatsApp(match.id, forceResend: true);
     notifyListeners();
     persistState();
@@ -8253,6 +8378,504 @@ class MockDatabase extends ChangeNotifier {
     }
 
     return scenarios;
+  }
+
+  // ---------------------------------------------------------------------------
+  // TOURNAMENT GROUP STAGE, FIXTURES & ROAD TO FINAL ENGINE INTEGRATION
+  // ---------------------------------------------------------------------------
+
+  bool isMatchVisibleToPublic(MatchModel match) {
+    if (match.tournamentId.isEmpty ||
+        match.tournamentId == 'standalone' ||
+        match.tournamentId == 'direct') {
+      return true;
+    }
+    final tourn = tournaments.where((t) => t.id == match.tournamentId).firstOrNull;
+    final cfg = tourn?.structureConfig;
+    if (cfg != null && !cfg.fixturesPublished) {
+      return isTournamentCreator(tourn!.id);
+    }
+    return true;
+  }
+
+  /// Host configures or updates the tournament format, groups, and rules.
+  bool configureTournamentStructure(
+    String tournamentId,
+    TournamentStructureConfig config, {
+    bool regenerateBracket = true,
+  }) {
+    final idx = tournaments.indexWhere((t) => t.id == tournamentId);
+    if (idx == -1) return false;
+    final tourn = tournaments[idx];
+    if (config.groups.isEmpty &&
+        config.format != TournamentCompetitionFormat.directKnockout) {
+      final tIds = teams
+          .where((t) => t.tournamentId == tournamentId)
+          .map((t) => t.id)
+          .toList();
+      config.groups = TournamentBracketEngine.buildDefaultGroups(
+        numberOfGroups: config.numberOfGroups,
+        teamsPerGroup: config.teamsPerGroup,
+        teamIds: tIds,
+      );
+    }
+    if (regenerateBracket || config.bracketSlots.isEmpty) {
+      final tIds = teams
+          .where((t) => t.tournamentId == tournamentId)
+          .map((t) => t.id)
+          .toList();
+      config.bracketSlots = TournamentBracketEngine.generateBracketSlots(
+        config: config,
+        directTeamIds: tIds,
+      );
+    }
+    tourn.structureConfig = config;
+    notifyListeners();
+    persistState();
+    logAudit(
+      category: 'tournament',
+      action: 'Structure Configured',
+      details:
+          'Format: ${config.format.name}, Groups: ${config.numberOfGroups}, Qualifying/Group: ${config.qualifyingPerGroup}',
+      tournamentId: tournamentId,
+    );
+    return true;
+  }
+
+  /// Auto-distributes all tournament teams evenly across configured groups.
+  bool autoAssignTeamsToGroups(String tournamentId) {
+    final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    final cfg = tourn?.structureConfig;
+    if (tourn == null || cfg == null) return false;
+    if (cfg.groups.isEmpty) {
+      cfg.groups = TournamentBracketEngine.buildDefaultGroups(
+        numberOfGroups: cfg.numberOfGroups,
+        teamsPerGroup: cfg.teamsPerGroup,
+      );
+    }
+    for (final g in cfg.groups) {
+      g.teamIds.clear();
+    }
+    final tournTeams =
+        teams.where((t) => t.tournamentId == tournamentId).toList();
+    for (int i = 0; i < tournTeams.length; i++) {
+      cfg.groups[i % cfg.groups.length].teamIds.add(tournTeams[i].id);
+    }
+    notifyListeners();
+    persistState();
+    return true;
+  }
+
+  /// Moves [teamId] from any existing group into [targetGroupId], enforcing
+  /// single-membership and group capacity (unless unequal groups are allowed).
+  bool moveTeamBetweenGroups({
+    required String tournamentId,
+    required String teamId,
+    required String targetGroupId,
+  }) {
+    final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    final cfg = tourn?.structureConfig;
+    if (tourn == null || cfg == null || cfg.tournamentLocked) return false;
+    final target = cfg.groups.where((g) => g.id == targetGroupId).firstOrNull;
+    if (target == null) return false;
+
+    if (!cfg.rules.allowUnequalGroups &&
+        !target.teamIds.contains(teamId) &&
+        target.teamIds.length >= target.maxTeams) {
+      return false;
+    }
+
+    for (final g in cfg.groups) {
+      g.teamIds.remove(teamId);
+    }
+    target.teamIds.add(teamId);
+    notifyListeners();
+    persistState();
+    return true;
+  }
+
+  /// Validates that every tournament team is assigned to exactly one group.
+  String? validateGroupAssignments(String tournamentId) {
+    final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    final cfg = tourn?.structureConfig;
+    if (tourn == null || cfg == null) return 'Tournament structure missing.';
+    if (cfg.format == TournamentCompetitionFormat.directKnockout) return null;
+
+    final tournTeams =
+        teams.where((t) => t.tournamentId == tournamentId).toList();
+    if (tournTeams.length < 2) {
+      return 'Add at least 2 teams before generating fixtures.';
+    }
+
+    final seen = <String>{};
+    for (final g in cfg.groups) {
+      for (final tid in g.teamIds) {
+        if (!seen.add(tid)) {
+          return 'A team is assigned to multiple groups.';
+        }
+      }
+      if (!cfg.rules.allowUnequalGroups && g.teamIds.length > g.maxTeams) {
+        return '${g.name} exceeds capacity (${g.teamIds.length}/${g.maxTeams}).';
+      }
+    }
+
+    for (final t in tournTeams) {
+      if (!seen.contains(t.id)) {
+        return '${t.name} is not assigned to any group.';
+      }
+    }
+    return null;
+  }
+
+  /// Generates group-stage round-robin fixtures using the Circle Method.
+  /// Unstarted scheduled group fixtures for this tournament are replaced.
+  List<MatchModel> generateGroupFixtures({
+    required String tournamentId,
+    DateTime? startDateTime,
+    String? defaultVenue,
+    Duration matchInterval = const Duration(hours: 4),
+  }) {
+    final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    final cfg = tourn?.structureConfig;
+    if (tourn == null || cfg == null) return [];
+    if (validateGroupAssignments(tournamentId) != null) return [];
+
+    // Remove only unstarted scheduled group fixtures before regenerating
+    matches.removeWhere(
+      (m) =>
+          m.tournamentId == tournamentId &&
+          m.groupId.isNotEmpty &&
+          m.status == MatchStatus.scheduled,
+    );
+
+    final baseTime =
+        startDateTime ?? DateTime.now().add(const Duration(hours: 2));
+    final venue =
+        (defaultVenue != null && defaultVenue.trim().isNotEmpty)
+            ? defaultVenue.trim()
+            : tourn.location;
+    final doubleRR = cfg.roundRobinType == GroupRoundRobinType.double;
+
+    final created = <MatchModel>[];
+    int globalSlot = 0;
+
+    // Interleave rounds across groups so Round 1 of all groups comes first,
+    // avoiding consecutive matches for any single team.
+    final groupRoundsMap = <String, List<List<(String, String)>>>{};
+    int maxRounds = 0;
+    for (final g in cfg.groups) {
+      final rounds = TournamentBracketEngine.generateRoundRobinRounds(
+        g.teamIds,
+        doubleRoundRobin: doubleRR,
+      );
+      groupRoundsMap[g.id] = rounds;
+      if (rounds.length > maxRounds) maxRounds = rounds.length;
+    }
+
+    for (int r = 0; r < maxRounds; r++) {
+      for (final g in cfg.groups) {
+        final rounds = groupRoundsMap[g.id]!;
+        if (r >= rounds.length) continue;
+        for (final pair in rounds[r]) {
+          final match = scheduleMatchForTournament(
+            tournamentId: tournamentId,
+            teamAId: pair.$1,
+            teamBId: pair.$2,
+            venue: venue,
+            dateTime: baseTime.add(matchInterval * globalSlot),
+            overs: tourn.overs,
+            stage: '${g.name} • Round ${r + 1}',
+            groupId: g.id,
+            roundNumber: r + 1,
+          );
+          created.add(match);
+          globalSlot++;
+        }
+      }
+    }
+
+    notifyListeners();
+    persistState();
+    logAudit(
+      category: 'tournament',
+      action: 'Group Fixtures Generated',
+      details: 'Generated ${created.length} group-stage fixtures.',
+      tournamentId: tournamentId,
+    );
+    return created;
+  }
+
+  /// Publishes or unpublishes tournament fixtures for public viewers.
+  bool publishTournamentFixtures(String tournamentId, bool publish) {
+    final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    final cfg = tourn?.structureConfig;
+    if (tourn == null || cfg == null) return false;
+    cfg.fixturesPublished = publish;
+    notifyListeners();
+    persistState();
+    logAudit(
+      category: 'tournament',
+      action: publish ? 'Fixtures Published' : 'Fixtures Unpublished',
+      details: publish
+          ? 'Tournament schedule is now visible to public viewers.'
+          : 'Tournament schedule hidden from public viewers.',
+      tournamentId: tournamentId,
+    );
+    return true;
+  }
+
+  /// Returns true only when all group-stage matches are completed (and at least
+  /// one group match exists).
+  bool areGroupMatchesCompleted(String tournamentId) {
+    final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    final cfg = tourn?.structureConfig;
+    if (tourn == null || cfg == null) return false;
+    if (cfg.format == TournamentCompetitionFormat.directKnockout) return true;
+
+    final groupMatches = matches
+        .where((m) =>
+            m.tournamentId == tournamentId &&
+            m.bracketSlotId.isEmpty &&
+            m.groupId.isNotEmpty)
+        .toList();
+    if (groupMatches.isEmpty) return false;
+    return groupMatches.every((m) => m.status == MatchStatus.completed);
+  }
+
+  /// Computes `'Group A #1' -> teamId` mappings from current group standings.
+  Map<String, String> computeQualifiedSeeds(String tournamentId) {
+    final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    final cfg = tourn?.structureConfig;
+    if (tourn == null || cfg == null) return {};
+
+    final seeds = <String, String>{};
+    for (final g in cfg.groups) {
+      final standings = getGroupStandings(tournamentId, g.id);
+      for (int i = 0; i < cfg.qualifyingPerGroup && i < standings.length; i++) {
+        seeds['${g.name} #${i + 1}'] = standings[i].teamId;
+      }
+    }
+    return seeds;
+  }
+
+  /// Confirms qualification, maps qualified teams into Round-1 bracket slots,
+  /// auto-advances BYEs, and schedules MatchModels for ready knockout fixtures.
+  bool confirmQualificationAndGenerateBracket(
+    String tournamentId, {
+    DateTime? startDateTime,
+  }) {
+    final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    final cfg = tourn?.structureConfig;
+    if (tourn == null || cfg == null) return false;
+    if (cfg.format != TournamentCompetitionFormat.directKnockout &&
+        !areGroupMatchesCompleted(tournamentId)) {
+      return false;
+    }
+
+    if (cfg.bracketSlots.isEmpty) {
+      final tIds = teams
+          .where((t) => t.tournamentId == tournamentId)
+          .map((t) => t.id)
+          .toList();
+      cfg.bracketSlots = TournamentBracketEngine.generateBracketSlots(
+        config: cfg,
+        directTeamIds: tIds,
+      );
+    }
+
+    final seeds = cfg.format == TournamentCompetitionFormat.directKnockout
+        ? <String, String>{}
+        : computeQualifiedSeeds(tournamentId);
+    cfg.qualifiedSeeds = seeds;
+    cfg.qualificationConfirmed = true;
+    cfg.tournamentLocked = true;
+
+    // Populate Round 1 slots from seeds
+    for (final slot in cfg.bracketSlots.where((s) => s.roundIndex == 0)) {
+      if (slot.sourceA != null && seeds.containsKey(slot.sourceA)) {
+        slot.teamAId = seeds[slot.sourceA];
+      }
+      if (slot.sourceB != null && seeds.containsKey(slot.sourceB)) {
+        slot.teamBId = seeds[slot.sourceB];
+      }
+      if (slot.isBye) {
+        final advancingId = slot.teamAId ?? slot.teamBId;
+        slot.winnerId = advancingId;
+        if (advancingId != null && slot.nextSlotId != null) {
+          _placeTeamInNextSlot(
+            cfg.bracketSlots,
+            slot.nextSlotId!,
+            slot.nextSlotSide,
+            advancingId,
+          );
+        }
+      }
+    }
+
+    // Schedule MatchModels for all ready slots that have both teams and no matchId yet
+    final baseTime =
+        startDateTime ?? DateTime.now().add(const Duration(days: 1));
+    int idx = 0;
+    for (final slot in cfg.bracketSlots) {
+      if (!slot.isBye &&
+          slot.teamAId != null &&
+          slot.teamBId != null &&
+          (slot.matchId == null || slot.matchId!.isEmpty)) {
+        final m = scheduleMatchForTournament(
+          tournamentId: tournamentId,
+          teamAId: slot.teamAId!,
+          teamBId: slot.teamBId!,
+          venue: tourn.location,
+          dateTime: baseTime.add(Duration(hours: 4 * idx)),
+          overs: tourn.overs,
+          stage: '${slot.roundName} (${slot.id})',
+          bracketSlotId: slot.id,
+        );
+        slot.matchId = m.id;
+        idx++;
+      }
+    }
+
+    notifyListeners();
+    persistState();
+    logAudit(
+      category: 'tournament',
+      action: 'Qualification Confirmed',
+      details:
+          'Confirmed ${seeds.length} qualified teams and populated knockout bracket.',
+      tournamentId: tournamentId,
+    );
+    return true;
+  }
+
+  /// Allows organizer to customize a bracket slot's matchup placeholders or teams
+  /// before the slot's match has been played.
+  bool customizeBracketSlotMatchup({
+    required String tournamentId,
+    required String slotId,
+    String? sourceA,
+    String? sourceB,
+    String? teamAId,
+    String? teamBId,
+  }) {
+    final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    final cfg = tourn?.structureConfig;
+    if (tourn == null || cfg == null) return false;
+    final slot = cfg.bracketSlots.where((s) => s.id == slotId).firstOrNull;
+    if (slot == null) return false;
+    if (slot.winnerId != null && slot.winnerId!.isNotEmpty) return false;
+
+    if (sourceA != null) slot.sourceA = sourceA;
+    if (sourceB != null) slot.sourceB = sourceB;
+    if (teamAId != null) {
+      slot.teamAId = teamAId.isEmpty ? null : teamAId;
+    } else if (sourceA != null && cfg.qualifiedSeeds.containsKey(sourceA)) {
+      slot.teamAId = cfg.qualifiedSeeds[sourceA];
+    }
+    if (teamBId != null) {
+      slot.teamBId = teamBId.isEmpty ? null : teamBId;
+    } else if (sourceB != null && cfg.qualifiedSeeds.containsKey(sourceB)) {
+      slot.teamBId = cfg.qualifiedSeeds[sourceB];
+    }
+
+    slot.isBye = slot.sourceA == 'BYE' || slot.sourceB == 'BYE';
+    notifyListeners();
+    persistState();
+    return true;
+  }
+
+  /// Automatically progresses knockout bracket winners (and 3rd-place losers)
+  /// when a knockout match completes.
+  void progressKnockoutBracketOnMatchComplete(MatchModel match) {
+    if (match.status != MatchStatus.completed) return;
+    if (match.tournamentId.isEmpty) return;
+    final tourn =
+        tournaments.where((t) => t.id == match.tournamentId).firstOrNull;
+    final cfg = tourn?.structureConfig;
+    if (tourn == null || cfg == null || cfg.bracketSlots.isEmpty) return;
+
+    final slot = cfg.bracketSlots
+        .where((s) =>
+            (match.bracketSlotId.isNotEmpty && s.id == match.bracketSlotId) ||
+            s.matchId == match.id)
+        .firstOrNull;
+    if (slot == null) return;
+
+    final winnerId = match.winnerId;
+    if (winnerId == null ||
+        winnerId.isEmpty ||
+        winnerId == 'tie' ||
+        winnerId == 'super_over' ||
+        winnerId == 'no_result') {
+      return;
+    }
+
+    slot.winnerId = winnerId;
+    final loserId =
+        winnerId == slot.teamAId ? slot.teamBId : slot.teamAId;
+
+    if (slot.nextSlotId != null) {
+      _placeTeamInNextSlot(
+        cfg.bracketSlots,
+        slot.nextSlotId!,
+        slot.nextSlotSide,
+        winnerId,
+      );
+      _ensureMatchScheduledForSlot(tourn, cfg.bracketSlots, slot.nextSlotId!);
+    }
+
+    if (loserId != null && slot.loserNextSlotId != null) {
+      _placeTeamInNextSlot(
+        cfg.bracketSlots,
+        slot.loserNextSlotId!,
+        slot.loserNextSlotSide,
+        loserId,
+      );
+      _ensureMatchScheduledForSlot(
+        tourn,
+        cfg.bracketSlots,
+        slot.loserNextSlotId!,
+      );
+    }
+  }
+
+  void _placeTeamInNextSlot(
+    List<TournamentBracketSlot> slots,
+    String targetSlotId,
+    String? side,
+    String teamId,
+  ) {
+    final target = slots.where((s) => s.id == targetSlotId).firstOrNull;
+    if (target == null) return;
+    if (side == 'A') {
+      target.teamAId = teamId;
+    } else {
+      target.teamBId = teamId;
+    }
+  }
+
+  void _ensureMatchScheduledForSlot(
+    Tournament tourn,
+    List<TournamentBracketSlot> slots,
+    String slotId,
+  ) {
+    final target = slots.where((s) => s.id == slotId).firstOrNull;
+    if (target == null) return;
+    if (target.teamAId != null &&
+        target.teamBId != null &&
+        (target.matchId == null || target.matchId!.isEmpty)) {
+      final m = scheduleMatchForTournament(
+        tournamentId: tourn.id,
+        teamAId: target.teamAId!,
+        teamBId: target.teamBId!,
+        venue: tourn.location,
+        dateTime: DateTime.now().add(const Duration(days: 1)),
+        overs: tourn.overs,
+        stage: '${target.roundName} (${target.id})',
+        bracketSlotId: target.id,
+      );
+      target.matchId = m.id;
+    }
   }
 }
 

@@ -10,6 +10,7 @@ import '../../theme/neo_glass_theme.dart';
 import '../../utils/photo_picker_helper.dart';
 import '../../widgets/role_switcher_chip.dart';
 import '../../widgets/app_animations.dart';
+import '../../widgets/road_to_final_bracket.dart';
 import '../scorer/scorer_screen.dart';
 import '../scorer/fill_team_squad_dialog.dart';
 import '../matches/match_detail_screen.dart';
@@ -30,6 +31,8 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
 
   // Match sub-filter: 'all', 'live', 'upcoming', 'past'
   String _matchFilter = 'all';
+  String _groupFilter = 'all';
+  String _dateFilter = 'all';
 
   // Leaderboard category: 'runs', 'wickets', 'catches', 'boundaries', 'mvp'
   String _leaderboardFilter = 'runs';
@@ -41,7 +44,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
   void initState() {
     super.initState();
     _selectedTournamentId = widget.initialTournamentId;
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 6, vsync: this);
   }
 
   @override
@@ -227,6 +230,8 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                         ),
                         child: TabBar(
                           controller: _tabController,
+                          isScrollable: true,
+                          tabAlignment: TabAlignment.start,
                           indicator: BoxDecoration(
                             color: const Color(0xFF009270),
                             borderRadius: BorderRadius.circular(10),
@@ -239,8 +244,10 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                           unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                           tabs: const [
                             Tab(height: 38, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.sports_cricket, size: 15), SizedBox(width: 6), Text('Matches')])),
-                            Tab(height: 38, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.leaderboard, size: 15), SizedBox(width: 6), Text('Leaderboard')])),
+                            Tab(height: 38, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.view_module_outlined, size: 15), SizedBox(width: 6), Text('Groups')])),
                             Tab(height: 38, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.table_chart, size: 15), SizedBox(width: 6), Text('Points Table')])),
+                            Tab(height: 38, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.account_tree_outlined, size: 15), SizedBox(width: 6), Text('Road to Final')])),
+                            Tab(height: 38, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.leaderboard, size: 15), SizedBox(width: 6), Text('Leaderboard')])),
                             Tab(height: 38, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.groups, size: 15), SizedBox(width: 6), Text('Teams')])),
                           ],
                         ),
@@ -256,13 +263,23 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                 // TAB 1: Matches (Live, Upcoming, Past)
                 _buildMatchesTab(context, db, activeTourn, canScore),
 
-                // TAB 2: Leaderboard (Runs, Wickets, Catches, 4s & 6s, MVP)
-                _buildLeaderboardTab(context, db, activeTourn),
+                // TAB 2: Groups & Organizer Control Panel
+                _buildGroupsTab(context, db, activeTourn, canScore),
 
-                // TAB 3: Points Table (ICC compliant with NRR)
+                // TAB 3: Points Table (Group-wise or Overall ICC NRR)
                 _buildPointsTableTab(context, db, activeTourn),
 
-                // TAB 4: Teams & Squads
+                // TAB 4: Road to Final Knockout Bracket
+                RoadToFinalBracket(
+                  db: db,
+                  tournament: activeTourn,
+                  isHost: canScore,
+                ),
+
+                // TAB 5: Leaderboard (Runs, Wickets, Catches, 4s & 6s, MVP)
+                _buildLeaderboardTab(context, db, activeTourn),
+
+                // TAB 6: Teams & Squads
                 _buildTeamsTab(context, db, activeTourn),
               ],
             ),
@@ -640,35 +657,151 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
   // TAB 1: MATCHES (Live, Upcoming, Past)
   // =========================================================================
   Widget _buildMatchesTab(BuildContext context, MockDatabase db, Tournament tourn, bool canScore) {
-    final tournMatches = db.matches.where((m) => m.tournamentId == tourn.id).toList();
+    final cfg = tourn.structureConfig;
+    final allTournMatches = db.matches
+        .where((m) => m.tournamentId == tourn.id && db.isMatchVisibleToPublic(m))
+        .toList();
 
-    final filtered = tournMatches.where((m) {
-      if (_matchFilter == 'live') return m.status == MatchStatus.live;
-      if (_matchFilter == 'upcoming') return m.status == MatchStatus.scheduled || m.status == MatchStatus.toss;
-      if (_matchFilter == 'past') return m.status == MatchStatus.completed;
+    if (cfg != null && !cfg.fixturesPublished && !canScore) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: GlassCard(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: const [
+                Icon(Icons.schedule_outlined, size: 40, color: NeoGlassTheme.neonEmerald),
+                SizedBox(height: 10),
+                Text('Fixtures Coming Soon', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: GlassTokens.inkPrimary)),
+                SizedBox(height: 6),
+                Text(
+                  'The tournament organizer is finalizing the schedule. Check back once fixtures are published.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: GlassTokens.inkSecondary),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final availableDates = allTournMatches
+        .map((m) => DateFormat('yyyy-MM-dd').format(m.dateTime))
+        .toSet()
+        .toList()
+      ..sort();
+
+    final filtered = allTournMatches.where((m) {
+      if (_matchFilter == 'live' && m.status != MatchStatus.live) return false;
+      if (_matchFilter == 'upcoming' &&
+          m.status != MatchStatus.scheduled &&
+          m.status != MatchStatus.toss) {
+        return false;
+      }
+      if (_matchFilter == 'past' && m.status != MatchStatus.completed) return false;
+      if (_groupFilter == 'knockout' && m.bracketSlotId.isEmpty) return false;
+      if (_groupFilter != 'all' &&
+          _groupFilter != 'knockout' &&
+          m.groupId != _groupFilter) {
+        return false;
+      }
+      if (_dateFilter != 'all' &&
+          DateFormat('yyyy-MM-dd').format(m.dateTime) != _dateFilter) {
+        return false;
+      }
       return true;
     }).toList();
 
     return Column(
       children: [
+        if (cfg != null && !cfg.fixturesPublished && canScore)
+          Container(
+            margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEF3C7),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.45)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.visibility_off_outlined, size: 16, color: Color(0xFFB45309)),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Draft Mode: Fixtures are hidden from public viewers until you publish.',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF92400E)),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => db.publishTournamentFixtures(tourn.id, true),
+                  child: const Text('Publish Now', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                ),
+              ],
+            ),
+          ),
         // Sub-filter pills
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                _buildFilterPill('All (${tournMatches.length})', 'all'),
+                _buildFilterPill('All (${allTournMatches.length})', 'all'),
                 const SizedBox(width: 8),
-                _buildFilterPill('Live (${tournMatches.where((m) => m.status == MatchStatus.live).length})', 'live'),
+                _buildFilterPill('Live (${allTournMatches.where((m) => m.status == MatchStatus.live).length})', 'live'),
                 const SizedBox(width: 8),
-                _buildFilterPill('Upcoming (${tournMatches.where((m) => m.status == MatchStatus.scheduled || m.status == MatchStatus.toss).length})', 'upcoming'),
+                _buildFilterPill('Upcoming (${allTournMatches.where((m) => m.status == MatchStatus.scheduled || m.status == MatchStatus.toss).length})', 'upcoming'),
                 const SizedBox(width: 8),
-                _buildFilterPill('Past (${tournMatches.where((m) => m.status == MatchStatus.completed).length})', 'past'),
+                _buildFilterPill('Past (${allTournMatches.where((m) => m.status == MatchStatus.completed).length})', 'past'),
               ],
             ),
           ),
         ),
+        if ((cfg != null && cfg.groups.isNotEmpty) || availableDates.length > 1)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  if (cfg != null && cfg.groups.isNotEmpty) ...[
+                    _buildSecondaryChip(
+                      label: 'All Stages',
+                      selected: _groupFilter == 'all',
+                      onTap: () => setState(() => _groupFilter = 'all'),
+                    ),
+                    ...cfg.groups.map((g) => _buildSecondaryChip(
+                          label: g.name,
+                          selected: _groupFilter == g.id,
+                          onTap: () => setState(() => _groupFilter = g.id),
+                        )),
+                    _buildSecondaryChip(
+                      label: 'Knockouts',
+                      selected: _groupFilter == 'knockout',
+                      onTap: () => setState(() => _groupFilter = 'knockout'),
+                    ),
+                  ],
+                  if (availableDates.length > 1) ...[
+                    const SizedBox(width: 8),
+                    DropdownButton<String>(
+                      value: availableDates.contains(_dateFilter) ? _dateFilter : 'all',
+                      isDense: true,
+                      underline: const SizedBox(),
+                      style: const TextStyle(fontSize: 11, color: GlassTokens.inkPrimary, fontWeight: FontWeight.w600),
+                      items: [
+                        const DropdownMenuItem(value: 'all', child: Text('All Dates')),
+                        ...availableDates.map((d) => DropdownMenuItem(value: d, child: Text(d))),
+                      ],
+                      onChanged: (v) => setState(() => _dateFilter = v ?? 'all'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
 
         // Responsive 2-column grid on desktop, 1-column list on mobile
         Expanded(
@@ -1558,10 +1691,406 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     );
   }
 
+  Widget _buildSecondaryChip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFF009270).withValues(alpha: 0.14) : Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: selected ? const Color(0xFF009270) : const Color(0xFFE2E8F0),
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+              color: selected ? const Color(0xFF009270) : GlassTokens.inkSecondary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGroupsTab(
+      BuildContext context, MockDatabase db, Tournament tourn, bool canScore) {
+    final cfg = tourn.structureConfig;
+    final tournTeams = db.teams.where((t) => t.tournamentId == tourn.id).toList();
+
+    if (cfg == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: GlassCard(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.view_module_outlined,
+                    size: 40, color: NeoGlassTheme.neonEmerald),
+                const SizedBox(height: 10),
+                const Text(
+                  'No Group Structure Configured',
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      color: GlassTokens.inkPrimary),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Enable Group Stage + Knockout to organize teams into groups, generate round-robin fixtures, and track Road to Final.',
+                  textAlign: TextAlign.center,
+                  style:
+                      TextStyle(fontSize: 12, color: GlassTokens.inkSecondary),
+                ),
+                if (canScore) ...[
+                  const SizedBox(height: 14),
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      final count = tournTeams.length >= 2
+                          ? tournTeams.length
+                          : tourn.totalTeams;
+                      final groups = count >= 12 ? 4 : (count >= 6 ? 2 : 1);
+                      db.configureTournamentStructure(
+                        tourn.id,
+                        TournamentStructureConfig(
+                          format: TournamentCompetitionFormat.groupStageKnockout,
+                          totalTeams: count,
+                          numberOfGroups: groups,
+                          teamsPerGroup: (count / groups).ceil(),
+                          qualifyingPerGroup: groups > 1 ? 2 : 2,
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.auto_fix_high, size: 16),
+                    label: const Text('Initialize Group Stage & Bracket'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: NeoGlassTheme.neonEmerald,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final allGroupMatchesDone = db.areGroupMatchesCompleted(tourn.id);
+    final validationErr = db.validateGroupAssignments(tourn.id);
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 90),
+      children: [
+        GlassCard(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.tune, color: NeoGlassTheme.neonEmerald, size: 18),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'ORGANIZER TOURNAMENT STRUCTURE',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: GlassTokens.inkPrimary),
+                    ),
+                  ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: (cfg.fixturesPublished
+                              ? NeoGlassTheme.neonEmerald
+                              : const Color(0xFFD97706))
+                          .withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      cfg.fixturesPublished ? 'PUBLISHED' : 'DRAFT',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: cfg.fixturesPublished
+                            ? NeoGlassTheme.neonEmerald
+                            : const Color(0xFFB45309),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  _infoBadge('Format: ${cfg.format.name}'),
+                  _infoBadge('Groups: ${cfg.groups.length}'),
+                  _infoBadge('Qualify/Group: ${cfg.qualifyingPerGroup}'),
+                  _infoBadge(
+                      'Round Robin: ${cfg.roundRobinType == GroupRoundRobinType.double ? 'Double' : 'Single'}'),
+                  _infoBadge(
+                      'Pts: W=${cfg.rules.winPoints}, T=${cfg.rules.tiePoints}, NR=${cfg.rules.noResultPoints}'),
+                ],
+              ),
+              if (canScore) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: cfg.tournamentLocked
+                          ? null
+                          : () {
+                              db.autoAssignTeamsToGroups(tourn.id);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text(
+                                        'Teams auto-distributed across groups.')),
+                              );
+                            },
+                      icon: const Icon(Icons.shuffle, size: 15),
+                      label: const Text('Auto-Assign Groups',
+                          style: TextStyle(fontSize: 11.5)),
+                    ),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        if (validationErr != null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              backgroundColor: Colors.redAccent,
+                              content: Text(validationErr),
+                            ),
+                          );
+                          return;
+                        }
+                        final created =
+                            db.generateGroupFixtures(tournamentId: tourn.id);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            backgroundColor: NeoGlassTheme.neonEmerald,
+                            content: Text(
+                                'Generated ${created.length} group-stage fixtures.'),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.calendar_month, size: 15),
+                      label: const Text('Generate Group Fixtures',
+                          style: TextStyle(fontSize: 11.5)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: NeoGlassTheme.neonEmerald,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        db.publishTournamentFixtures(
+                            tourn.id, !cfg.fixturesPublished);
+                      },
+                      icon: Icon(
+                        cfg.fixturesPublished
+                            ? Icons.visibility_off_outlined
+                            : Icons.public,
+                        size: 15,
+                      ),
+                      label: Text(
+                        cfg.fixturesPublished
+                            ? 'Unpublish Fixtures'
+                            : 'Publish Fixtures',
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                    ),
+                    ElevatedButton.icon(
+                      onPressed: allGroupMatchesDone && !cfg.qualificationConfirmed
+                          ? () {
+                              final ok = db.confirmQualificationAndGenerateBracket(
+                                  tourn.id);
+                              if (ok) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    backgroundColor: NeoGlassTheme.neonEmerald,
+                                    content: Text(
+                                        'Qualified teams confirmed & Knockout Bracket generated!'),
+                                  ),
+                                );
+                                _tabController.animateTo(3);
+                              }
+                            }
+                          : null,
+                      icon: const Icon(Icons.verified_outlined, size: 15),
+                      label: Text(
+                        cfg.qualificationConfirmed
+                            ? 'Knockout Confirmed'
+                            : (allGroupMatchesDone
+                                ? 'Confirm Qualification & Bracket'
+                                : 'Complete Group Matches First'),
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0284C7),
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        for (final group in cfg.groups) ...[
+          GlassCard(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      group.name.toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: NeoGlassTheme.neonEmerald,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '${group.teamIds.length}/${group.maxTeams} Teams',
+                      style: const TextStyle(
+                          fontSize: 11, color: GlassTokens.inkSecondary),
+                    ),
+                  ],
+                ),
+                const Divider(height: 16),
+                if (group.teamIds.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      'No teams assigned to this group yet.',
+                      style: TextStyle(
+                          fontSize: 12, color: GlassTokens.inkSecondary),
+                    ),
+                  )
+                else
+                  ...group.teamIds.map((tid) {
+                    final team =
+                        tournTeams.where((t) => t.id == tid).firstOrNull;
+                    if (team == null) return const SizedBox.shrink();
+                    return ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: CircleAvatar(
+                        radius: 14,
+                        backgroundColor:
+                            team.primaryColor.withValues(alpha: 0.16),
+                        child: Text(
+                          team.shortName,
+                          style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                              color: team.primaryColor),
+                        ),
+                      ),
+                      title: Text(team.name,
+                          style: const TextStyle(
+                              fontSize: 13, fontWeight: FontWeight.w600)),
+                      trailing: canScore &&
+                              !cfg.tournamentLocked &&
+                              cfg.groups.length > 1
+                          ? PopupMenuButton<String>(
+                              tooltip: 'Move to another group',
+                              icon: const Icon(Icons.swap_horiz, size: 18),
+                              onSelected: (targetId) {
+                                final moved = db.moveTeamBetweenGroups(
+                                  tournamentId: tourn.id,
+                                  teamId: tid,
+                                  targetGroupId: targetId,
+                                );
+                                if (!moved && context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                        content: Text(
+                                            'Target group is at full capacity.')),
+                                  );
+                                }
+                              },
+                              itemBuilder: (_) => cfg.groups
+                                  .where((other) => other.id != group.id)
+                                  .map((other) => PopupMenuItem(
+                                        value: other.id,
+                                        child: Text('Move to ${other.name}'),
+                                      ))
+                                  .toList(),
+                            )
+                          : null,
+                    );
+                  }),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+      ],
+    );
+  }
+
+  Widget _infoBadge(String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: GlassTokens.bgIcyWhite,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: GlassTokens.glassHairline),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            color: GlassTokens.inkSecondary),
+      ),
+    );
+  }
+
   // =========================================================================
   // TAB 3: ICC POINTS TABLE
   // =========================================================================
   Widget _buildPointsTableTab(BuildContext context, MockDatabase db, Tournament tourn) {
+    final cfg = tourn.structureConfig;
+    if (cfg != null && cfg.groups.isNotEmpty) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
+        children: [
+          for (final group in cfg.groups) ...[
+            _buildGroupPointsCard(
+              title: '${group.name.toUpperCase()} POINTS TABLE',
+              standings: db.getGroupStandings(tourn.id, group.id),
+              qualifyCount: cfg.qualifyingPerGroup,
+            ),
+            const SizedBox(height: 14),
+          ],
+        ],
+      );
+    }
+
     final standings = db.getTournamentStandings(tourn.id);
 
     if (standings.isEmpty) {
@@ -1788,6 +2317,173 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildGroupPointsCard({
+    required String title,
+    required List<TournamentStanding> standings,
+    required int qualifyCount,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+              decoration: const BoxDecoration(
+                color: Color(0xFF0F172A),
+              ),
+              child: Row(
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                  const Spacer(),
+                  if (qualifyCount > 0)
+                    Text(
+                      'Top $qualifyCount Qualify',
+                      style: const TextStyle(
+                        color: Color(0xFF34D399),
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: const BoxDecoration(
+                color: Color(0xFFF8FAFC),
+                border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+              ),
+              child: const Row(
+                children: [
+                  Expanded(flex: 5, child: Text('TEAM', style: TextStyle(color: Color(0xFF64748B), fontSize: 10.5, fontWeight: FontWeight.w800))),
+                  Expanded(flex: 1, child: Text('P', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF64748B), fontSize: 10.5, fontWeight: FontWeight.w800))),
+                  Expanded(flex: 1, child: Text('W', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF64748B), fontSize: 10.5, fontWeight: FontWeight.w800))),
+                  Expanded(flex: 1, child: Text('L', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF64748B), fontSize: 10.5, fontWeight: FontWeight.w800))),
+                  Expanded(flex: 1, child: Text('T', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF64748B), fontSize: 10.5, fontWeight: FontWeight.w800))),
+                  Expanded(flex: 1, child: Text('NR', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF64748B), fontSize: 10.5, fontWeight: FontWeight.w800))),
+                  Expanded(flex: 2, child: Text('PTS', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF64748B), fontSize: 10.5, fontWeight: FontWeight.w800))),
+                  Expanded(flex: 2, child: Text('NRR', textAlign: TextAlign.right, style: TextStyle(color: Color(0xFF64748B), fontSize: 10.5, fontWeight: FontWeight.w800))),
+                ],
+              ),
+            ),
+            if (standings.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('No teams assigned to this group yet.', style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 12)),
+              )
+            else
+              ...standings.asMap().entries.map((entry) {
+                final rank = entry.key + 1;
+                final s = entry.value;
+                final isQualifying = qualifyCount > 0 && rank <= qualifyCount;
+                final isLast = entry.key == standings.length - 1;
+                final nrrText = s.netRunRate >= 0
+                    ? '+${s.netRunRate.toStringAsFixed(3)}'
+                    : s.netRunRate.toStringAsFixed(3);
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  decoration: BoxDecoration(
+                    color: isQualifying ? const Color(0xFFF0FDF4).withValues(alpha: 0.65) : Colors.white,
+                    border: isLast ? null : const Border(bottom: BorderSide(color: Color(0xFFF1F5F9))),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 5,
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 20,
+                              height: 20,
+                              decoration: BoxDecoration(
+                                color: isQualifying ? const Color(0xFF009270) : const Color(0xFFE2E8F0),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              child: Center(
+                                child: Text(
+                                  '$rank',
+                                  style: TextStyle(
+                                    color: isQualifying ? Colors.white : const Color(0xFF475569),
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                s.teamName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                              ),
+                            ),
+                            if (isQualifying) ...[
+                              const SizedBox(width: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF009270).withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: const Text('Q', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Color(0xFF009270))),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      Expanded(flex: 1, child: Text('${s.matchesPlayed}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5, color: Color(0xFF475569)))),
+                      Expanded(flex: 1, child: Text('${s.won}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5, color: Color(0xFF047857), fontWeight: FontWeight.w700))),
+                      Expanded(flex: 1, child: Text('${s.lost}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)))),
+                      Expanded(flex: 1, child: Text('${s.tied}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)))),
+                      Expanded(flex: 1, child: Text('${s.noResult}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)))),
+                      Expanded(flex: 2, child: Text('${s.points}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)))),
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          nrrText,
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: s.netRunRate >= 0 ? const Color(0xFF047857) : const Color(0xFFDC2626),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+          ],
+        ),
+      ),
     );
   }
 

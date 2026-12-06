@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../../models/models.dart';
 import '../../services/mock_database.dart';
+import '../../services/tournament_bracket_engine.dart';
 import '../../theme/neo_glass_theme.dart';
 import '../../utils/photo_picker_helper.dart';
 import '../../widgets/app_animations.dart';
@@ -39,6 +41,17 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
   int selectedTeamCount = 2; // Default 2 teams
   bool autoCreateAuction = false;
   String _logoUrl = '';
+
+  // Tournament Format & Knockout Structure State
+  TournamentCompetitionFormat _competitionFormat = TournamentCompetitionFormat.groupStageKnockout;
+  int _numberOfGroups = 2;
+  int _qualifyingPerGroup = 2;
+  GroupRoundRobinType _roundRobinType = GroupRoundRobinType.single;
+  bool _includeThirdPlaceMatch = false;
+  int _winPoints = 2;
+  int _tiePoints = 1;
+  int _noResultPoints = 1;
+  bool _useHeadToHead = true;
 
   // Step 2 Team & Player State
   int selectedTeamIndex = 0;
@@ -616,6 +629,8 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
             ),
           ),
           const SizedBox(height: 10),
+          _buildTournamentFormatSection(),
+          const SizedBox(height: 10),
 
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -624,6 +639,301 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
             value: autoCreateAuction,
             activeColor: NeoGlassTheme.neonEmerald,
             onChanged: (val) => setState(() => autoCreateAuction = val),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTournamentFormatSection() {
+    final teamsPerGroup = _competitionFormat == TournamentCompetitionFormat.singleGroupLeague
+        ? selectedTeamCount
+        : (_numberOfGroups > 0 ? (selectedTeamCount / _numberOfGroups).ceil() : selectedTeamCount);
+    final totalQualifiers = _competitionFormat == TournamentCompetitionFormat.groupStageKnockout ||
+            _competitionFormat == TournamentCompetitionFormat.custom
+        ? (_numberOfGroups * _qualifyingPerGroup)
+        : (_competitionFormat == TournamentCompetitionFormat.directKnockout ? selectedTeamCount : 0);
+    final bracketSize = totalQualifiers >= 2 ? TournamentBracketEngine.nextPowerOfTwo(totalQualifiers) : 0;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: GlassTokens.bgIcyWhite,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: NeoGlassTheme.neonEmerald.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.account_tree_outlined, color: NeoGlassTheme.neonEmerald, size: 16),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'TOURNAMENT FORMAT & ROAD TO FINAL',
+                  style: TextStyle(color: GlassTokens.inkPrimary, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.4),
+                ),
+              ),
+              if (bracketSize >= 2)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: NeoGlassTheme.neonEmerald.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '$totalQualifiers Qualifiers → $bracketSize-Team KO',
+                    style: const TextStyle(color: NeoGlassTheme.neonEmerald, fontSize: 9.5, fontWeight: FontWeight.bold),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          // Quick size presets
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _buildFormatPresetChip('8 Teams (2×4, Top 2)', 8, 2, 2),
+                _buildFormatPresetChip('16 Teams (4×4, Top 2)', 16, 4, 2),
+                _buildFormatPresetChip('32 Teams (8×4, Top 2)', 32, 8, 2),
+                _buildFormatPresetChip('16 Teams (2×8, Top 4)', 16, 2, 4),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<TournamentCompetitionFormat>(
+            value: _competitionFormat,
+            decoration: NeoGlassTheme.inputDecoration(
+              labelText: 'Competition Format',
+              hintText: 'Select competition format',
+            ),
+            style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12),
+            items: const [
+              DropdownMenuItem(
+                value: TournamentCompetitionFormat.groupStageKnockout,
+                child: Text('Group Stage + Knockout'),
+              ),
+              DropdownMenuItem(
+                value: TournamentCompetitionFormat.directKnockout,
+                child: Text('Direct Knockout'),
+              ),
+              DropdownMenuItem(
+                value: TournamentCompetitionFormat.singleGroupLeague,
+                child: Text('Single Group League'),
+              ),
+              DropdownMenuItem(
+                value: TournamentCompetitionFormat.custom,
+                child: Text('Custom Format'),
+              ),
+            ],
+            onChanged: (val) {
+              if (val != null) {
+                setState(() => _competitionFormat = val);
+              }
+            },
+          ),
+          if (_competitionFormat != TournamentCompetitionFormat.directKnockout &&
+              _competitionFormat != TournamentCompetitionFormat.singleGroupLeague) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildCompactNumberPicker(
+                    label: 'Groups',
+                    value: _numberOfGroups,
+                    min: 1,
+                    max: 16,
+                    onChanged: (v) => setState(() => _numberOfGroups = v),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _buildCompactNumberPicker(
+                    label: 'Qualify / Group',
+                    value: _qualifyingPerGroup,
+                    min: 1,
+                    max: 8,
+                    onChanged: (v) => setState(() => _qualifyingPerGroup = v),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: GlassTokens.glassHairline),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Teams/Group', style: TextStyle(color: GlassTokens.inkMuted, fontSize: 9)),
+                        Text('~$teamsPerGroup', style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              if (_competitionFormat != TournamentCompetitionFormat.directKnockout)
+                Expanded(
+                  child: DropdownButtonFormField<GroupRoundRobinType>(
+                    value: _roundRobinType,
+                    decoration: NeoGlassTheme.inputDecoration(
+                      labelText: 'Group Matches',
+                      hintText: 'Select round robin type',
+                    ),
+                    style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 11),
+                    items: const [
+                      DropdownMenuItem(value: GroupRoundRobinType.single, child: Text('Single Round Robin')),
+                      DropdownMenuItem(value: GroupRoundRobinType.double, child: Text('Double Round Robin')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _roundRobinType = v);
+                    },
+                  ),
+                ),
+              if (_competitionFormat != TournamentCompetitionFormat.directKnockout) const SizedBox(width: 8),
+              Expanded(
+                child: CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('3rd-Place Match', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: GlassTokens.inkPrimary)),
+                  value: _includeThirdPlaceMatch,
+                  activeColor: NeoGlassTheme.neonEmerald,
+                  onChanged: (v) => setState(() => _includeThirdPlaceMatch = v ?? false),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: _buildCompactNumberPicker(
+                  label: 'Win Pts',
+                  value: _winPoints,
+                  min: 1,
+                  max: 10,
+                  onChanged: (v) => setState(() => _winPoints = v),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _buildCompactNumberPicker(
+                  label: 'Tie Pts',
+                  value: _tiePoints,
+                  min: 0,
+                  max: 5,
+                  onChanged: (v) => setState(() => _tiePoints = v),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _buildCompactNumberPicker(
+                  label: 'NR Pts',
+                  value: _noResultPoints,
+                  min: 0,
+                  max: 5,
+                  onChanged: (v) => setState(() => _noResultPoints = v),
+                ),
+              ),
+            ],
+          ),
+          CheckboxListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Use Head-to-Head tie-breaker after Points & NRR', style: TextStyle(fontSize: 10.5, color: GlassTokens.inkSecondary)),
+            value: _useHeadToHead,
+            activeColor: NeoGlassTheme.neonEmerald,
+            onChanged: (v) => setState(() => _useHeadToHead = v ?? true),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFormatPresetChip(String label, int teamsCount, int groups, int qualify) {
+    final isSelected = selectedTeamCount == teamsCount &&
+        _numberOfGroups == groups &&
+        _qualifyingPerGroup == qualify &&
+        _competitionFormat == TournamentCompetitionFormat.groupStageKnockout;
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: InkWell(
+        onTap: () {
+          setState(() {
+            _competitionFormat = TournamentCompetitionFormat.groupStageKnockout;
+            selectedTeamCount = teamsCount;
+            teamsCountController.text = '$teamsCount';
+            _numberOfGroups = groups;
+            _qualifyingPerGroup = qualify;
+            _initCustomTeams(teamsCount);
+          });
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          decoration: BoxDecoration(
+            color: isSelected ? NeoGlassTheme.neonEmerald.withValues(alpha: 0.18) : Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isSelected ? NeoGlassTheme.neonEmerald : GlassTokens.glassHairline,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color: isSelected ? NeoGlassTheme.neonEmerald : GlassTokens.inkSecondary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompactNumberPicker({
+    required String label,
+    required int value,
+    required int min,
+    required int max,
+    required ValueChanged<int> onChanged,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: GlassTokens.glassHairline),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: const TextStyle(color: GlassTokens.inkMuted, fontSize: 9)),
+                Text('$value', style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
+              ],
+            ),
+          ),
+          InkWell(
+            onTap: value > min ? () => onChanged(value - 1) : null,
+            child: const Icon(Icons.remove_circle_outline, size: 16, color: GlassTokens.inkSecondary),
+          ),
+          const SizedBox(width: 2),
+          InkWell(
+            onTap: value < max ? () => onChanged(value + 1) : null,
+            child: const Icon(Icons.add_circle_outline, size: 16, color: NeoGlassTheme.neonEmerald),
           ),
         ],
       ),
@@ -782,7 +1092,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
           IconButton(
             icon: const Icon(Icons.add_circle_outline, color: NeoGlassTheme.neonEmerald, size: 18),
             onPressed: () {
-              if (selectedTeamCount < 24) {
+              if (selectedTeamCount < 64) {
                 setState(() {
                   selectedTeamCount++;
                   teamsCountController.text = '$selectedTeamCount';
@@ -1813,6 +2123,25 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
       return;
     }
 
+    final structureConfig = TournamentBracketEngine.createDefaultStructure(
+      format: _competitionFormat,
+      totalTeams: customTeams.length,
+      numberOfGroups: _numberOfGroups,
+      teamsPerGroup: _numberOfGroups > 0
+          ? (customTeams.length / _numberOfGroups).ceil()
+          : customTeams.length,
+      qualifyingPerGroup: _qualifyingPerGroup,
+      roundRobinType: _roundRobinType,
+      includeThirdPlaceMatch: _includeThirdPlaceMatch,
+      fixturesPublished: true,
+      rules: TournamentQualificationRule(
+        winPoints: _winPoints,
+        tiePoints: _tiePoints,
+        noResultPoints: _noResultPoints,
+        useHeadToHeadTieBreaker: _useHeadToHead,
+      ),
+    );
+
     final created = widget.db.createTournament(
       name: nameController.text.trim(),
       shortName: shortController.text.trim(),
@@ -1828,6 +2157,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
       endDate: endDateController.text.trim(),
       description: descriptionController.text.trim(),
       customTeamsWithPlayers: formattedTeams,
+      structureConfig: structureConfig,
     );
 
     Navigator.pop(context);

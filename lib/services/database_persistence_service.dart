@@ -583,6 +583,9 @@ class DatabasePersistenceService {
         'isLocked': m.isLocked,
         'createdByUserId': m.createdByUserId,
         'createdByEmail': m.createdByEmail,
+        'groupId': m.groupId,
+        'roundNumber': m.roundNumber,
+        'bracketSlotId': m.bracketSlotId,
       };
 
   static MatchModel _matchFromMap(Map<String, dynamic> m) {
@@ -615,6 +618,9 @@ class DatabasePersistenceService {
       isLocked: m['isLocked'] as bool? ?? false,
       createdByUserId: m['createdByUserId'] as String? ?? '',
       createdByEmail: m['createdByEmail'] as String? ?? '',
+      groupId: m['groupId'] as String? ?? '',
+      roundNumber: m['roundNumber'] as int? ?? 0,
+      bracketSlotId: m['bracketSlotId'] as String? ?? '',
     );
   }
 
@@ -636,6 +642,8 @@ class DatabasePersistenceService {
         'createdBy': t.createdBy,
         'createdByUserId': t.createdByUserId,
         'createdByEmail': t.createdByEmail,
+        if (t.structureConfig != null)
+          'structureConfig': t.structureConfig!.toMap(),
       };
 
   static Tournament _tournamentFromMap(Map<String, dynamic> m) => Tournament(
@@ -656,6 +664,10 @@ class DatabasePersistenceService {
         createdBy: m['createdBy'] as String? ?? 'Official Board',
         createdByUserId: m['createdByUserId'] as String? ?? '',
         createdByEmail: m['createdByEmail'] as String? ?? '',
+        structureConfig: m['structureConfig'] is Map<String, dynamic>
+            ? TournamentStructureConfig.fromMap(
+                m['structureConfig'] as Map<String, dynamic>)
+            : null,
       );
 
   static Map<String, dynamic> _teamToMap(Team t) => {
