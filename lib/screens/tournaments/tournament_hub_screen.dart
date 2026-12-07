@@ -960,13 +960,18 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                       constraints: const BoxConstraints(),
                       padding: const EdgeInsets.all(4),
                     ),
-                    const SizedBox(width: 2),
-                    IconButton(
-                      onPressed: () => _confirmDeleteScheduledMatch(context, db, m),
-                      icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFEF4444)),
-                      tooltip: 'Delete Match',
-                      constraints: const BoxConstraints(),
-                      padding: const EdgeInsets.all(4),
+                    const SizedBox(width: 4),
+                    Material(
+                      color: const Color(0xFFFEF2F2),
+                      borderRadius: BorderRadius.circular(6),
+                      child: InkWell(
+                        onTap: () => _confirmDeleteScheduledMatch(context, db, m),
+                        borderRadius: BorderRadius.circular(6),
+                        child: const Padding(
+                          padding: EdgeInsets.all(5),
+                          child: Icon(Icons.delete_outline, size: 16, color: Color(0xFFEF4444)),
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 6),
                   ],

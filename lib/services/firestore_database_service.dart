@@ -1007,4 +1007,15 @@ class FirestoreDatabaseService {
       debugPrint('[FirestoreDatabaseService] deleteTeamDoc error: $e');
     }
   }
+
+  static Future<void> deleteMatchDoc(String matchId) async {
+    if (!isFirebaseAvailable || _firestore == null) return;
+    try {
+      await _firestore!.collection(colMatches).doc(matchId).delete();
+      await _firestore!.collection(colInnings).doc('inn_${matchId}_1').delete();
+      await _firestore!.collection(colInnings).doc('inn_${matchId}_2').delete();
+    } catch (e) {
+      debugPrint('[FirestoreDatabaseService] deleteMatchDoc error: $e');
+    }
+  }
 }

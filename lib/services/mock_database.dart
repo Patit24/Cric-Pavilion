@@ -7616,7 +7616,9 @@ class MockDatabase extends ChangeNotifier {
     bowlingScorecards.removeWhere((b) => b.matchId == matchId);
     scoringRooms.removeWhere((r) => r.matchId == matchId);
 
+    notifyListeners();
     persistState();
+    FirestoreDatabaseService.deleteMatchDoc(matchId);
     logAudit(
       category: 'MATCH',
       action: 'SCHEDULED_MATCH_DELETED',
@@ -7823,6 +7825,20 @@ class MockDatabase extends ChangeNotifier {
           g.qualifiedTeamIds.remove(teamId);
           g.eliminatedTeamIds.remove(teamId);
         }
+      }
+    }
+    final orphanedMatchIds = matches
+        .where((m) =>
+            m.status == MatchStatus.scheduled &&
+            (m.teamAId == teamId || m.teamBId == teamId))
+        .map((m) => m.id)
+        .toList();
+    if (orphanedMatchIds.isNotEmpty) {
+      matches.removeWhere((m) => orphanedMatchIds.contains(m.id));
+      inningsList.removeWhere((i) => orphanedMatchIds.contains(i.matchId));
+      scoringRooms.removeWhere((r) => orphanedMatchIds.contains(r.matchId));
+      for (final mid in orphanedMatchIds) {
+        FirestoreDatabaseService.deleteMatchDoc(mid);
       }
     }
     notifyListeners();
@@ -8660,14 +8676,23 @@ class MockDatabase extends ChangeNotifier {
             g.qualificationFormat != GroupQualificationFormat.traditionalPoints)
         .toList();
 
-    // Remove only unstarted scheduled fixtures for points-table groups
+    // Remove only unstarted scheduled fixtures for points-table groups (locally & in Firestore)
     final pointsGroupIds = pointsGroups.map((g) => g.id).toSet();
-    matches.removeWhere(
-      (m) =>
-          m.tournamentId == tournamentId &&
-          pointsGroupIds.contains(m.groupId) &&
-          m.status == MatchStatus.scheduled,
-    );
+    final removedIds = matches
+        .where((m) =>
+            m.tournamentId == tournamentId &&
+            pointsGroupIds.contains(m.groupId) &&
+            m.status == MatchStatus.scheduled)
+        .map((m) => m.id)
+        .toList();
+    if (removedIds.isNotEmpty) {
+      matches.removeWhere((m) => removedIds.contains(m.id));
+      inningsList.removeWhere((i) => removedIds.contains(i.matchId));
+      scoringRooms.removeWhere((r) => removedIds.contains(r.matchId));
+      for (final mid in removedIds) {
+        FirestoreDatabaseService.deleteMatchDoc(mid);
+      }
+    }
 
     // Interleave rounds across points-table groups
     final groupRoundsMap = <String, List<List<(String, String)>>>{};
