@@ -8504,24 +8504,55 @@ class MockDatabase extends ChangeNotifier {
     return true;
   }
 
-  /// Auto-distributes all tournament teams evenly across configured groups.
+  /// Auto-distributes all tournament teams evenly across configured groups,
+  /// expanding group capacity automatically if new teams were added later.
   bool autoAssignTeamsToGroups(String tournamentId) {
     final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
     final cfg = tourn?.structureConfig;
     if (tourn == null || cfg == null) return false;
+    final tournTeams =
+        teams.where((t) => t.tournamentId == tournamentId).toList();
     if (cfg.groups.isEmpty) {
+      final count = tournTeams.length >= 6 ? 2 : 1;
       cfg.groups = TournamentBracketEngine.buildDefaultGroups(
-        numberOfGroups: cfg.numberOfGroups,
-        teamsPerGroup: cfg.teamsPerGroup,
+        numberOfGroups: count,
+        teamsPerGroup: (tournTeams.length / count).ceil().clamp(2, 32),
       );
+      cfg.numberOfGroups = cfg.groups.length;
     }
     for (final g in cfg.groups) {
       g.teamIds.clear();
     }
-    final tournTeams =
-        teams.where((t) => t.tournamentId == tournamentId).toList();
     for (int i = 0; i < tournTeams.length; i++) {
-      cfg.groups[i % cfg.groups.length].teamIds.add(tournTeams[i].id);
+      final g = cfg.groups[i % cfg.groups.length];
+      g.teamIds.add(tournTeams[i].id);
+      if (g.teamIds.length > g.maxTeams) {
+        g.maxTeams = g.teamIds.length;
+      }
+    }
+    notifyListeners();
+    persistState();
+    return true;
+  }
+
+  /// Adds [teamId] to [groupId] (removing it from any other group first),
+  /// expanding [group.maxTeams] if needed so manual assignment never blocks.
+  bool assignTeamToGroup({
+    required String tournamentId,
+    required String teamId,
+    required String groupId,
+  }) {
+    final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    final cfg = tourn?.structureConfig;
+    if (tourn == null || cfg == null || cfg.tournamentLocked) return false;
+    final target = cfg.groups.where((g) => g.id == groupId).firstOrNull;
+    if (target == null) return false;
+    for (final g in cfg.groups) {
+      g.teamIds.remove(teamId);
+    }
+    target.teamIds.add(teamId);
+    if (target.teamIds.length > target.maxTeams) {
+      target.maxTeams = target.teamIds.length;
     }
     notifyListeners();
     persistState();
@@ -8589,26 +8620,25 @@ class MockDatabase extends ChangeNotifier {
     return null;
   }
 
-  /// Generates group-stage round-robin fixtures using the Circle Method.
-  /// Unstarted scheduled group fixtures for this tournament are replaced.
+  /// Generates group-stage fixtures for ALL groups according to each group's
+  /// qualification format (Round-Robin for Points Table groups, and Ready
+  /// Progression Matches for Modified/Direct/Custom Knockout groups).
   List<MatchModel> generateGroupFixtures({
     required String tournamentId,
     DateTime? startDateTime,
     String? defaultVenue,
     Duration matchInterval = const Duration(hours: 4),
+    bool autoAssignIfNeeded = false,
   }) {
     final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
     final cfg = tourn?.structureConfig;
     if (tourn == null || cfg == null) return [];
-    if (validateGroupAssignments(tournamentId) != null) return [];
 
-    // Remove only unstarted scheduled group fixtures before regenerating
-    matches.removeWhere(
-      (m) =>
-          m.tournamentId == tournamentId &&
-          m.groupId.isNotEmpty &&
-          m.status == MatchStatus.scheduled,
-    );
+    if (autoAssignIfNeeded &&
+        (cfg.groups.isEmpty || validateGroupAssignments(tournamentId) != null)) {
+      autoAssignTeamsToGroups(tournamentId);
+    }
+    if (validateGroupAssignments(tournamentId) != null) return [];
 
     final baseTime =
         startDateTime ?? DateTime.now().add(const Duration(hours: 2));
@@ -8621,11 +8651,28 @@ class MockDatabase extends ChangeNotifier {
     final created = <MatchModel>[];
     int globalSlot = 0;
 
-    // Interleave rounds across groups so Round 1 of all groups comes first,
-    // avoiding consecutive matches for any single team.
+    final pointsGroups = cfg.groups
+        .where((g) =>
+            g.qualificationFormat == GroupQualificationFormat.traditionalPoints)
+        .toList();
+    final progressionGroups = cfg.groups
+        .where((g) =>
+            g.qualificationFormat != GroupQualificationFormat.traditionalPoints)
+        .toList();
+
+    // Remove only unstarted scheduled fixtures for points-table groups
+    final pointsGroupIds = pointsGroups.map((g) => g.id).toSet();
+    matches.removeWhere(
+      (m) =>
+          m.tournamentId == tournamentId &&
+          pointsGroupIds.contains(m.groupId) &&
+          m.status == MatchStatus.scheduled,
+    );
+
+    // Interleave rounds across points-table groups
     final groupRoundsMap = <String, List<List<(String, String)>>>{};
     int maxRounds = 0;
-    for (final g in cfg.groups) {
+    for (final g in pointsGroups) {
       final rounds = TournamentBracketEngine.generateRoundRobinRounds(
         g.teamIds,
         doubleRoundRobin: doubleRR,
@@ -8635,7 +8682,7 @@ class MockDatabase extends ChangeNotifier {
     }
 
     for (int r = 0; r < maxRounds; r++) {
-      for (final g in cfg.groups) {
+      for (final g in pointsGroups) {
         final rounds = groupRoundsMap[g.id]!;
         if (r >= rounds.length) continue;
         for (final pair in rounds[r]) {
@@ -8656,6 +8703,22 @@ class MockDatabase extends ChangeNotifier {
       }
     }
 
+    // Also generate ready matches for any Modified / Direct / Custom progression groups
+    for (final g in progressionGroups) {
+      final progMatches = generateGroupProgressionFixtures(
+        tournamentId: tournamentId,
+        groupId: g.id,
+        startDateTime: baseTime.add(matchInterval * globalSlot),
+        defaultVenue: venue,
+        matchInterval: matchInterval,
+      );
+      created.addAll(progMatches);
+      globalSlot += progMatches.length;
+    }
+
+    if (autoAssignIfNeeded) {
+      cfg.fixturesPublished = true;
+    }
     notifyListeners();
     persistState();
     logAudit(
