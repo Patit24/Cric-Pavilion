@@ -382,4 +382,210 @@ class TournamentBracketEngine {
         return 'R$teamsInRound-';
     }
   }
+
+  /// Builds the canonical 4-team Modified Knockout (Double-Elimination style)
+  /// 5-match progression DAG:
+  ///   Round 1: M1 (T1 vs T2), M2 (T3 vs T4)
+  ///   Round 2: M3 (Winner M1 vs Winner M2 -> Winner qualifies #1),
+  ///            M4 (Loser M1 vs Loser M2 -> Loser eliminated)
+  ///   Round 3: M5 (Loser M3 vs Winner M4 -> Winner qualifies #2, Loser eliminated)
+  static List<CustomProgressionNode> buildModifiedKnockout4TeamPreset(
+    List<String> teamIds,
+  ) {
+    final t0 = teamIds.isNotEmpty ? teamIds[0] : '';
+    final t1 = teamIds.length > 1 ? teamIds[1] : '';
+    final t2 = teamIds.length > 2 ? teamIds[2] : '';
+    final t3 = teamIds.length > 3 ? teamIds[3] : '';
+
+    return [
+      CustomProgressionNode(
+        id: 'M1',
+        title: 'Match 1',
+        roundName: 'Round 1',
+        roundIndex: 0,
+        matchNumber: 1,
+        participantA: ProgressionParticipantRef.team(t0),
+        participantB: ProgressionParticipantRef.team(t1),
+        resolvedTeamAId: t0.isNotEmpty ? t0 : null,
+        resolvedTeamBId: t1.isNotEmpty ? t1 : null,
+      ),
+      CustomProgressionNode(
+        id: 'M2',
+        title: 'Match 2',
+        roundName: 'Round 1',
+        roundIndex: 0,
+        matchNumber: 2,
+        participantA: ProgressionParticipantRef.team(t2),
+        participantB: ProgressionParticipantRef.team(t3),
+        resolvedTeamAId: t2.isNotEmpty ? t2 : null,
+        resolvedTeamBId: t3.isNotEmpty ? t3 : null,
+      ),
+      CustomProgressionNode(
+        id: 'M3',
+        title: 'Match 3 – Winners Match',
+        roundName: 'Round 2',
+        roundIndex: 1,
+        matchNumber: 3,
+        participantA: ProgressionParticipantRef.winnerOf('M1'),
+        participantB: ProgressionParticipantRef.winnerOf('M2'),
+        winnerQualifies: true,
+        qualificationSlot: 1,
+      ),
+      CustomProgressionNode(
+        id: 'M4',
+        title: 'Match 4 – Losers Match',
+        roundName: 'Round 2',
+        roundIndex: 1,
+        matchNumber: 4,
+        participantA: ProgressionParticipantRef.loserOf('M1'),
+        participantB: ProgressionParticipantRef.loserOf('M2'),
+        loserEliminated: true,
+      ),
+      CustomProgressionNode(
+        id: 'M5',
+        title: 'Match 5 – Qualifier 2',
+        roundName: 'Round 3',
+        roundIndex: 2,
+        matchNumber: 5,
+        participantA: ProgressionParticipantRef.loserOf('M3'),
+        participantB: ProgressionParticipantRef.winnerOf('M4'),
+        winnerQualifies: true,
+        loserEliminated: true,
+        qualificationSlot: 2,
+      ),
+    ];
+  }
+
+  /// Builds a single-elimination Direct Knockout DAG for a group's teams.
+  static List<CustomProgressionNode> buildDirectKnockoutGroupPreset(
+    List<String> teamIds,
+  ) {
+    if (teamIds.length < 2) return [];
+    final nodes = <CustomProgressionNode>[];
+    int matchNum = 1;
+    final round1Count = teamIds.length ~/ 2;
+    final prevRoundIds = <String>[];
+
+    for (int i = 0; i < round1Count; i++) {
+      final id = 'M$matchNum';
+      final tA = teamIds[i * 2];
+      final tB = teamIds[i * 2 + 1];
+      nodes.add(CustomProgressionNode(
+        id: id,
+        title: 'Match $matchNum',
+        roundName: round1Count == 1 ? 'Group Final' : 'Round 1',
+        roundIndex: 0,
+        matchNumber: matchNum,
+        participantA: ProgressionParticipantRef.team(tA),
+        participantB: ProgressionParticipantRef.team(tB),
+        resolvedTeamAId: tA,
+        resolvedTeamBId: tB,
+        winnerQualifies: round1Count == 1,
+        loserEliminated: true,
+        qualificationSlot: round1Count == 1 ? 1 : null,
+      ));
+      prevRoundIds.add(id);
+      matchNum++;
+    }
+
+    int rIdx = 1;
+    var currentIds = prevRoundIds;
+    while (currentIds.length > 1) {
+      final nextIds = <String>[];
+      final isFinal = currentIds.length == 2;
+      for (int i = 0; i + 1 < currentIds.length; i += 2) {
+        final id = 'M$matchNum';
+        nodes.add(CustomProgressionNode(
+          id: id,
+          title: isFinal ? 'Group Final' : 'Match $matchNum',
+          roundName: isFinal ? 'Final' : 'Round ${rIdx + 1}',
+          roundIndex: rIdx,
+          matchNumber: matchNum,
+          participantA: ProgressionParticipantRef.winnerOf(currentIds[i]),
+          participantB: ProgressionParticipantRef.winnerOf(currentIds[i + 1]),
+          winnerQualifies: isFinal,
+          loserEliminated: true,
+          qualificationSlot: isFinal ? 1 : null,
+        ));
+        nextIds.add(id);
+        matchNum++;
+      }
+      currentIds = nextIds;
+      rIdx++;
+    }
+
+    return nodes;
+  }
+
+  /// Validates a custom progression DAG for missing participants, self-links,
+  /// circular dependencies, and conflicting qualification rules.
+  static List<String> validateProgressionGraph(
+    List<CustomProgressionNode> nodes,
+  ) {
+    final errors = <String>[];
+    if (nodes.isEmpty) {
+      errors.add('Progression graph has no matches.');
+      return errors;
+    }
+
+    final nodeMap = {for (final n in nodes) n.id: n};
+    final usedSlots = <int>{};
+
+    for (final n in nodes) {
+      if (n.winnerQualifies && n.winnerEliminated) {
+        errors.add('${n.id}: Winner cannot both qualify and be eliminated.');
+      }
+      if (n.loserQualifies && n.loserEliminated) {
+        errors.add('${n.id}: Loser cannot both qualify and be eliminated.');
+      }
+      if (n.qualificationSlot != null && !usedSlots.add(n.qualificationSlot!)) {
+        errors.add('Duplicate qualification slot #${n.qualificationSlot}.');
+      }
+
+      for (final ref in [n.participantA, n.participantB]) {
+        if (ref.type == ProgressionParticipantType.team) {
+          if (ref.teamId == null || ref.teamId!.isEmpty) {
+            errors.add('${n.id}: Missing team assignment.');
+          }
+        } else {
+          final srcId = ref.sourceNodeId;
+          if (srcId == null || srcId.isEmpty || !nodeMap.containsKey(srcId)) {
+            errors.add('${n.id}: References unknown source match "$srcId".');
+          } else if (srcId == n.id) {
+            errors.add('${n.id}: Cannot depend on itself.');
+          }
+        }
+      }
+    }
+
+    // Cycle detection via 3-color DFS
+    final state = <String, int>{}; // 0=unvisited, 1=visiting, 2=visited
+    bool hasCycle(String id) {
+      final cur = state[id] ?? 0;
+      if (cur == 1) return true;
+      if (cur == 2) return false;
+      state[id] = 1;
+      final node = nodeMap[id];
+      if (node != null) {
+        for (final ref in [node.participantA, node.participantB]) {
+          if (ref.type != ProgressionParticipantType.team &&
+              ref.sourceNodeId != null &&
+              nodeMap.containsKey(ref.sourceNodeId)) {
+            if (hasCycle(ref.sourceNodeId!)) return true;
+          }
+        }
+      }
+      state[id] = 2;
+      return false;
+    }
+
+    for (final n in nodes) {
+      if (hasCycle(n.id)) {
+        errors.add('Circular match dependency detected involving ${n.id}.');
+        break;
+      }
+    }
+
+    return errors;
+  }
 }

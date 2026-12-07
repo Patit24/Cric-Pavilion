@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 enum MatchStatus { scheduled, toss, live, inningsBreak, completed, abandoned }
-enum DismissalType { bowled, caught, lbw, runOut, stumped, hitWicket, retiredOut }
+enum DismissalType { bowled, caught, lbw, runOut, stumped, hitWicket, retiredOut, obstructingField, timedOut, retiredHurt }
 enum ExtrasType { none, wide, noBall, bye, legBye, penalty }
 enum PlayerRole { batsman, bowler, allRounder, wicketKeeper }
 enum AuctionStatus { draft, preview, live, paused, completed }
@@ -232,36 +232,279 @@ enum GroupRoundRobinType {
   double,
 }
 
+enum GroupQualificationFormat {
+  traditionalPoints,
+  directKnockout,
+  modifiedKnockout,
+  customProgression,
+}
+
+enum ProgressionParticipantType {
+  team,
+  winnerOfMatch,
+  loserOfMatch,
+}
+
+enum MatchFixtureStatus {
+  scheduled,
+  awaitingTeams,
+  ready,
+  live,
+  completed,
+  postponed,
+  cancelled,
+}
+
+class ProgressionParticipantRef {
+  ProgressionParticipantType type;
+  String? teamId;
+  String? sourceNodeId;
+
+  ProgressionParticipantRef({
+    required this.type,
+    this.teamId,
+    this.sourceNodeId,
+  });
+
+  factory ProgressionParticipantRef.team(String teamId) =>
+      ProgressionParticipantRef(
+        type: ProgressionParticipantType.team,
+        teamId: teamId,
+      );
+
+  factory ProgressionParticipantRef.winnerOf(String nodeId) =>
+      ProgressionParticipantRef(
+        type: ProgressionParticipantType.winnerOfMatch,
+        sourceNodeId: nodeId,
+      );
+
+  factory ProgressionParticipantRef.loserOf(String nodeId) =>
+      ProgressionParticipantRef(
+        type: ProgressionParticipantType.loserOfMatch,
+        sourceNodeId: nodeId,
+      );
+
+  String get dynamicToken {
+    switch (type) {
+      case ProgressionParticipantType.team:
+        return teamId ?? 'TBD';
+      case ProgressionParticipantType.winnerOfMatch:
+        return 'WINNER_OF_${sourceNodeId ?? '?'}';
+      case ProgressionParticipantType.loserOfMatch:
+        return 'LOSER_OF_${sourceNodeId ?? '?'}';
+    }
+  }
+
+  String displayLabel(
+    Map<String, String> teamNames,
+    Map<String, String> nodeLabels,
+  ) {
+    switch (type) {
+      case ProgressionParticipantType.team:
+        return teamNames[teamId] ?? (teamId?.isNotEmpty == true ? teamId! : 'TBD');
+      case ProgressionParticipantType.winnerOfMatch:
+        final src = nodeLabels[sourceNodeId] ?? sourceNodeId ?? '?';
+        return 'Winner of $src';
+      case ProgressionParticipantType.loserOfMatch:
+        final src = nodeLabels[sourceNodeId] ?? sourceNodeId ?? '?';
+        return 'Loser of $src';
+    }
+  }
+
+  Map<String, dynamic> toMap() => {
+        'type': type.name,
+        'teamId': teamId,
+        'sourceNodeId': sourceNodeId,
+      };
+
+  factory ProgressionParticipantRef.fromMap(Map<String, dynamic> m) {
+    final t = ProgressionParticipantType.values
+            .where((e) => e.name == m['type'])
+            .firstOrNull ??
+        ProgressionParticipantType.team;
+    return ProgressionParticipantRef(
+      type: t,
+      teamId: m['teamId'] as String?,
+      sourceNodeId: m['sourceNodeId'] as String?,
+    );
+  }
+}
+
+class CustomProgressionNode {
+  final String id;
+  String title;
+  String roundName;
+  int roundIndex;
+  int matchNumber;
+  ProgressionParticipantRef participantA;
+  ProgressionParticipantRef participantB;
+  String? resolvedTeamAId;
+  String? resolvedTeamBId;
+  String? matchId;
+  String? winnerId;
+  String? loserId;
+  bool winnerQualifies;
+  bool loserEliminated;
+  bool winnerEliminated;
+  bool loserQualifies;
+  int? qualificationSlot;
+
+  CustomProgressionNode({
+    required this.id,
+    required this.title,
+    required this.roundName,
+    required this.roundIndex,
+    required this.matchNumber,
+    required this.participantA,
+    required this.participantB,
+    this.resolvedTeamAId,
+    this.resolvedTeamBId,
+    this.matchId,
+    this.winnerId,
+    this.loserId,
+    this.winnerQualifies = false,
+    this.loserEliminated = false,
+    this.winnerEliminated = false,
+    this.loserQualifies = false,
+    this.qualificationSlot,
+  });
+
+  bool get isResolved =>
+      resolvedTeamAId != null &&
+      resolvedTeamAId!.isNotEmpty &&
+      resolvedTeamBId != null &&
+      resolvedTeamBId!.isNotEmpty;
+
+  bool get isCompleted => winnerId != null && winnerId!.isNotEmpty;
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'title': title,
+        'roundName': roundName,
+        'roundIndex': roundIndex,
+        'matchNumber': matchNumber,
+        'participantA': participantA.toMap(),
+        'participantB': participantB.toMap(),
+        'resolvedTeamAId': resolvedTeamAId,
+        'resolvedTeamBId': resolvedTeamBId,
+        'matchId': matchId,
+        'winnerId': winnerId,
+        'loserId': loserId,
+        'winnerQualifies': winnerQualifies,
+        'loserEliminated': loserEliminated,
+        'winnerEliminated': winnerEliminated,
+        'loserQualifies': loserQualifies,
+        'qualificationSlot': qualificationSlot,
+      };
+
+  factory CustomProgressionNode.fromMap(Map<String, dynamic> m) =>
+      CustomProgressionNode(
+        id: m['id'] as String? ?? 'M1',
+        title: m['title'] as String? ?? 'Match',
+        roundName: m['roundName'] as String? ?? 'Round 1',
+        roundIndex: m['roundIndex'] as int? ?? 0,
+        matchNumber: m['matchNumber'] as int? ?? 1,
+        participantA: m['participantA'] is Map<String, dynamic>
+            ? ProgressionParticipantRef.fromMap(
+                m['participantA'] as Map<String, dynamic>)
+            : ProgressionParticipantRef.team(''),
+        participantB: m['participantB'] is Map<String, dynamic>
+            ? ProgressionParticipantRef.fromMap(
+                m['participantB'] as Map<String, dynamic>)
+            : ProgressionParticipantRef.team(''),
+        resolvedTeamAId: m['resolvedTeamAId'] as String?,
+        resolvedTeamBId: m['resolvedTeamBId'] as String?,
+        matchId: m['matchId'] as String?,
+        winnerId: m['winnerId'] as String?,
+        loserId: m['loserId'] as String?,
+        winnerQualifies: m['winnerQualifies'] as bool? ?? false,
+        loserEliminated: m['loserEliminated'] as bool? ?? false,
+        winnerEliminated: m['winnerEliminated'] as bool? ?? false,
+        loserQualifies: m['loserQualifies'] as bool? ?? false,
+        qualificationSlot: m['qualificationSlot'] as int?,
+      );
+}
+
 class TournamentGroupConfig {
   final String id;
   String name;
   List<String> teamIds;
   int maxTeams;
+  GroupQualificationFormat qualificationFormat;
+  int qualifyingCount;
+  bool autoGenerateFixtures;
+  List<CustomProgressionNode> progressionNodes;
+  List<String> qualifiedTeamIds;
+  List<String> eliminatedTeamIds;
+  List<String> progressionHistory;
 
   TournamentGroupConfig({
     required this.id,
     required this.name,
     List<String>? teamIds,
     this.maxTeams = 4,
-  }) : teamIds = teamIds ?? [];
+    this.qualificationFormat = GroupQualificationFormat.traditionalPoints,
+    this.qualifyingCount = 2,
+    this.autoGenerateFixtures = true,
+    List<CustomProgressionNode>? progressionNodes,
+    List<String>? qualifiedTeamIds,
+    List<String>? eliminatedTeamIds,
+    List<String>? progressionHistory,
+  })  : teamIds = teamIds ?? [],
+        progressionNodes = progressionNodes ?? [],
+        qualifiedTeamIds = qualifiedTeamIds ?? [],
+        eliminatedTeamIds = eliminatedTeamIds ?? [],
+        progressionHistory = progressionHistory ?? [];
 
   Map<String, dynamic> toMap() => {
         'id': id,
         'name': name,
         'teamIds': teamIds,
         'maxTeams': maxTeams,
+        'qualificationFormat': qualificationFormat.name,
+        'qualifyingCount': qualifyingCount,
+        'autoGenerateFixtures': autoGenerateFixtures,
+        'progressionNodes': progressionNodes.map((n) => n.toMap()).toList(),
+        'qualifiedTeamIds': qualifiedTeamIds,
+        'eliminatedTeamIds': eliminatedTeamIds,
+        'progressionHistory': progressionHistory,
       };
 
-  factory TournamentGroupConfig.fromMap(Map<String, dynamic> m) =>
-      TournamentGroupConfig(
-        id: m['id'] as String? ?? 'A',
-        name: m['name'] as String? ?? 'Group A',
-        teamIds: (m['teamIds'] as List<dynamic>?)
-                ?.map((e) => e.toString())
-                .toList() ??
-            [],
-        maxTeams: m['maxTeams'] as int? ?? 4,
-      );
+  factory TournamentGroupConfig.fromMap(Map<String, dynamic> m) {
+    final fmt = GroupQualificationFormat.values
+            .where((e) => e.name == m['qualificationFormat'])
+            .firstOrNull ??
+        GroupQualificationFormat.traditionalPoints;
+    return TournamentGroupConfig(
+      id: m['id'] as String? ?? 'A',
+      name: m['name'] as String? ?? 'Group A',
+      teamIds: (m['teamIds'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          [],
+      maxTeams: m['maxTeams'] as int? ?? 4,
+      qualificationFormat: fmt,
+      qualifyingCount: m['qualifyingCount'] as int? ?? 2,
+      autoGenerateFixtures: m['autoGenerateFixtures'] as bool? ?? true,
+      progressionNodes: (m['progressionNodes'] as List<dynamic>?)
+              ?.whereType<Map<String, dynamic>>()
+              .map(CustomProgressionNode.fromMap)
+              .toList() ??
+          [],
+      qualifiedTeamIds: (m['qualifiedTeamIds'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          [],
+      eliminatedTeamIds: (m['eliminatedTeamIds'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          [],
+      progressionHistory: (m['progressionHistory'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          [],
+    );
+  }
 }
 
 class TournamentQualificationRule {
@@ -876,6 +1119,14 @@ class MatchModel {
         playingXIB = playingXIB ?? [];
 }
 
+enum InningsLifecycleState {
+  live,
+  wicketPendingConfirmation,
+  batterSelectionRequired,
+  inningsBreak,
+  completed,
+}
+
 class Innings {
   final String id;
   final String matchId;
@@ -896,6 +1147,19 @@ class Innings {
   String? currentNonStrikerId;
   String? currentBowlerId;
   int? targetRuns;
+
+  InningsLifecycleState get lifecycleState {
+    if (isCompleted) {
+      return inningsNumber == 1
+          ? InningsLifecycleState.inningsBreak
+          : InningsLifecycleState.completed;
+    }
+    if (wickets > 0 &&
+        (currentStrikerId == null || currentNonStrikerId == null)) {
+      return InningsLifecycleState.batterSelectionRequired;
+    }
+    return InningsLifecycleState.live;
+  }
 
   Innings({
     required this.id,

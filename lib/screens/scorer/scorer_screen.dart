@@ -2587,15 +2587,16 @@ class _ScorerScreenState extends State<ScorerScreen> {
                                       fielderId: fielderId,
                                       nextBatterId: nextBatterId,
                                     );
-                                    if (!currentInnings.isCompleted &&
-                                        (currentInnings.currentStrikerId == null ||
-                                            currentInnings.currentNonStrikerId == null)) {
+                                    final updatedInn = db.inningsList.firstWhere((i) => i.id == currentInnings.id);
+                                    if (!updatedInn.isCompleted &&
+                                        (updatedInn.currentStrikerId == null ||
+                                            updatedInn.currentNonStrikerId == null)) {
                                       WidgetsBinding.instance.addPostFrameCallback((_) {
                                         if (mounted) {
                                           _showNextBatterSelectDialog(
                                             context,
                                             db,
-                                            currentInnings,
+                                            updatedInn,
                                             battingTeamPlayers,
                                           );
                                         }
@@ -3066,6 +3067,23 @@ class _ScorerScreenState extends State<ScorerScreen> {
     // Prevent double-tap / rapid-tap duplicate deliveries (especially on over's last ball)
     final liveInn = db.inningsList.where((i) => i.id == inn.id).firstOrNull;
     if (liveInn == null || liveInn.isCompleted) return;
+    if (liveInn.wickets > 0 &&
+        (liveInn.currentStrikerId == null ||
+            liveInn.currentNonStrikerId == null)) {
+      final batters = db.players
+          .where((p) =>
+              p.teamId == liveInn.battingTeamId ||
+              (liveInn.inningsNumber == 1
+                  ? db.matches.firstWhere((m) => m.id == liveInn.matchId).playingXIA.contains(p.id)
+                  : db.matches.firstWhere((m) => m.id == liveInn.matchId).playingXIB.contains(p.id)))
+          .toList();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _showNextBatterSelectDialog(context, db, liveInn, batters);
+        }
+      });
+      return;
+    }
     if (_isAwaitingBowlerSelection || liveInn.currentBowlerId == null) {
       if (!_isAwaitingBowlerSelection) {
         _isAwaitingBowlerSelection = true;

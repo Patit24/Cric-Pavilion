@@ -11,6 +11,7 @@ import '../../utils/photo_picker_helper.dart';
 import '../../widgets/role_switcher_chip.dart';
 import '../../widgets/app_animations.dart';
 import '../../widgets/road_to_final_bracket.dart';
+import '../../widgets/match_progression_builder.dart';
 import '../scorer/scorer_screen.dart';
 import '../scorer/fill_team_squad_dialog.dart';
 import '../matches/match_detail_screen.dart';
@@ -1858,6 +1859,14 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                     OutlinedButton.icon(
                       onPressed: cfg.tournamentLocked
                           ? null
+                          : () => _showCreateOrEditGroupDialog(context, db, tourn, null),
+                      icon: const Icon(Icons.add_box_outlined, size: 15),
+                      label: const Text('Create Group',
+                          style: TextStyle(fontSize: 11.5)),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: cfg.tournamentLocked
+                          ? null
                           : () {
                               db.autoAssignTeamsToGroups(tourn.id);
                               ScaffoldMessenger.of(context).showSnackBar(
@@ -1963,20 +1972,43 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
               children: [
                 Row(
                   children: [
-                    Text(
-                      group.name.toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: NeoGlassTheme.neonEmerald,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            group.name.toUpperCase(),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: NeoGlassTheme.neonEmerald,
+                            ),
+                          ),
+                          Text(
+                            '${_formatGroupQualLabel(group.qualificationFormat)} • Top ${group.qualifyingCount} Qualify • ${group.teamIds.length}/${group.maxTeams} Teams',
+                            style: const TextStyle(
+                                fontSize: 10.5, color: GlassTokens.inkSecondary),
+                          ),
+                        ],
                       ),
                     ),
-                    const Spacer(),
-                    Text(
-                      '${group.teamIds.length}/${group.maxTeams} Teams',
-                      style: const TextStyle(
-                          fontSize: 11, color: GlassTokens.inkSecondary),
-                    ),
+                    if (canScore && !cfg.tournamentLocked) ...[
+                      IconButton(
+                        tooltip: 'Edit Group',
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        onPressed: () =>
+                            _showCreateOrEditGroupDialog(context, db, tourn, group),
+                      ),
+                      IconButton(
+                        tooltip: 'Delete Group',
+                        icon: const Icon(Icons.delete_outline,
+                            size: 18, color: Colors.redAccent),
+                        onPressed: () => db.deleteManualGroup(
+                          tournamentId: tourn.id,
+                          groupId: group.id,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
                 const Divider(height: 16),
@@ -1990,7 +2022,9 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                     ),
                   )
                 else
-                  ...group.teamIds.map((tid) {
+                  ...group.teamIds.asMap().entries.map((entry) {
+                    final idx = entry.key;
+                    final tid = entry.value;
                     final team =
                         tournTeams.where((t) => t.id == tid).firstOrNull;
                     if (team == null) return const SizedBox.shrink();
@@ -2012,43 +2046,247 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                       title: Text(team.name,
                           style: const TextStyle(
                               fontSize: 13, fontWeight: FontWeight.w600)),
-                      trailing: canScore &&
-                              !cfg.tournamentLocked &&
-                              cfg.groups.length > 1
-                          ? PopupMenuButton<String>(
-                              tooltip: 'Move to another group',
-                              icon: const Icon(Icons.swap_horiz, size: 18),
-                              onSelected: (targetId) {
-                                final moved = db.moveTeamBetweenGroups(
-                                  tournamentId: tourn.id,
-                                  teamId: tid,
-                                  targetGroupId: targetId,
-                                );
-                                if (!moved && context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                        content: Text(
-                                            'Target group is at full capacity.')),
-                                  );
-                                }
-                              },
-                              itemBuilder: (_) => cfg.groups
-                                  .where((other) => other.id != group.id)
-                                  .map((other) => PopupMenuItem(
-                                        value: other.id,
-                                        child: Text('Move to ${other.name}'),
-                                      ))
-                                  .toList(),
+                      trailing: canScore && !cfg.tournamentLocked
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (idx > 0)
+                                  IconButton(
+                                    icon: const Icon(Icons.arrow_upward, size: 15),
+                                    onPressed: () => db.reorderTeamInGroup(
+                                      tournamentId: tourn.id,
+                                      groupId: group.id,
+                                      oldIndex: idx,
+                                      newIndex: idx - 1,
+                                    ),
+                                  ),
+                                if (idx < group.teamIds.length - 1)
+                                  IconButton(
+                                    icon: const Icon(Icons.arrow_downward, size: 15),
+                                    onPressed: () => db.reorderTeamInGroup(
+                                      tournamentId: tourn.id,
+                                      groupId: group.id,
+                                      oldIndex: idx,
+                                      newIndex: idx + 1,
+                                    ),
+                                  ),
+                                if (cfg.groups.length > 1)
+                                  PopupMenuButton<String>(
+                                    tooltip: 'Move to another group',
+                                    icon: const Icon(Icons.swap_horiz, size: 18),
+                                    onSelected: (targetId) {
+                                      final moved = db.moveTeamBetweenGroups(
+                                        tournamentId: tourn.id,
+                                        teamId: tid,
+                                        targetGroupId: targetId,
+                                      );
+                                      if (!moved && context.mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                              content: Text(
+                                                  'Target group is at full capacity.')),
+                                        );
+                                      }
+                                    },
+                                    itemBuilder: (_) => cfg.groups
+                                        .where((other) => other.id != group.id)
+                                        .map((other) => PopupMenuItem(
+                                              value: other.id,
+                                              child: Text('Move to ${other.name}'),
+                                            ))
+                                        .toList(),
+                                  ),
+                              ],
                             )
                           : null,
                     );
                   }),
+                if (group.qualificationFormat !=
+                    GroupQualificationFormat.traditionalPoints) ...[
+                  const Divider(height: 20),
+                  const Text(
+                    'MATCH PROGRESSION BUILDER',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
+                      color: GlassTokens.inkSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  MatchProgressionBuilder(
+                    db: db,
+                    tournament: tourn,
+                    group: group,
+                    isHost: canScore,
+                  ),
+                ],
               ],
             ),
           ),
           const SizedBox(height: 10),
         ],
       ],
+    );
+  }
+
+  String _formatGroupQualLabel(GroupQualificationFormat fmt) {
+    switch (fmt) {
+      case GroupQualificationFormat.traditionalPoints:
+        return 'Points Table';
+      case GroupQualificationFormat.directKnockout:
+        return 'Direct Knockout';
+      case GroupQualificationFormat.modifiedKnockout:
+        return 'Modified Knockout';
+      case GroupQualificationFormat.customProgression:
+        return 'Custom Progression';
+    }
+  }
+
+  void _showCreateOrEditGroupDialog(
+    BuildContext context,
+    MockDatabase db,
+    Tournament tourn,
+    TournamentGroupConfig? existing,
+  ) {
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    int maxTeams = existing?.maxTeams ?? 4;
+    int qualCount = existing?.qualifyingCount ?? 2;
+    GroupQualificationFormat fmt =
+        existing?.qualificationFormat ?? GroupQualificationFormat.traditionalPoints;
+    final tournTeams = db.teams.where((t) => t.tournamentId == tourn.id).toList();
+    final selectedTeamIds = Set<String>.from(existing?.teamIds ?? []);
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: Text(existing == null ? 'Create Manual Group' : 'Edit ${existing.name}'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Group Name',
+                    hintText: 'e.g. Group Alpha, Pool 1, Super Group',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<GroupQualificationFormat>(
+                  value: fmt,
+                  decoration: const InputDecoration(labelText: 'Qualification Format'),
+                  items: const [
+                    DropdownMenuItem(
+                      value: GroupQualificationFormat.traditionalPoints,
+                      child: Text('Format A: Traditional Points Table'),
+                    ),
+                    DropdownMenuItem(
+                      value: GroupQualificationFormat.directKnockout,
+                      child: Text('Format B: Direct Knockout'),
+                    ),
+                    DropdownMenuItem(
+                      value: GroupQualificationFormat.modifiedKnockout,
+                      child: Text('Format C: Modified Knockout (4-Team)'),
+                    ),
+                    DropdownMenuItem(
+                      value: GroupQualificationFormat.customProgression,
+                      child: Text('Format D: Custom Winner/Loser Progression'),
+                    ),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setDlg(() => fmt = v);
+                  },
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<int>(
+                        value: maxTeams,
+                        decoration: const InputDecoration(labelText: 'Max Teams'),
+                        items: [2, 3, 4, 5, 6, 8, 10, 12, 16]
+                            .map((v) => DropdownMenuItem(value: v, child: Text('$v')))
+                            .toList(),
+                        onChanged: (v) => setDlg(() => maxTeams = v ?? 4),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: DropdownButtonFormField<int>(
+                        value: qualCount,
+                        decoration: const InputDecoration(labelText: 'Qualifiers'),
+                        items: [1, 2, 3, 4, 6, 8]
+                            .map((v) => DropdownMenuItem(value: v, child: Text('$v')))
+                            .toList(),
+                        onChanged: (v) => setDlg(() => qualCount = v ?? 2),
+                      ),
+                    ),
+                  ],
+                ),
+                if (existing == null && tournTeams.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Assign Teams', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  ),
+                  ...tournTeams.map((t) => CheckboxListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(t.name, style: const TextStyle(fontSize: 12)),
+                        value: selectedTeamIds.contains(t.id),
+                        onChanged: (checked) {
+                          setDlg(() {
+                            if (checked == true) {
+                              selectedTeamIds.add(t.id);
+                            } else {
+                              selectedTeamIds.remove(t.id);
+                            }
+                          });
+                        },
+                      )),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                if (existing == null) {
+                  db.createManualGroup(
+                    tournamentId: tourn.id,
+                    name: nameCtrl.text.trim(),
+                    maxTeams: maxTeams,
+                    qualificationFormat: fmt,
+                    qualifyingCount: qualCount,
+                    initialTeamIds: selectedTeamIds.toList(),
+                  );
+                } else {
+                  db.updateManualGroup(
+                    tournamentId: tourn.id,
+                    groupId: existing.id,
+                    name: nameCtrl.text.trim(),
+                    maxTeams: maxTeams,
+                    qualificationFormat: fmt,
+                    qualifyingCount: qualCount,
+                  );
+                }
+                Navigator.pop(ctx);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: NeoGlassTheme.neonEmerald,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -2080,11 +2318,37 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
         children: [
           for (final group in cfg.groups) ...[
-            _buildGroupPointsCard(
-              title: '${group.name.toUpperCase()} POINTS TABLE',
-              standings: db.getGroupStandings(tourn.id, group.id),
-              qualifyCount: cfg.qualifyingPerGroup,
-            ),
+            if (group.qualificationFormat ==
+                GroupQualificationFormat.traditionalPoints)
+              _buildGroupPointsCard(
+                title: '${group.name.toUpperCase()} POINTS TABLE',
+                standings: db.getGroupStandings(tourn.id, group.id),
+                qualifyCount: group.qualifyingCount,
+              )
+            else
+              GlassCard(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${group.name.toUpperCase()} • ${_formatGroupQualLabel(group.qualificationFormat).toUpperCase()}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: NeoGlassTheme.neonEmerald,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    MatchProgressionBuilder(
+                      db: db,
+                      tournament: tourn,
+                      group: group,
+                      isHost: false,
+                    ),
+                  ],
+                ),
+              ),
             const SizedBox(height: 14),
           ],
         ],
