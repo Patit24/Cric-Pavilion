@@ -998,4 +998,13 @@ class FirestoreDatabaseService {
       }
     });
   }
+
+  static Future<void> deleteTeamDoc(String teamId) async {
+    if (!isFirebaseAvailable || _firestore == null) return;
+    try {
+      await _firestore!.collection(colTeams).doc(teamId).delete();
+    } catch (e) {
+      debugPrint('[FirestoreDatabaseService] deleteTeamDoc error: $e');
+    }
+  }
 }

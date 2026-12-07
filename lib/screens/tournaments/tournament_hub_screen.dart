@@ -2914,19 +2914,30 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                                       ),
                                     ),
                                     if (canScore) ...[
-                                      IconButton(
-                                        onPressed: () => _showEditTeamDialog(context, db, t),
-                                        icon: const Icon(Icons.edit_outlined, size: 17, color: Color(0xFFD97706)),
-                                        tooltip: 'Edit Team',
-                                        constraints: const BoxConstraints(),
-                                        padding: const EdgeInsets.all(6),
+                                      Material(
+                                        color: const Color(0xFFFFFBEB),
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: InkWell(
+                                          onTap: () => _showEditTeamDialog(context, db, t),
+                                          borderRadius: BorderRadius.circular(8),
+                                          child: const Padding(
+                                            padding: EdgeInsets.all(7),
+                                            child: Icon(Icons.edit_outlined, size: 17, color: Color(0xFFD97706)),
+                                          ),
+                                        ),
                                       ),
-                                      IconButton(
-                                        onPressed: () => _confirmDeleteTeam(context, db, t),
-                                        icon: const Icon(Icons.delete_outline_rounded, size: 17, color: Color(0xFFEF4444)),
-                                        tooltip: 'Delete Team',
-                                        constraints: const BoxConstraints(),
-                                        padding: const EdgeInsets.all(6),
+                                      const SizedBox(width: 6),
+                                      Material(
+                                        color: const Color(0xFFFEF2F2),
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: InkWell(
+                                          onTap: () => _confirmDeleteTeam(context, db, t),
+                                          borderRadius: BorderRadius.circular(8),
+                                          child: const Padding(
+                                            padding: EdgeInsets.all(7),
+                                            child: Icon(Icons.delete_outline, size: 17, color: Color(0xFFEF4444)),
+                                          ),
+                                        ),
                                       ),
                                     ],
                                   ],
@@ -3538,11 +3549,11 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
       builder: (ctx) => AlertDialog(
         backgroundColor: GlassTokens.bgLightBlue,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: const [
+        title: const Row(
+          children: [
             Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 22),
             SizedBox(width: 8),
-            Text('Delete Team?', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+            Text('Delete Team?', style: TextStyle(color: GlassTokens.inkPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
           ],
         ),
         content: Text(

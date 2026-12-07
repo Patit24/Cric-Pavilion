@@ -7810,9 +7810,24 @@ class MockDatabase extends ChangeNotifier {
   }
 
   void deleteTeam(String teamId) {
+    final team = teams.where((t) => t.id == teamId).firstOrNull;
     teams.removeWhere((t) => t.id == teamId);
     players.removeWhere((p) => p.teamId == teamId);
+    if (team != null) {
+      final tourn =
+          tournaments.where((t) => t.id == team.tournamentId).firstOrNull;
+      final cfg = tourn?.structureConfig;
+      if (cfg != null) {
+        for (final g in cfg.groups) {
+          g.teamIds.remove(teamId);
+          g.qualifiedTeamIds.remove(teamId);
+          g.eliminatedTeamIds.remove(teamId);
+        }
+      }
+    }
     notifyListeners();
+    persistState();
+    FirestoreDatabaseService.deleteTeamDoc(teamId);
   }
 
   Player addPlayerToTeam({
