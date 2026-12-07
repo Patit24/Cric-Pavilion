@@ -2031,18 +2031,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                     return ListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
-                      leading: CircleAvatar(
-                        radius: 14,
-                        backgroundColor:
-                            team.primaryColor.withValues(alpha: 0.16),
-                        child: Text(
-                          team.shortName,
-                          style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                              color: team.primaryColor),
-                        ),
-                      ),
+                      leading: _buildTeamLogoBadge(team, size: 28),
                       title: Text(team.name,
                           style: const TextStyle(
                               fontSize: 13, fontWeight: FontWeight.w600)),
@@ -2241,6 +2230,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                   ...tournTeams.map((t) => CheckboxListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
+                        secondary: _buildTeamLogoBadge(t, size: 24),
                         title: Text(t.name, style: const TextStyle(fontSize: 12)),
                         value: selectedTeamIds.contains(t.id),
                         onChanged: (checked) {
