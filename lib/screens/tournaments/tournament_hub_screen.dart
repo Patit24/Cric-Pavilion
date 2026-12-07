@@ -2154,7 +2154,14 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     int qualCount = existing?.qualifyingCount ?? 2;
     GroupQualificationFormat fmt =
         existing?.qualificationFormat ?? GroupQualificationFormat.traditionalPoints;
-    final tournTeams = db.teams.where((t) => t.tournamentId == tourn.id).toList();
+    final rawTournTeams = db.teams.where((t) => t.tournamentId == tourn.id).toList();
+    final seenIds = <String>{};
+    final tournTeams = <Team>[];
+    for (final t in rawTournTeams) {
+      if (seenIds.add(t.id)) {
+        tournTeams.add(t);
+      }
+    }
     final selectedTeamIds = Set<String>.from(existing?.teamIds ?? []);
 
     showDialog(

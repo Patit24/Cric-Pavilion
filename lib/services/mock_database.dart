@@ -7636,7 +7636,12 @@ class MockDatabase extends ChangeNotifier {
     String logoUrl = '',
   }) {
     final tIndex = teams.where((t) => t.tournamentId == tournamentId).length + 1;
-    final newTeamId = 'team_${tournamentId}_$tIndex';
+    var suffix = DateTime.now().microsecondsSinceEpoch;
+    var newTeamId = 'team_${tournamentId}_${suffix}_$tIndex';
+    while (teams.any((t) => t.id == newTeamId)) {
+      suffix++;
+      newTeamId = 'team_${tournamentId}_${suffix}_$tIndex';
+    }
     final cleanLogo = logoUrl.trim();
     final newTeam = Team(
       id: newTeamId,
@@ -7655,6 +7660,7 @@ class MockDatabase extends ChangeNotifier {
     );
     teams.add(newTeam);
     notifyListeners();
+    persistState();
     return newTeam;
   }
 

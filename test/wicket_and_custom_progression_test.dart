@@ -388,5 +388,35 @@ void main() {
       ];
       expect(TournamentBracketEngine.validateProgressionGraph(cycle), isNotEmpty);
     });
+
+    test('addTeamToTournament generates unique IDs and never collides or overwrites after deletions', () {
+      final db = MockDatabase();
+      final tourn = db.createTournament(
+        name: 'Unique Teams Cup',
+        shortName: 'UTC',
+        location: 'Ground',
+        overs: 10,
+        roomId: 'UTC-1',
+        passcode: '1234',
+        totalTeams: 2,
+        customTeamsWithPlayers: [
+          {'name': 'AVI XI', 'shortName': 'AVI', 'players': []},
+          {'name': 'OASIS', 'shortName': 'OAS', 'players': []},
+        ],
+      );
+
+      final t3 = db.addTeamToTournament(tournamentId: tourn.id, name: 'Sreenika 11', shortName: 'SRN');
+      final t4 = db.addTeamToTournament(tournamentId: tourn.id, name: 'Gopmahal Sixers', shortName: 'GMS');
+      // Remove t3 and add another team — must not collide with t4's ID
+      db.teams.removeWhere((t) => t.id == t3.id);
+      final t5 = db.addTeamToTournament(tournamentId: tourn.id, name: 'Tanisha Sports', shortName: 'TAN');
+
+      final tournTeams = db.teams.where((t) => t.tournamentId == tourn.id).toList();
+      final ids = tournTeams.map((t) => t.id).toSet();
+      expect(ids.length, tournTeams.length);
+      expect(t5.id, isNot(t4.id));
+      expect(tournTeams.any((t) => t.name == 'Gopmahal Sixers'), isTrue);
+      expect(tournTeams.any((t) => t.name == 'Tanisha Sports'), isTrue);
+    });
   });
 }
