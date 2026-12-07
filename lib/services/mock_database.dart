@@ -11,6 +11,8 @@ import 'tournament_bracket_engine.dart';
 
 class MockDatabase extends ChangeNotifier {
   bool _persistScheduled = false;
+  final Set<String> deletedTeamIds = {};
+  final Set<String> deletedMatchIds = {};
 
   void _scheduleAutoPersist() {
     if (_persistScheduled) return;
@@ -7615,10 +7617,11 @@ class MockDatabase extends ChangeNotifier {
     battingScorecards.removeWhere((b) => b.matchId == matchId);
     bowlingScorecards.removeWhere((b) => b.matchId == matchId);
     scoringRooms.removeWhere((r) => r.matchId == matchId);
+    deletedMatchIds.add(matchId);
 
     notifyListeners();
     persistState();
-    FirestoreDatabaseService.deleteMatchDoc(matchId);
+    FirestoreDatabaseService.deleteMatchDoc(matchId, user: currentUser);
     logAudit(
       category: 'MATCH',
       action: 'SCHEDULED_MATCH_DELETED',
@@ -7812,6 +7815,7 @@ class MockDatabase extends ChangeNotifier {
   }
 
   void deleteTeam(String teamId) {
+    deletedTeamIds.add(teamId);
     final team = teams.where((t) => t.id == teamId).firstOrNull;
     teams.removeWhere((t) => t.id == teamId);
     players.removeWhere((p) => p.teamId == teamId);
@@ -7834,16 +7838,17 @@ class MockDatabase extends ChangeNotifier {
         .map((m) => m.id)
         .toList();
     if (orphanedMatchIds.isNotEmpty) {
+      deletedMatchIds.addAll(orphanedMatchIds);
       matches.removeWhere((m) => orphanedMatchIds.contains(m.id));
       inningsList.removeWhere((i) => orphanedMatchIds.contains(i.matchId));
       scoringRooms.removeWhere((r) => orphanedMatchIds.contains(r.matchId));
       for (final mid in orphanedMatchIds) {
-        FirestoreDatabaseService.deleteMatchDoc(mid);
+        FirestoreDatabaseService.deleteMatchDoc(mid, user: currentUser);
       }
     }
     notifyListeners();
     persistState();
-    FirestoreDatabaseService.deleteTeamDoc(teamId);
+    FirestoreDatabaseService.deleteTeamDoc(teamId, user: currentUser);
   }
 
   Player addPlayerToTeam({
@@ -8686,11 +8691,12 @@ class MockDatabase extends ChangeNotifier {
         .map((m) => m.id)
         .toList();
     if (removedIds.isNotEmpty) {
+      deletedMatchIds.addAll(removedIds);
       matches.removeWhere((m) => removedIds.contains(m.id));
       inningsList.removeWhere((i) => removedIds.contains(i.matchId));
       scoringRooms.removeWhere((r) => removedIds.contains(r.matchId));
       for (final mid in removedIds) {
-        FirestoreDatabaseService.deleteMatchDoc(mid);
+        FirestoreDatabaseService.deleteMatchDoc(mid, user: currentUser);
       }
     }
 

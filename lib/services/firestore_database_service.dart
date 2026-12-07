@@ -226,9 +226,16 @@ class FirestoreDatabaseService {
       try {
         bool changed = false;
         for (final change in snapshot.docChanges) {
+          if (change.type == DocumentChangeType.removed) {
+            final removedId = change.doc.id;
+            db.matches.removeWhere((m) => m.id == removedId);
+            changed = true;
+            continue;
+          }
           final data = change.doc.data();
           if (data == null) continue;
           final match = DatabasePersistenceService.matchFromMap(data);
+          if (db.deletedMatchIds.contains(match.id)) continue;
           final idx = db.matches.indexWhere((m) => m.id == match.id);
           if (idx == -1) {
             db.matches.add(match);
@@ -442,9 +449,16 @@ class FirestoreDatabaseService {
       try {
         bool changed = false;
         for (final change in snapshot.docChanges) {
+          if (change.type == DocumentChangeType.removed) {
+            final removedId = change.doc.id;
+            db.teams.removeWhere((t) => t.id == removedId);
+            changed = true;
+            continue;
+          }
           final data = change.doc.data();
           if (data == null) continue;
           final tm = DatabasePersistenceService.teamFromMap(data);
+          if (db.deletedTeamIds.contains(tm.id)) continue;
           final idx = db.teams.indexWhere((existing) => existing.id == tm.id);
           if (idx == -1) {
             db.teams.add(tm);
@@ -540,6 +554,7 @@ class FirestoreDatabaseService {
       final teamSnap = results[1];
       for (final doc in teamSnap.docs) {
         final tm = DatabasePersistenceService.teamFromMap(doc.data());
+        if (db.deletedTeamIds.contains(tm.id)) continue;
         final idx = db.teams.indexWhere((existing) => existing.id == tm.id);
         if (idx == -1) {
           db.teams.add(tm);
@@ -564,6 +579,7 @@ class FirestoreDatabaseService {
       final matchSnap = results[3];
       for (final doc in matchSnap.docs) {
         final m = DatabasePersistenceService.matchFromMap(doc.data());
+        if (db.deletedMatchIds.contains(m.id)) continue;
         final idx = db.matches.indexWhere((existing) => existing.id == m.id);
         if (idx == -1) {
           db.matches.add(m);
@@ -993,24 +1009,34 @@ class FirestoreDatabaseService {
         for (final p in db.players) {
           await pushPlayer(p);
         }
+        for (final delTeamId in db.deletedTeamIds.toList()) {
+          await _firestore!.collection(colTeams).doc(delTeamId).delete();
+        }
+        for (final delMatchId in db.deletedMatchIds.toList()) {
+          await _firestore!.collection(colMatches).doc(delMatchId).delete();
+        }
       } catch (e) {
         debugPrint('[FirestoreDatabaseService] pushStateInBackground error: $e');
       }
     });
   }
 
-  static Future<void> deleteTeamDoc(String teamId) async {
+  static Future<void> deleteTeamDoc(String teamId, {UserAccount? user}) async {
     if (!isFirebaseAvailable || _firestore == null) return;
     try {
+      final isAuth = await ensureFirebaseAuthForUser(user ?? _lastActiveUser);
+      if (!isAuth) return;
       await _firestore!.collection(colTeams).doc(teamId).delete();
     } catch (e) {
       debugPrint('[FirestoreDatabaseService] deleteTeamDoc error: $e');
     }
   }
 
-  static Future<void> deleteMatchDoc(String matchId) async {
+  static Future<void> deleteMatchDoc(String matchId, {UserAccount? user}) async {
     if (!isFirebaseAvailable || _firestore == null) return;
     try {
+      final isAuth = await ensureFirebaseAuthForUser(user ?? _lastActiveUser);
+      if (!isAuth) return;
       await _firestore!.collection(colMatches).doc(matchId).delete();
       await _firestore!.collection(colInnings).doc('inn_${matchId}_1').delete();
       await _firestore!.collection(colInnings).doc('inn_${matchId}_2').delete();
