@@ -8468,6 +8468,10 @@ class MockDatabase extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   bool isMatchVisibleToPublic(MatchModel match) {
+    if (match.status == MatchStatus.scheduled &&
+        (getTeam(match.teamAId) == null || getTeam(match.teamBId) == null)) {
+      return false;
+    }
     if (match.tournamentId.isEmpty ||
         match.tournamentId == 'standalone' ||
         match.tournamentId == 'direct') {

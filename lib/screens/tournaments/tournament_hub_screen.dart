@@ -659,9 +659,14 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
   // =========================================================================
   Widget _buildMatchesTab(BuildContext context, MockDatabase db, Tournament tourn, bool canScore) {
     final cfg = tourn.structureConfig;
-    final allTournMatches = db.matches
-        .where((m) => m.tournamentId == tourn.id && db.isMatchVisibleToPublic(m))
-        .toList();
+    final allTournMatches = db.matches.where((m) {
+      if (m.tournamentId != tourn.id) return false;
+      if (m.status == MatchStatus.scheduled &&
+          (db.getTeam(m.teamAId) == null || db.getTeam(m.teamBId) == null)) {
+        return false;
+      }
+      return db.isMatchVisibleToPublic(m);
+    }).toList();
 
     if (cfg != null && !cfg.fixturesPublished && !canScore) {
       return Center(
