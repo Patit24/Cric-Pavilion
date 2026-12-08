@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -260,6 +261,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
             },
             body: TabBarView(
               controller: _tabController,
+              physics: const NeverScrollableScrollPhysics(),
               children: [
                 // TAB 1: Matches (Live, Upcoming, Past)
                 _buildMatchesTab(context, db, activeTourn, canScore),
@@ -4441,6 +4443,23 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     );
   }
 
+  static final Map<String, Uint8List> _base64ImageCache = {};
+
+  Uint8List? _decodeCachedBase64(String dataUrl) {
+    final cached = _base64ImageCache[dataUrl];
+    if (cached != null) return cached;
+    try {
+      final bytes = base64Decode(dataUrl.split(',').last);
+      if (_base64ImageCache.length > 120) {
+        _base64ImageCache.clear();
+      }
+      _base64ImageCache[dataUrl] = bytes;
+      return bytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Widget _buildTeamLogoBadge(Team team, {double size = 36}) {
     final short = team.shortName.isNotEmpty ? team.shortName.substring(0, min(2, team.shortName.length)) : 'T';
     Widget fallback() => Container(
@@ -4456,18 +4475,31 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
 
     final logo = team.logoUrl.trim();
     if (logo.startsWith('data:image')) {
-      try {
-        final bytes = base64Decode(logo.split(',').last);
+      final bytes = _decodeCachedBase64(logo);
+      if (bytes != null) {
         return ClipOval(
-          child: Image.memory(bytes, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback()),
+          child: Image.memory(
+            bytes,
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            errorBuilder: (_, __, ___) => fallback(),
+          ),
         );
-      } catch (_) {
-        return fallback();
       }
+      return fallback();
     }
     if (logo.isNotEmpty && !logo.contains('unsplash.com/photo-1589487391730')) {
       return ClipOval(
-        child: Image.network(logo, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback()),
+        child: Image.network(
+          logo,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          errorBuilder: (_, __, ___) => fallback(),
+        ),
       );
     }
     return fallback();
@@ -4486,14 +4518,20 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
 
     final photo = p.photoUrl.trim();
     if (photo.startsWith('data:image')) {
-      try {
-        final bytes = base64Decode(photo.split(',').last);
+      final bytes = _decodeCachedBase64(photo);
+      if (bytes != null) {
         return ClipOval(
-          child: Image.memory(bytes, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback()),
+          child: Image.memory(
+            bytes,
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            errorBuilder: (_, __, ___) => fallback(),
+          ),
         );
-      } catch (_) {
-        return fallback();
       }
+      return fallback();
     }
     if (photo.isNotEmpty) {
       return ClipOval(
