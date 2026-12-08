@@ -7666,6 +7666,7 @@ class MockDatabase extends ChangeNotifier {
     teams.add(newTeam);
     notifyListeners();
     persistState();
+    FirestoreDatabaseService.pushTeam(newTeam);
     return newTeam;
   }
 

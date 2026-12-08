@@ -35,7 +35,7 @@ service cloud.firestore {
     //   - overs: int (required, 1-100)
     //   - totalTeams: int (required, 1-64)
     //   - status: string (required, 1-30 chars)
-    //   - bannerUrl: string (optional, 0-1000 chars)
+    //   - bannerUrl: string (optional, 0-500000 chars)
     //   - roomId: string (optional, 0-50 chars)
     //   - passcode: string (optional, 0-50 chars)
     //   - createdBy: string (optional, 0-100 chars)
@@ -50,7 +50,7 @@ service cloud.firestore {
     //   - ownerMobileNumber: string (optional, 0-25 chars)
     //   - ownerName: string (optional, 0-100 chars)
     //   - primaryColor: int (optional, ARGB color int)
-    //   - logoUrl: string (optional, 0-1000 chars)
+    //   - logoUrl: string (optional, 0-500000 chars)
     //   - purseRemaining: int (required, >= 0)
     //   - maxPurse: int (required, >= 0)
     //   - squadCount: int (required, >= 0)
@@ -74,7 +74,7 @@ service cloud.firestore {
     //   - experienceYears: int (optional, 0-50)
     //   - category: string (optional, 0-50 chars)
     //   - basePrice: int (required, >= 0)
-    //   - photoUrl: string (optional, 0-1000 chars)
+    //   - photoUrl: string (optional, 0-500000 chars)
     //   - registrationStatus: string (optional, 0-30 chars)
     //   - auctionStatus: string (optional, 0-30 chars)
     //   - teamId: string (optional, 0-100 chars)
@@ -359,7 +359,7 @@ service cloud.firestore {
         (data.overs is int && data.overs >= 1 && data.overs <= 100) &&
         (data.totalTeams is int && data.totalTeams >= 1 && data.totalTeams <= 64) &&
         isNonEmptyString(data.status, 30) &&
-        (!('bannerUrl' in data) || isOptionalString(data.bannerUrl, 1000)) &&
+        (!('bannerUrl' in data) || isOptionalString(data.bannerUrl, 500000)) &&
         (!('roomId' in data) || isOptionalString(data.roomId, 50)) &&
         (!('passcode' in data) || isOptionalString(data.passcode, 50)) &&
         (!('createdBy' in data) || isOptionalString(data.createdBy, 100));
@@ -378,7 +378,7 @@ service cloud.firestore {
         (!('passcode' in data) || isOptionalString(data.passcode, 50)) &&
         (!('ownerMobileNumber' in data) || isOptionalString(data.ownerMobileNumber, 25)) &&
         (!('ownerName' in data) || isOptionalString(data.ownerName, 100)) &&
-        (!('logoUrl' in data) || isOptionalString(data.logoUrl, 1000)) &&
+        (!('logoUrl' in data) || isOptionalString(data.logoUrl, 500000)) &&
         (!('primaryColor' in data) || data.primaryColor is int) &&
         (!('minSquadRequirement' in data) || isPosInt(data.minSquadRequirement)) &&
         (!('maxSquadLimit' in data) || isPosInt(data.maxSquadLimit)) &&
@@ -401,7 +401,7 @@ service cloud.firestore {
         (!('bowlingStyle' in data) || isOptionalString(data.bowlingStyle, 50)) &&
         (!('experienceYears' in data) || (data.experienceYears is int && data.experienceYears >= 0 && data.experienceYears <= 50)) &&
         (!('category' in data) || isOptionalString(data.category, 50)) &&
-        (!('photoUrl' in data) || isOptionalString(data.photoUrl, 1000)) &&
+        (!('photoUrl' in data) || isOptionalString(data.photoUrl, 500000)) &&
         (!('registrationStatus' in data) || isOptionalString(data.registrationStatus, 30)) &&
         (!('auctionStatus' in data) || isOptionalString(data.auctionStatus, 30)) &&
         (!('teamId' in data) || isOptionalString(data.teamId, 100)) &&
