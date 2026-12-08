@@ -665,6 +665,8 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     final allTournMatches = db.matches.where((m) {
       if (m.tournamentId != tourn.id) return false;
       if (m.status == MatchStatus.scheduled &&
+          m.sourceA.isEmpty &&
+          m.sourceB.isEmpty &&
           (db.getTeam(m.teamAId) == null || db.getTeam(m.teamBId) == null)) {
         return false;
       }
@@ -893,9 +895,59 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     );
   }
 
+  String _friendlyMatchSource(MockDatabase db, String src) {
+    final trimmed = src.trim();
+    if (trimmed.isEmpty) return 'TBD';
+    final bool isWin = trimmed.startsWith('Winner of ');
+    final bool isLose = trimmed.startsWith('Loser of ');
+    if (!isWin && !isLose) return trimmed;
+    final ref = trimmed
+        .substring(isWin ? 'Winner of '.length : 'Loser of '.length)
+        .trim();
+    final refMatch = db.matches
+        .where((m) =>
+            m.id == ref ||
+            m.stage.trim().toLowerCase() == ref.toLowerCase())
+        .firstOrNull;
+    if (refMatch == null) return trimmed;
+    final prefix = isWin ? 'Winner' : 'Loser';
+    final tA = db.getTeam(refMatch.teamAId)?.shortName;
+    final tB = db.getTeam(refMatch.teamBId)?.shortName;
+    if (tA != null && tB != null) {
+      return '$prefix of ${refMatch.stage} ($tA vs $tB)';
+    }
+    return '$prefix of ${refMatch.stage}';
+  }
+
   Widget _buildMatchCard(BuildContext context, MockDatabase db, MatchModel m, bool canScore) {
-    final teamA = db.getTeam(m.teamAId) ?? MockDatabase.emptyTeam;
-    final teamB = db.getTeam(m.teamBId) ?? MockDatabase.emptyTeam;
+    final rawTeamA = db.getTeam(m.teamAId);
+    final rawTeamB = db.getTeam(m.teamBId);
+    final teamA = rawTeamA ??
+        Team(
+          id: m.teamAId,
+          name: m.sourceA.isNotEmpty
+              ? _friendlyMatchSource(db, m.sourceA)
+              : MockDatabase.emptyTeam.name,
+          shortName: 'TBD',
+          logoUrl: '',
+          primaryColor: const Color(0xFF009270),
+          maxPurse: 0,
+          purseRemaining: 0,
+          squadCount: 0,
+        );
+    final teamB = rawTeamB ??
+        Team(
+          id: m.teamBId,
+          name: m.sourceB.isNotEmpty
+              ? _friendlyMatchSource(db, m.sourceB)
+              : MockDatabase.emptyTeam.name,
+          shortName: 'TBD',
+          logoUrl: '',
+          primaryColor: const Color(0xFF009270),
+          maxPurse: 0,
+          purseRemaining: 0,
+          squadCount: 0,
+        );
     final inn1 = db.inningsList.where((i) => i.matchId == m.id && i.inningsNumber == 1).firstOrNull;
     final inn2 = db.inningsList.where((i) => i.matchId == m.id && i.inningsNumber == 2).firstOrNull;
 
@@ -2172,23 +2224,45 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                       );
                     }
                     return Column(
-                      children: thisGroupMatches.map((m) {
+                      children: thisGroupMatches.asMap().entries.map((entry) {
+                        final mIdx = entry.key;
+                        final m = entry.value;
                         final tA = tournTeams.where((t) => t.id == m.teamAId).firstOrNull;
                         final tB = tournTeams.where((t) => t.id == m.teamBId).firstOrNull;
+                        final labelA = tA?.name ??
+                            (m.sourceA.isNotEmpty
+                                ? _friendlyMatchSource(db, m.sourceA)
+                                : 'TBD');
+                        final labelB = tB?.name ??
+                            (m.sourceB.isNotEmpty
+                                ? _friendlyMatchSource(db, m.sourceB)
+                                : 'TBD');
                         final isDone = m.status == MatchStatus.completed;
                         return ListTile(
                           dense: true,
                           contentPadding: EdgeInsets.zero,
-                          leading: Icon(
-                            isDone ? Icons.check_circle : Icons.sports_cricket,
-                            size: 18,
-                            color: isDone ? NeoGlassTheme.neonEmerald : const Color(0xFF0284C7),
+                          leading: CircleAvatar(
+                            radius: 13,
+                            backgroundColor: (isDone
+                                    ? NeoGlassTheme.neonEmerald
+                                    : const Color(0xFF0284C7))
+                                .withValues(alpha: 0.14),
+                            child: Text(
+                              'M${mIdx + 1}',
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w900,
+                                color: isDone
+                                    ? NeoGlassTheme.neonEmerald
+                                    : const Color(0xFF0284C7),
+                              ),
+                            ),
                           ),
                           title: Row(
                             children: [
                               Expanded(
                                 child: Text(
-                                  '${tA?.name ?? 'TBD'} vs ${tB?.name ?? 'TBD'}',
+                                  '$labelA vs $labelB',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
@@ -4158,15 +4232,51 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
         : tournTeams;
     final defaultPool = preferredTeams.length >= 2 ? preferredTeams : tournTeams;
 
+    final existingPoolMatches = db.matches
+        .where((m) =>
+            m.tournamentId == tourn.id &&
+            m.id != existingMatch?.id &&
+            (group == null || m.groupId == group.id || m.groupId.isEmpty))
+        .toList();
+
+    final int nextNum = (group != null
+            ? db.matches
+                .where((m) => m.tournamentId == tourn.id && m.groupId == group.id)
+                .length
+            : db.matches.where((m) => m.tournamentId == tourn.id).length) +
+        1;
+
+    String modeA = (existingMatch != null &&
+            existingMatch.teamAId.isEmpty &&
+            existingMatch.sourceA.isNotEmpty)
+        ? 'ref'
+        : 'team';
+    String modeB = (existingMatch != null &&
+            existingMatch.teamBId.isEmpty &&
+            existingMatch.sourceB.isNotEmpty)
+        ? 'ref'
+        : 'team';
+
     String teamAId = existingMatch != null && tournTeams.any((t) => t.id == existingMatch.teamAId)
         ? existingMatch.teamAId
         : defaultPool[0].id;
     String teamBId = existingMatch != null && tournTeams.any((t) => t.id == existingMatch.teamBId)
         ? existingMatch.teamBId
         : defaultPool[1].id;
+    String sourceA = existingMatch?.sourceA ?? '';
+    String sourceB = existingMatch?.sourceB ?? '';
+    if (sourceA.isEmpty && existingPoolMatches.isNotEmpty) {
+      sourceA = 'Winner of ${existingPoolMatches.first.id}';
+    }
+    if (sourceB.isEmpty && existingPoolMatches.isNotEmpty) {
+      sourceB = existingPoolMatches.length >= 2
+          ? 'Winner of ${existingPoolMatches[1].id}'
+          : 'Loser of ${existingPoolMatches.first.id}';
+    }
+
     final stageController = TextEditingController(
       text: existingMatch?.stage ??
-          (group != null ? '${group.name} Match' : '${tourn.shortName} League Match'),
+          (group != null ? '${group.name} Match $nextNum' : '${tourn.shortName} Match $nextNum'),
     );
     final venueController = TextEditingController(
       text: existingMatch?.venue ?? tourn.location,
@@ -4203,27 +4313,125 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  DropdownButtonFormField<String>(
-                    value: teamAId,
-                    isExpanded: true,
-                    isDense: true,
-                    dropdownColor: Colors.white,
-                    style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
-                    decoration: const InputDecoration(labelText: 'Team A', labelStyle: TextStyle(color: GlassTokens.inkSecondary)),
-                    items: tournTeams.map((t) => DropdownMenuItem(value: t.id, child: Text(t.name, overflow: TextOverflow.ellipsis))).toList(),
-                    onChanged: (val) => setDlg(() => teamAId = val!),
-                  ),
+                  if (existingPoolMatches.isNotEmpty) ...[
+                    Row(
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Fixed Team A', style: TextStyle(fontSize: 10.5)),
+                          selected: modeA == 'team',
+                          onSelected: (_) => setDlg(() => modeA = 'team'),
+                        ),
+                        const SizedBox(width: 6),
+                        ChoiceChip(
+                          label: const Text('Winner / Loser of Match', style: TextStyle(fontSize: 10.5)),
+                          selected: modeA == 'ref',
+                          onSelected: (_) => setDlg(() => modeA = 'ref'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                  ],
+                  if (modeA == 'team')
+                    DropdownButtonFormField<String>(
+                      value: teamAId,
+                      isExpanded: true,
+                      isDense: true,
+                      dropdownColor: Colors.white,
+                      style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
+                      decoration: const InputDecoration(labelText: 'Team A', labelStyle: TextStyle(color: GlassTokens.inkSecondary)),
+                      items: tournTeams.map((t) => DropdownMenuItem(value: t.id, child: Text(t.name, overflow: TextOverflow.ellipsis))).toList(),
+                      onChanged: (val) => setDlg(() => teamAId = val!),
+                    )
+                  else
+                    DropdownButtonFormField<String>(
+                      value: existingPoolMatches.any((m) =>
+                              'Winner of ${m.id}' == sourceA ||
+                              'Loser of ${m.id}' == sourceA)
+                          ? sourceA
+                          : 'Winner of ${existingPoolMatches.first.id}',
+                      isExpanded: true,
+                      isDense: true,
+                      dropdownColor: Colors.white,
+                      style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12.5),
+                      decoration: const InputDecoration(labelText: 'Participant A (Previous Match)', labelStyle: TextStyle(color: GlassTokens.inkSecondary)),
+                      items: existingPoolMatches.asMap().entries.expand((e) {
+                        final idx = e.key + 1;
+                        final pm = e.value;
+                        final pA = db.getTeam(pm.teamAId)?.shortName ?? 'TBD';
+                        final pB = db.getTeam(pm.teamBId)?.shortName ?? 'TBD';
+                        return [
+                          DropdownMenuItem(
+                            value: 'Winner of ${pm.id}',
+                            child: Text('Winner of M$idx ($pA vs $pB)', overflow: TextOverflow.ellipsis),
+                          ),
+                          DropdownMenuItem(
+                            value: 'Loser of ${pm.id}',
+                            child: Text('Loser of M$idx ($pA vs $pB)', overflow: TextOverflow.ellipsis),
+                          ),
+                        ];
+                      }).toList(),
+                      onChanged: (val) => setDlg(() => sourceA = val ?? ''),
+                    ),
                   const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    value: teamBId,
-                    isExpanded: true,
-                    isDense: true,
-                    dropdownColor: Colors.white,
-                    style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
-                    decoration: const InputDecoration(labelText: 'Team B', labelStyle: TextStyle(color: GlassTokens.inkSecondary)),
-                    items: tournTeams.map((t) => DropdownMenuItem(value: t.id, child: Text(t.name, overflow: TextOverflow.ellipsis))).toList(),
-                    onChanged: (val) => setDlg(() => teamBId = val!),
-                  ),
+                  if (existingPoolMatches.isNotEmpty) ...[
+                    Row(
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Fixed Team B', style: TextStyle(fontSize: 10.5)),
+                          selected: modeB == 'team',
+                          onSelected: (_) => setDlg(() => modeB = 'team'),
+                        ),
+                        const SizedBox(width: 6),
+                        ChoiceChip(
+                          label: const Text('Winner / Loser of Match', style: TextStyle(fontSize: 10.5)),
+                          selected: modeB == 'ref',
+                          onSelected: (_) => setDlg(() => modeB = 'ref'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                  ],
+                  if (modeB == 'team')
+                    DropdownButtonFormField<String>(
+                      value: teamBId,
+                      isExpanded: true,
+                      isDense: true,
+                      dropdownColor: Colors.white,
+                      style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
+                      decoration: const InputDecoration(labelText: 'Team B', labelStyle: TextStyle(color: GlassTokens.inkSecondary)),
+                      items: tournTeams.map((t) => DropdownMenuItem(value: t.id, child: Text(t.name, overflow: TextOverflow.ellipsis))).toList(),
+                      onChanged: (val) => setDlg(() => teamBId = val!),
+                    )
+                  else
+                    DropdownButtonFormField<String>(
+                      value: existingPoolMatches.any((m) =>
+                              'Winner of ${m.id}' == sourceB ||
+                              'Loser of ${m.id}' == sourceB)
+                          ? sourceB
+                          : 'Winner of ${existingPoolMatches.first.id}',
+                      isExpanded: true,
+                      isDense: true,
+                      dropdownColor: Colors.white,
+                      style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12.5),
+                      decoration: const InputDecoration(labelText: 'Participant B (Previous Match)', labelStyle: TextStyle(color: GlassTokens.inkSecondary)),
+                      items: existingPoolMatches.asMap().entries.expand((e) {
+                        final idx = e.key + 1;
+                        final pm = e.value;
+                        final pA = db.getTeam(pm.teamAId)?.shortName ?? 'TBD';
+                        final pB = db.getTeam(pm.teamBId)?.shortName ?? 'TBD';
+                        return [
+                          DropdownMenuItem(
+                            value: 'Winner of ${pm.id}',
+                            child: Text('Winner of M$idx ($pA vs $pB)', overflow: TextOverflow.ellipsis),
+                          ),
+                          DropdownMenuItem(
+                            value: 'Loser of ${pm.id}',
+                            child: Text('Loser of M$idx ($pA vs $pB)', overflow: TextOverflow.ellipsis),
+                          ),
+                        ];
+                      }).toList(),
+                      onChanged: (val) => setDlg(() => sourceB = val ?? ''),
+                    ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: stageController,
@@ -4385,9 +4593,20 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
               TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel', style: TextStyle(color: GlassTokens.inkSecondary))),
               ElevatedButton(
                 onPressed: () {
-                  if (teamAId == teamBId) {
+                  final String finalTeamA = modeA == 'team' ? teamAId : '';
+                  final String finalTeamB = modeB == 'team' ? teamBId : '';
+                  final String finalSrcA = modeA == 'ref' ? sourceA : '';
+                  final String finalSrcB = modeB == 'ref' ? sourceB : '';
+
+                  if (modeA == 'team' && modeB == 'team' && finalTeamA == finalTeamB) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(backgroundColor: Colors.redAccent, content: Text('Team A and Team B cannot be identical!')),
+                    );
+                    return;
+                  }
+                  if (modeA == 'ref' && modeB == 'ref' && finalSrcA == finalSrcB) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(backgroundColor: Colors.redAccent, content: Text('Participant A and Participant B cannot be identical!')),
                     );
                     return;
                   }
@@ -4397,14 +4616,16 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                   if (existingMatch != null) {
                     db.updateTournamentMatch(
                       matchId: existingMatch.id,
-                      teamAId: teamAId,
-                      teamBId: teamBId,
+                      teamAId: finalTeamA,
+                      teamBId: finalTeamB,
                       stage: stageController.text,
                       venue: venueController.text,
                       dateTime: scheduledDateTime,
                       overs: finalOvers,
                       winnerQualifiesForKnockout: winnerQualifiesForKnockout,
                       loserEliminatedInGroup: loserEliminatedInGroup,
+                      sourceA: finalSrcA,
+                      sourceB: finalSrcB,
                     );
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -4416,8 +4637,8 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                   } else {
                     db.scheduleMatchForTournament(
                       tournamentId: tourn.id,
-                      teamAId: teamAId,
-                      teamBId: teamBId,
+                      teamAId: finalTeamA,
+                      teamBId: finalTeamB,
                       venue: venueController.text,
                       dateTime: scheduledDateTime,
                       overs: finalOvers,
@@ -4425,6 +4646,8 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                       groupId: group?.id ?? '',
                       winnerQualifiesForKnockout: winnerQualifiesForKnockout,
                       loserEliminatedInGroup: loserEliminatedInGroup,
+                      sourceA: finalSrcA,
+                      sourceB: finalSrcB,
                     );
 
                     Navigator.pop(ctx);

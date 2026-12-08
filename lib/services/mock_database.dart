@@ -7506,6 +7506,8 @@ class MockDatabase extends ChangeNotifier {
     String bracketSlotId = '',
     bool winnerQualifiesForKnockout = false,
     bool loserEliminatedInGroup = false,
+    String sourceA = '',
+    String sourceB = '',
   }) {
     final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull ?? tournament;
     final matchIndex = matches.where((m) => m.tournamentId == tournamentId).length + 1;
@@ -7551,8 +7553,13 @@ class MockDatabase extends ChangeNotifier {
       bracketSlotId: bracketSlotId,
       winnerQualifiesForKnockout: winnerQualifiesForKnockout,
       loserEliminatedInGroup: loserEliminatedInGroup,
+      sourceA: sourceA,
+      sourceB: sourceB,
     );
     matches.add(newMatch);
+    if (sourceA.isNotEmpty || sourceB.isNotEmpty) {
+      resolveGroupFixtureReferences(tournamentId);
+    }
 
     if (createdTournamentIds.contains(tournamentId) || authenticatedTournamentIds.contains(tournamentId)) {
       authenticatedScoringMatchIds.add(newMatchId);
@@ -7583,6 +7590,8 @@ class MockDatabase extends ChangeNotifier {
     required int overs,
     bool? winnerQualifiesForKnockout,
     bool? loserEliminatedInGroup,
+    String? sourceA,
+    String? sourceB,
   }) {
     final idx = matches.indexWhere((m) => m.id == matchId);
     if (idx == -1) return false;
@@ -7593,7 +7602,7 @@ class MockDatabase extends ChangeNotifier {
     if (old.status != MatchStatus.scheduled && old.status != MatchStatus.toss) {
       return false;
     }
-    if (teamAId == teamBId) return false;
+    if (teamAId.isNotEmpty && teamAId == teamBId) return false;
 
     final updated = MatchModel(
       id: old.id,
@@ -7626,8 +7635,13 @@ class MockDatabase extends ChangeNotifier {
           winnerQualifiesForKnockout ?? old.winnerQualifiesForKnockout,
       loserEliminatedInGroup:
           loserEliminatedInGroup ?? old.loserEliminatedInGroup,
+      sourceA: sourceA ?? old.sourceA,
+      sourceB: sourceB ?? old.sourceB,
     );
     matches[idx] = updated;
+    if (updated.sourceA.isNotEmpty || updated.sourceB.isNotEmpty) {
+      resolveGroupFixtureReferences(updated.tournamentId);
+    }
 
     // Keep unstarted innings aligned with edited teams
     for (final inn in inningsList.where((i) => i.matchId == matchId && i.legalBalls == 0)) {
@@ -7651,6 +7665,122 @@ class MockDatabase extends ChangeNotifier {
     );
     notifyListeners();
     return true;
+  }
+
+  /// Resolves `Winner of <matchId|stage>` / `Loser of <matchId|stage>`
+  /// references on manual group/league fixtures once source matches complete.
+  void resolveGroupFixtureReferences(String tournamentId) {
+    final tournMatches =
+        matches.where((m) => m.tournamentId == tournamentId).toList();
+    if (tournMatches.isEmpty) return;
+
+    String? resolveRef(String src) {
+      final trimmed = src.trim();
+      if (trimmed.isEmpty) return null;
+      final bool wantWinner =
+          trimmed.startsWith('Winner of ') || trimmed.startsWith('Winner ');
+      final bool wantLoser =
+          trimmed.startsWith('Loser of ') || trimmed.startsWith('Loser ');
+      if (!wantWinner && !wantLoser) return null;
+
+      String ref = trimmed;
+      if (trimmed.startsWith('Winner of ')) {
+        ref = trimmed.substring('Winner of '.length).trim();
+      } else if (trimmed.startsWith('Winner ')) {
+        ref = trimmed.substring('Winner '.length).trim();
+      } else if (trimmed.startsWith('Loser of ')) {
+        ref = trimmed.substring('Loser of '.length).trim();
+      } else if (trimmed.startsWith('Loser ')) {
+        ref = trimmed.substring('Loser '.length).trim();
+      }
+
+      final srcMatch = tournMatches
+          .where((m) =>
+              m.id == ref ||
+              m.stage.trim().toLowerCase() == ref.toLowerCase())
+          .firstOrNull;
+      if (srcMatch == null || srcMatch.status != MatchStatus.completed) {
+        return null;
+      }
+      final w = srcMatch.winnerId;
+      if (w == null ||
+          w.isEmpty ||
+          w == 'tie' ||
+          w == 'no_result' ||
+          w == 'abandoned' ||
+          w == 'super_over') {
+        return null;
+      }
+      if (wantWinner) return w;
+      return w == srcMatch.teamAId ? srcMatch.teamBId : srcMatch.teamAId;
+    }
+
+    bool changed = false;
+    for (int i = 0; i < matches.length; i++) {
+      final m = matches[i];
+      if (m.tournamentId != tournamentId) continue;
+      if (m.status != MatchStatus.scheduled) continue;
+      if (m.sourceA.isEmpty && m.sourceB.isEmpty) continue;
+
+      final resolvedA =
+          m.teamAId.isNotEmpty ? m.teamAId : (resolveRef(m.sourceA) ?? '');
+      final resolvedB =
+          m.teamBId.isNotEmpty ? m.teamBId : (resolveRef(m.sourceB) ?? '');
+      if (resolvedA != m.teamAId || resolvedB != m.teamBId) {
+        final updated = MatchModel(
+          id: m.id,
+          tournamentId: m.tournamentId,
+          stage: m.stage,
+          teamAId: resolvedA,
+          teamBId: resolvedB,
+          venue: m.venue,
+          dateTime: m.dateTime,
+          overs: m.overs,
+          status: m.status,
+          tossWonBy: m.tossWonBy,
+          tossDecision: m.tossDecision,
+          battingFirstId: m.battingFirstId,
+          winnerId: m.winnerId,
+          winMargin: m.winMargin,
+          currentInningsNumber: m.currentInningsNumber,
+          playingXIA: m.playingXIA,
+          playingXIB: m.playingXIB,
+          captainAId: m.captainAId,
+          captainBId: m.captainBId,
+          keeperAId: m.keeperAId,
+          keeperBId: m.keeperBId,
+          playerOfTheMatchId: m.playerOfTheMatchId,
+          playerOfTheMatchName: m.playerOfTheMatchName,
+          isLocked: m.isLocked,
+          createdByUserId: m.createdByUserId,
+          createdByEmail: m.createdByEmail,
+          groupId: m.groupId,
+          roundNumber: m.roundNumber,
+          bracketSlotId: m.bracketSlotId,
+          winnerQualifiesForKnockout: m.winnerQualifiesForKnockout,
+          loserEliminatedInGroup: m.loserEliminatedInGroup,
+          sourceA: m.sourceA,
+          sourceB: m.sourceB,
+        );
+        matches[i] = updated;
+        for (final inn
+            in inningsList.where((inn) => inn.matchId == m.id && inn.legalBalls == 0)) {
+          if (inn.inningsNumber == 1) {
+            inn.battingTeamId = resolvedA;
+            inn.bowlingTeamId = resolvedB;
+          } else {
+            inn.battingTeamId = resolvedB;
+            inn.bowlingTeamId = resolvedA;
+          }
+        }
+        FirestoreDatabaseService.pushMatch(updated);
+        changed = true;
+      }
+    }
+    if (changed) {
+      persistState();
+      notifyListeners();
+    }
   }
 
   /// Host-only: deletes a scheduled/upcoming tournament match.
@@ -9032,6 +9162,7 @@ class MockDatabase extends ChangeNotifier {
     if (match.groupId.isNotEmpty || match.bracketSlotId.contains('::')) {
       resolveGroupProgressionOnMatchComplete(match);
     }
+    resolveGroupFixtureReferences(match.tournamentId);
 
     final tourn =
         tournaments.where((t) => t.id == match.tournamentId).firstOrNull;

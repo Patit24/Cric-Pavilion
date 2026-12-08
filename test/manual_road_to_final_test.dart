@@ -475,5 +475,89 @@ void main() {
       expect(sf.teamBId, teams[3].id);
       expect(sf.matchId, isNotNull);
     });
+
+    test('Manual group fixtures M3 (Winner M1 vs Winner M2) and M4 (Loser M1 vs Loser M2) auto-resolve on completion', () {
+      final db = MockDatabase();
+      final tourn = db.createTournament(
+        name: 'Group Progression Fixture Cup',
+        shortName: 'GPF',
+        location: 'Eden',
+        overs: 10,
+        roomId: 'GPF-2026',
+        passcode: '1234',
+        totalTeams: 4,
+        customTeamsWithPlayers: _buildTeams(4),
+        structureConfig: TournamentStructureConfig(
+          format: TournamentCompetitionFormat.custom,
+          totalTeams: 4,
+          numberOfGroups: 0,
+        ),
+      );
+      final teams = db.teams.where((t) => t.tournamentId == tourn.id).toList();
+      final g1 = db.createManualGroup(tournamentId: tourn.id, name: 'Group 1', maxTeams: 4)!;
+
+      final m1 = db.scheduleMatchForTournament(
+        tournamentId: tourn.id,
+        teamAId: teams[0].id,
+        teamBId: teams[1].id,
+        venue: 'Ground',
+        dateTime: DateTime(2026, 12, 10),
+        overs: 10,
+        stage: 'Group 1 Match 1',
+        groupId: g1.id,
+      );
+      final m2 = db.scheduleMatchForTournament(
+        tournamentId: tourn.id,
+        teamAId: teams[2].id,
+        teamBId: teams[3].id,
+        venue: 'Ground',
+        dateTime: DateTime(2026, 12, 10),
+        overs: 10,
+        stage: 'Group 1 Match 2',
+        groupId: g1.id,
+      );
+      final m3 = db.scheduleMatchForTournament(
+        tournamentId: tourn.id,
+        teamAId: '',
+        teamBId: '',
+        venue: 'Ground',
+        dateTime: DateTime(2026, 12, 10),
+        overs: 10,
+        stage: 'Group 1 Match 3',
+        groupId: g1.id,
+        sourceA: 'Winner of ${m1.id}',
+        sourceB: 'Winner of ${m2.id}',
+      );
+      final m4 = db.scheduleMatchForTournament(
+        tournamentId: tourn.id,
+        teamAId: '',
+        teamBId: '',
+        venue: 'Ground',
+        dateTime: DateTime(2026, 12, 10),
+        overs: 10,
+        stage: 'Group 1 Match 4',
+        groupId: g1.id,
+        sourceA: 'Loser of ${m1.id}',
+        sourceB: 'Loser of ${m2.id}',
+      );
+
+      expect(m3.teamAId, isEmpty);
+      expect(m3.teamBId, isEmpty);
+
+      m1.status = MatchStatus.completed;
+      m1.winnerId = teams[0].id;
+      db.progressKnockoutBracketOnMatchComplete(m1);
+
+      m2.status = MatchStatus.completed;
+      m2.winnerId = teams[2].id;
+      db.progressKnockoutBracketOnMatchComplete(m2);
+
+      final updatedM3 = db.matches.firstWhere((m) => m.id == m3.id);
+      final updatedM4 = db.matches.firstWhere((m) => m.id == m4.id);
+      expect(updatedM3.teamAId, teams[0].id);
+      expect(updatedM3.teamBId, teams[2].id);
+      expect(updatedM4.teamAId, teams[1].id);
+      expect(updatedM4.teamBId, teams[3].id);
+    });
   });
 }
