@@ -8652,8 +8652,65 @@ class MockDatabase extends ChangeNotifier {
   // TOURNAMENT GROUP STAGE, FIXTURES & ROAD TO FINAL ENGINE INTEGRATION
   // ---------------------------------------------------------------------------
 
+  /// Formats a `Winner of <matchId|stage>` / `Loser of <matchId|stage>` label
+  /// using the 1-based match number in its group (or tournament) and team short names.
+  String formatMatchSourceLabel(String src) {
+    final trimmed = src.trim();
+    if (trimmed.isEmpty) return 'TBD';
+    final bool isWin = trimmed.startsWith('Winner of ');
+    final bool isLose = trimmed.startsWith('Loser of ');
+    if (!isWin && !isLose) return trimmed;
+    final ref = trimmed
+        .substring(isWin ? 'Winner of '.length : 'Loser of '.length)
+        .trim();
+    final refMatch = matches
+        .where((m) =>
+            m.id == ref ||
+            m.stage.trim().toLowerCase() == ref.toLowerCase())
+        .firstOrNull;
+    if (refMatch == null) return trimmed;
+    final prefix = isWin ? 'Winner' : 'Loser';
+    final scopeMatches = matches
+        .where((m) =>
+            m.tournamentId == refMatch.tournamentId &&
+            (refMatch.groupId.isNotEmpty
+                ? m.groupId == refMatch.groupId
+                : m.bracketSlotId.isEmpty))
+        .toList();
+    final idx = scopeMatches.indexWhere((m) => m.id == refMatch.id);
+    final matchLabel = idx >= 0 ? 'Match ${idx + 1}' : refMatch.stage;
+    final tA = getTeam(refMatch.teamAId)?.shortName;
+    final tB = getTeam(refMatch.teamBId)?.shortName;
+    if (tA != null && tB != null) {
+      return '$prefix of $matchLabel ($tA vs $tB)';
+    }
+    return '$prefix of $matchLabel';
+  }
+
+  /// Returns the concrete [Team] for [teamId], or a readable placeholder
+  /// derived from [source] (`Winner of Match 1...`), or [emptyTeam].
+  Team resolveTeamOrSource(String teamId, String source) {
+    final concrete = getTeam(teamId);
+    if (concrete != null) return concrete;
+    if (source.trim().isNotEmpty) {
+      return Team(
+        id: teamId,
+        name: formatMatchSourceLabel(source),
+        shortName: 'TBD',
+        logoUrl: '',
+        primaryColor: const Color(0xFF009270),
+        maxPurse: 0,
+        purseRemaining: 0,
+        squadCount: 0,
+      );
+    }
+    return emptyTeam;
+  }
+
   bool isMatchVisibleToPublic(MatchModel match) {
     if (match.status == MatchStatus.scheduled &&
+        match.sourceA.isEmpty &&
+        match.sourceB.isEmpty &&
         (getTeam(match.teamAId) == null || getTeam(match.teamBId) == null)) {
       return false;
     }

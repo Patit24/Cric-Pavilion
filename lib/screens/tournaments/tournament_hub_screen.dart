@@ -895,68 +895,12 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     );
   }
 
-  String _friendlyMatchSource(MockDatabase db, String src) {
-    final trimmed = src.trim();
-    if (trimmed.isEmpty) return 'TBD';
-    final bool isWin = trimmed.startsWith('Winner of ');
-    final bool isLose = trimmed.startsWith('Loser of ');
-    if (!isWin && !isLose) return trimmed;
-    final ref = trimmed
-        .substring(isWin ? 'Winner of '.length : 'Loser of '.length)
-        .trim();
-    final refMatch = db.matches
-        .where((m) =>
-            m.id == ref ||
-            m.stage.trim().toLowerCase() == ref.toLowerCase())
-        .firstOrNull;
-    if (refMatch == null) return trimmed;
-    final prefix = isWin ? 'Winner' : 'Loser';
-    final scopeMatches = db.matches
-        .where((m) =>
-            m.tournamentId == refMatch.tournamentId &&
-            (refMatch.groupId.isNotEmpty
-                ? m.groupId == refMatch.groupId
-                : m.bracketSlotId.isEmpty))
-        .toList();
-    final idx = scopeMatches.indexWhere((m) => m.id == refMatch.id);
-    final matchLabel = idx >= 0 ? 'Match ${idx + 1}' : refMatch.stage;
-    final tA = db.getTeam(refMatch.teamAId)?.shortName;
-    final tB = db.getTeam(refMatch.teamBId)?.shortName;
-    if (tA != null && tB != null) {
-      return '$prefix of $matchLabel ($tA vs $tB)';
-    }
-    return '$prefix of $matchLabel';
-  }
+  String _friendlyMatchSource(MockDatabase db, String src) =>
+      db.formatMatchSourceLabel(src);
 
   Widget _buildMatchCard(BuildContext context, MockDatabase db, MatchModel m, bool canScore) {
-    final rawTeamA = db.getTeam(m.teamAId);
-    final rawTeamB = db.getTeam(m.teamBId);
-    final teamA = rawTeamA ??
-        Team(
-          id: m.teamAId,
-          name: m.sourceA.isNotEmpty
-              ? _friendlyMatchSource(db, m.sourceA)
-              : MockDatabase.emptyTeam.name,
-          shortName: 'TBD',
-          logoUrl: '',
-          primaryColor: const Color(0xFF009270),
-          maxPurse: 0,
-          purseRemaining: 0,
-          squadCount: 0,
-        );
-    final teamB = rawTeamB ??
-        Team(
-          id: m.teamBId,
-          name: m.sourceB.isNotEmpty
-              ? _friendlyMatchSource(db, m.sourceB)
-              : MockDatabase.emptyTeam.name,
-          shortName: 'TBD',
-          logoUrl: '',
-          primaryColor: const Color(0xFF009270),
-          maxPurse: 0,
-          purseRemaining: 0,
-          squadCount: 0,
-        );
+    final teamA = db.resolveTeamOrSource(m.teamAId, m.sourceA);
+    final teamB = db.resolveTeamOrSource(m.teamBId, m.sourceB);
     final inn1 = db.inningsList.where((i) => i.matchId == m.id && i.inningsNumber == 1).firstOrNull;
     final inn2 = db.inningsList.where((i) => i.matchId == m.id && i.inningsNumber == 2).firstOrNull;
 

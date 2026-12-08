@@ -1801,8 +1801,8 @@ class _HomeScreenState extends State<HomeScreen> {
   // UPCOMING FIXTURE CARD
   // =========================================================================
   Widget _buildUpcomingFixtureCard(BuildContext context, MockDatabase db, MatchModel m) {
-    final teamA = db.getTeam(m.teamAId) ?? MockDatabase.emptyTeam;
-    final teamB = db.getTeam(m.teamBId) ?? MockDatabase.emptyTeam;
+    final teamA = db.resolveTeamOrSource(m.teamAId, m.sourceA);
+    final teamB = db.resolveTeamOrSource(m.teamBId, m.sourceB);
     final tourn = db.tournaments.where((t) => t.id == m.tournamentId).firstOrNull;
     final canScore = db.isScoringUnlockedForMatch(m.id);
     final dateStr = DateFormat('EEE, d MMM y • h:mm a').format(m.dateTime);

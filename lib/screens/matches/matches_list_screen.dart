@@ -222,8 +222,8 @@ class _MatchesListScreenState extends State<MatchesListScreen> {
                     separatorBuilder: (ctx, i) => const SizedBox(height: 12),
                     itemBuilder: (ctx, i) {
                       final m = filteredMatches[i];
-                      final teamA = db.getTeam(m.teamAId) ?? MockDatabase.emptyTeam;
-                      final teamB = db.getTeam(m.teamBId) ?? MockDatabase.emptyTeam;
+                      final teamA = db.resolveTeamOrSource(m.teamAId, m.sourceA);
+                      final teamB = db.resolveTeamOrSource(m.teamBId, m.sourceB);
                       final inn1 = db.inningsList.where((inn) => inn.matchId == m.id && inn.inningsNumber == 1).firstOrNull;
                       final inn2 = db.inningsList.where((inn) => inn.matchId == m.id && inn.inningsNumber == 2).firstOrNull;
 
