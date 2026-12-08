@@ -272,16 +272,19 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
     TournamentStructureConfig? cfg,
     List<String> validationErrors,
   ) {
-    const double cardWidth = 236;
-    const double cardHeight = 128;
-    const double colGap = 44;
-    const double baseGap = 16;
+    const double nodeWidth = 200;
+    const double nodeHeight = 104;
+    const double colGap = 42;
+    const double baseGap = 20;
     const double outerPad = 24;
-    const double headerOffset = 40;
-    const double trophySectionHeight = 112;
+    const double topBannerHeight = 96;
+    const double roundHeaderHeight = 28;
+    const double headerOffset = topBannerHeight + roundHeaderHeight;
+    const double pedestalWidth = 216;
+    const double trophyHeight = 128;
 
     // Build symmetric mirrored columns:
-    // Left half of earlier rounds -> Center (Final + Trophy) -> Right half of earlier rounds
+    // Left half of earlier rounds -> Center (Trophy Pedestal + Final) -> Right half of earlier rounds
     final List<_BracketColumnData> displayColumns = [];
     if (rounds.length <= 1) {
       displayColumns.add(_BracketColumnData(
@@ -337,74 +340,87 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
       orElse: () => displayColumns.first,
     );
     final double nonCenterMaxH =
-        maxSlotsInCol * cardHeight + (maxSlotsInCol - 1).clamp(0, 99) * baseGap;
+        maxSlotsInCol * nodeHeight + (maxSlotsInCol - 1).clamp(0, 99) * baseGap;
     final double centerCardsH = centerCol.slots.isEmpty
         ? 0
-        : centerCol.slots.length * cardHeight +
+        : centerCol.slots.length * nodeHeight +
             (centerCol.slots.length - 1).clamp(0, 99) * baseGap;
-    final double thirdPlaceExtra = thirdPlaceSlot != null ? cardHeight + 36 : 0;
+    final double thirdPlaceExtra = thirdPlaceSlot != null ? nodeHeight + 36 : 0;
 
-    final double bodyHeight = (nonCenterMaxH + 36).clamp(
-        trophySectionHeight + centerCardsH + thirdPlaceExtra + 36, 1200.0);
+    final double bodyHeight = (nonCenterMaxH + 40).clamp(
+        trophyHeight + centerCardsH + thirdPlaceExtra + 68, 1200.0);
     final double canvasHeight = headerOffset + bodyHeight + 24;
-    final double canvasWidth =
-        outerPad * 2 + displayColumns.length * cardWidth + (displayColumns.length - 1).clamp(0, 99) * colGap;
 
-    // Precompute exact Rect for every slot so Positioned cards and CustomPaint lines align 100%
+    double totalColsWidth = 0;
+    for (int c = 0; c < displayColumns.length; c++) {
+      totalColsWidth += displayColumns[c].isCenter ? pedestalWidth : nodeWidth;
+      if (c < displayColumns.length - 1) totalColsWidth += colGap;
+    }
+    final double canvasWidth = outerPad * 2 + totalColsWidth;
+
     final Map<String, Rect> slotRects = {};
+    final Map<int, double> colXMap = {};
     final List<TournamentBracketSlot> allPaintedSlots = [];
+    double curX = outerPad;
     double centerColX = outerPad;
-    double centerFinalTop = headerOffset + trophySectionHeight;
+    double centerFinalTop = headerOffset + trophyHeight + 18;
 
     for (int c = 0; c < displayColumns.length; c++) {
       final col = displayColumns[c];
-      final x = outerPad + c * (cardWidth + colGap);
+      final colW = col.isCenter ? pedestalWidth : nodeWidth;
+      colXMap[c] = curX;
       if (col.isCenter) {
-        centerColX = x;
+        centerColX = curX;
         final double cardsH = col.slots.isEmpty
             ? 0
-            : col.slots.length * cardHeight +
+            : col.slots.length * nodeHeight +
                 (col.slots.length - 1).clamp(0, 99) * baseGap;
-        final double avail = bodyHeight - trophySectionHeight - thirdPlaceExtra;
-        final double startY =
-            headerOffset + trophySectionHeight + ((avail - cardsH) / 2).clamp(0.0, avail);
+        final double avail = bodyHeight - trophyHeight - thirdPlaceExtra - 20;
+        final double startY = headerOffset +
+            trophyHeight +
+            16 +
+            ((avail - cardsH) / 2).clamp(0.0, avail);
         centerFinalTop = startY;
         for (int i = 0; i < col.slots.length; i++) {
           final slot = col.slots[i];
           slotRects[slot.id] = Rect.fromLTWH(
-            x,
-            startY + i * (cardHeight + baseGap),
-            cardWidth,
-            cardHeight,
+            curX + (colW - nodeWidth) / 2,
+            startY + i * (nodeHeight + baseGap),
+            nodeWidth,
+            nodeHeight,
           );
           allPaintedSlots.add(slot);
         }
       } else {
         final double cardsH = col.slots.isEmpty
             ? 0
-            : col.slots.length * cardHeight +
+            : col.slots.length * nodeHeight +
                 (col.slots.length - 1).clamp(0, 99) * baseGap;
-        // Align non-center columns symmetrically around the Final row's vertical center
         final double targetCenterY = col.slots.length == 1
-            ? (centerFinalTop + cardHeight / 2)
-            : (headerOffset + trophySectionHeight / 2 + bodyHeight / 2);
+            ? (centerFinalTop + nodeHeight / 2)
+            : (headerOffset + bodyHeight / 2);
         double startY = targetCenterY - cardsH / 2;
         if (startY < headerOffset + 8) startY = headerOffset + 8;
         for (int i = 0; i < col.slots.length; i++) {
           final slot = col.slots[i];
           slotRects[slot.id] = Rect.fromLTWH(
-            x,
-            startY + i * (cardHeight + baseGap),
-            cardWidth,
-            cardHeight,
+            curX,
+            startY + i * (nodeHeight + baseGap),
+            nodeWidth,
+            nodeHeight,
           );
           allPaintedSlots.add(slot);
         }
       }
+      curX += colW + colGap;
     }
 
     final finalSlot = centerCol.slots.where((s) => s.isFinal).firstOrNull ??
         (centerCol.slots.isNotEmpty ? centerCol.slots.last : null);
+    final winnerId = finalSlot?.winnerId;
+    final winnerTeam = (winnerId != null && winnerId.isNotEmpty)
+        ? widget.db.teams.where((t) => t.id == winnerId).firstOrNull
+        : null;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -419,24 +435,24 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
               width: double.infinity,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+                gradient: const RadialGradient(
+                  center: Alignment(0.0, -0.35),
+                  radius: 1.15,
                   colors: [
-                    Color(0xFF071124),
-                    Color(0xFF0E1D3D),
-                    Color(0xFF0B253A),
+                    Color(0xFF0F2D82),
+                    Color(0xFF07174A),
+                    Color(0xFF040B24),
                   ],
                 ),
                 border: Border.all(
-                  color: const Color(0xFFFBBF24).withValues(alpha: 0.25),
+                  color: const Color(0xFFF59E0B).withValues(alpha: 0.30),
                   width: 1.2,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF071124).withValues(alpha: 0.28),
-                    blurRadius: 24,
-                    offset: const Offset(0, 10),
+                    color: const Color(0xFF040B24).withValues(alpha: 0.45),
+                    blurRadius: 28,
+                    offset: const Offset(0, 12),
                   ),
                 ],
               ),
@@ -449,80 +465,152 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
                     height: canvasHeight,
                     child: Stack(
                       children: [
-                        // Subtle radial stadium glow behind Trophy
+                        // Top Center Dynamic Tournament Header
                         Positioned(
-                          left: centerColX - 60,
-                          top: 0,
-                          width: cardWidth + 120,
-                          height: 220,
-                          child: IgnorePointer(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: RadialGradient(
-                                  colors: [
-                                    const Color(0xFFFBBF24).withValues(alpha: 0.16),
-                                    Colors.transparent,
-                                  ],
+                          left: 20,
+                          right: 20,
+                          top: 16,
+                          height: topBannerHeight - 12,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                widget.tournament.name.toUpperCase(),
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.8,
+                                  height: 1.08,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${DateTime.now().year} ROAD TO FINAL BRACKET',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 2.0,
+                                  color: Color(0xFFF59E0B),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        // Center Dark Trophy Pedestal Column
+                        Positioned(
+                          left: centerColX,
+                          top: headerOffset + trophyHeight - 28,
+                          width: pedestalWidth,
+                          bottom: 0,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Color(0xFF061029),
+                                  Color(0xFF030816),
+                                ],
+                              ),
+                              border: Border(
+                                top: BorderSide(
+                                  color: Colors.white.withValues(alpha: 0.22),
+                                  width: 1.5,
+                                ),
+                                left: BorderSide(
+                                  color: Colors.white.withValues(alpha: 0.08),
+                                ),
+                                right: BorderSide(
+                                  color: Colors.white.withValues(alpha: 0.08),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                        // UCL-style Connector Lines
+                        // UCL-style White Orthogonal Connector Lines + Dots
                         Positioned.fill(
                           child: CustomPaint(
                             painter: _BracketConnectorPainter(
                               slotRects: slotRects,
                               slots: allPaintedSlots,
+                              pedestalRect: Rect.fromLTWH(
+                                centerColX,
+                                headerOffset + trophyHeight - 28,
+                                pedestalWidth,
+                                canvasHeight - (headerOffset + trophyHeight - 28),
+                              ),
                             ),
                           ),
                         ),
-                        // Column Headers
+                        // Column Round Headers (Warm Gold Condensed)
                         for (int c = 0; c < displayColumns.length; c++)
-                          Positioned(
-                            left: outerPad + c * (cardWidth + colGap),
-                            top: 14,
-                            width: cardWidth,
-                            child: Center(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: displayColumns[c].isCenter
-                                      ? const Color(0xFFFBBF24)
-                                          .withValues(alpha: 0.18)
-                                      : Colors.white.withValues(alpha: 0.08),
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                    color: displayColumns[c].isCenter
-                                        ? const Color(0xFFFBBF24)
-                                            .withValues(alpha: 0.5)
-                                        : Colors.white.withValues(alpha: 0.14),
-                                  ),
-                                ),
+                          if (!displayColumns[c].isCenter)
+                            Positioned(
+                              left: colXMap[c]!,
+                              top: topBannerHeight,
+                              width: nodeWidth,
+                              child: Center(
                                 child: Text(
                                   displayColumns[c].title,
-                                  style: TextStyle(
+                                  style: const TextStyle(
                                     fontSize: 10.5,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.8,
-                                    color: displayColumns[c].isCenter
-                                        ? const Color(0xFFFDE68A)
-                                        : const Color(0xFF6EE7B7),
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 1.2,
+                                    color: Color(0xFFF59E0B),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        // Gold Trophy Centerpiece above Final
+                        // Metallic Championship Trophy perched on Pedestal
                         Positioned(
                           left: centerColX,
-                          top: headerOffset + 4,
-                          width: cardWidth,
-                          height: trophySectionHeight - 10,
-                          child: _buildTrophyCenterpiece(finalSlot),
+                          top: topBannerHeight - 2,
+                          width: pedestalWidth,
+                          height: trophyHeight + 8,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              SizedBox(
+                                width: 108,
+                                height: 100,
+                                child: CustomPaint(
+                                  painter: _ChampionshipTrophyPainter(),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: winnerTeam != null
+                                      ? const Color(0xFFF59E0B)
+                                      : Colors.white.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  winnerTeam != null
+                                      ? 'CHAMPION: ${winnerTeam.name.toUpperCase()}'
+                                      : '${widget.tournament.shortName.toUpperCase()} FINAL',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 1.0,
+                                    color: winnerTeam != null
+                                        ? const Color(0xFF040B24)
+                                        : const Color(0xFFE2E8F0),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        // Match Cards
+                        // Editorial Match Nodes
                         for (final slot in allPaintedSlots)
                           if (slotRects[slot.id] != null)
                             Positioned(
@@ -530,30 +618,30 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
                               top: slotRects[slot.id]!.top,
                               width: slotRects[slot.id]!.width,
                               height: slotRects[slot.id]!.height,
-                              child: _buildSlotCard(slot),
+                              child: _buildUclMatchNode(slot),
                             ),
-                        // Optional 3rd Place below Final in center column
+                        // Optional 3rd Place below Final on Pedestal
                         if (thirdPlaceSlot != null)
                           Positioned(
-                            left: centerColX,
+                            left: centerColX + (pedestalWidth - nodeWidth) / 2,
                             top: centerFinalTop + centerCardsH + 22,
-                            width: cardWidth,
+                            width: nodeWidth,
                             child: Column(
                               children: [
                                 const Text(
                                   'THIRD-PLACE PLAYOFF',
                                   style: TextStyle(
                                     fontSize: 9.5,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.7,
-                                    color: Color(0xFFFDE68A),
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 1.1,
+                                    color: Color(0xFFF59E0B),
                                   ),
                                 ),
                                 const SizedBox(height: 6),
                                 SizedBox(
-                                  width: cardWidth,
-                                  height: cardHeight,
-                                  child: _buildSlotCard(thirdPlaceSlot),
+                                  width: nodeWidth,
+                                  height: nodeHeight,
+                                  child: _buildUclMatchNode(thirdPlaceSlot),
                                 ),
                               ],
                             ),
@@ -569,68 +657,172 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
     );
   }
 
-  Widget _buildTrophyCenterpiece(TournamentBracketSlot? finalSlot) {
-    final winnerId = finalSlot?.winnerId;
-    final winnerTeam = (winnerId != null && winnerId.isNotEmpty)
-        ? widget.db.teams.where((t) => t.id == winnerId).firstOrNull
+  Widget _buildUclMatchNode(TournamentBracketSlot slot) {
+    final match = slot.matchId != null
+        ? widget.db.matches.where((m) => m.id == slot.matchId).firstOrNull
+        : null;
+    final teamA = slot.teamAId != null
+        ? widget.db.teams.where((t) => t.id == slot.teamAId).firstOrNull
+        : null;
+    final teamB = slot.teamBId != null
+        ? widget.db.teams.where((t) => t.id == slot.teamBId).firstOrNull
         : null;
 
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Container(
-          width: 56,
-          height: 56,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFFFDE68A), Color(0xFFF59E0B)],
+    final isLive = match?.status == MatchStatus.live ||
+        match?.status == MatchStatus.inningsBreak;
+    final isDone = match?.status == MatchStatus.completed ||
+        (slot.winnerId != null && slot.winnerId!.isNotEmpty);
+    final winnerId = slot.winnerId ?? match?.winnerId;
+    final bool aLost = isDone &&
+        winnerId != null &&
+        winnerId.isNotEmpty &&
+        slot.teamAId != null &&
+        winnerId != slot.teamAId;
+    final bool bLost = isDone &&
+        winnerId != null &&
+        winnerId.isNotEmpty &&
+        slot.teamBId != null &&
+        winnerId != slot.teamBId;
+
+    final labelA =
+        (teamA?.name ?? slot.sourceA ?? 'TBD').toUpperCase();
+    final labelB =
+        (teamB?.name ?? slot.sourceB ?? 'TBD').toUpperCase();
+
+    return InkWell(
+      onTap: () {
+        if (match != null) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => MatchDetailScreen(matchId: match.id),
             ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFFFBBF24).withValues(alpha: 0.45),
-                blurRadius: 18,
-                spreadRadius: 2,
+          );
+        } else if (widget.isHost && !slot.isBye) {
+          _showAddOrEditMatchDialog(slot);
+        }
+      },
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: isLive
+              ? const Color(0xFFE11D48).withValues(alpha: 0.16)
+              : Colors.white.withValues(alpha: 0.04),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isLive
+                ? const Color(0xFFE11D48).withValues(alpha: 0.7)
+                : (slot.isFinal
+                    ? const Color(0xFFF59E0B).withValues(alpha: 0.45)
+                    : Colors.white.withValues(alpha: 0.10)),
+          ),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  slot.id,
+                  style: TextStyle(
+                    fontSize: 8.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                    color: Colors.white.withValues(alpha: 0.55),
+                  ),
+                ),
+                if (isLive) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE11D48),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: const Text(
+                      'LIVE',
+                      style: TextStyle(
+                        fontSize: 7.5,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+                if (widget.isHost && !isDone) ...[
+                  const Spacer(),
+                  InkWell(
+                    onTap: () => _showAddOrEditMatchDialog(slot),
+                    child: Icon(Icons.edit_outlined,
+                        size: 13, color: Colors.white.withValues(alpha: 0.7)),
+                  ),
+                  const SizedBox(width: 6),
+                  InkWell(
+                    onTap: () {
+                      widget.db.deleteManualBracketMatch(
+                          widget.tournament.id, slot.id);
+                      setState(() {});
+                    },
+                    child: Icon(Icons.delete_outline,
+                        size: 13,
+                        color: const Color(0xFFFCA5A5).withValues(alpha: 0.85)),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              labelA,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.6,
+                color: aLost
+                    ? Colors.white.withValues(alpha: 0.48)
+                    : Colors.white,
+                decoration: aLost ? TextDecoration.lineThrough : null,
+                decorationColor: const Color(0xFFF59E0B),
+                decorationThickness: 2.2,
               ),
-            ],
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.65),
-              width: 1.5,
             ),
-          ),
-          child: const Icon(
-            Icons.emoji_events,
-            color: Color(0xFF451A03),
-            size: 30,
-          ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 1.5),
+              child: Text(
+                'VS',
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.0,
+                  color: Color(0xFFF59E0B),
+                ),
+              ),
+            ),
+            Text(
+              labelB,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.6,
+                color: bLost
+                    ? Colors.white.withValues(alpha: 0.48)
+                    : Colors.white,
+                decoration: bLost ? TextDecoration.lineThrough : null,
+                decorationColor: const Color(0xFFF59E0B),
+                decorationThickness: 2.2,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 6),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2.5),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFBBF24).withValues(alpha: 0.16),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: const Color(0xFFFBBF24).withValues(alpha: 0.45),
-            ),
-          ),
-          child: Text(
-            winnerTeam != null
-                ? 'CHAMPION: ${winnerTeam.name.toUpperCase()}'
-                : 'ROAD TO THE FINAL',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 9.5,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 0.8,
-              color: Color(0xFFFDE68A),
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -648,6 +840,63 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
       children: [
         if (widget.isHost) _buildBuilderToolbar(cfg),
         _buildValidationBanner(validationErrors),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            gradient: const RadialGradient(
+              center: Alignment(0.0, -0.4),
+              radius: 1.2,
+              colors: [
+                Color(0xFF0F2D82),
+                Color(0xFF07174A),
+                Color(0xFF040B24),
+              ],
+            ),
+            border: Border.all(
+              color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+            ),
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 44,
+                height: 44,
+                child: CustomPaint(painter: _ChampionshipTrophyPainter()),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.tournament.name.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.0,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${DateTime.now().year} ROAD TO FINAL BRACKET',
+                      style: const TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.4,
+                        color: Color(0xFFF59E0B),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
         const SizedBox(height: 12),
         if (rounds.isNotEmpty)
           SingleChildScrollView(
@@ -1677,23 +1926,29 @@ class _BracketColumnData {
 class _BracketConnectorPainter extends CustomPainter {
   final Map<String, Rect> slotRects;
   final List<TournamentBracketSlot> slots;
+  final Rect pedestalRect;
 
   _BracketConnectorPainter({
     required this.slotRects,
     required this.slots,
+    required this.pedestalRect,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final winPaint = Paint()
-      ..color = const Color(0xFF34D399).withValues(alpha: 0.78)
-      ..strokeWidth = 2.2
+    final linePaint = Paint()
+      ..color = const Color(0xFFE2E8F0).withValues(alpha: 0.82)
+      ..strokeWidth = 1.8
       ..style = PaintingStyle.stroke;
 
     final loserPaint = Paint()
-      ..color = const Color(0xFFFBBF24).withValues(alpha: 0.80)
-      ..strokeWidth = 2.0
+      ..color = const Color(0xFFF59E0B).withValues(alpha: 0.85)
+      ..strokeWidth = 1.8
       ..style = PaintingStyle.stroke;
+
+    final dotPaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.fill;
 
     for (final dst in slots) {
       final dstRect = slotRects[dst.id];
@@ -1722,7 +1977,7 @@ class _BracketConnectorPainter extends CustomPainter {
         final double startX = srcIsLeft ? srcRect.right : srcRect.left;
         final double startY = srcRect.center.dy;
         final double endX = srcIsLeft ? dstRect.left : dstRect.right;
-        final double endY = dstRect.center.dy + (sIdx == 0 ? -16 : 16);
+        final double endY = dstRect.center.dy + (sIdx == 0 ? -14 : 14);
         final double midX = (startX + endX) / 2;
 
         final path = Path()
@@ -1731,11 +1986,85 @@ class _BracketConnectorPainter extends CustomPainter {
           ..lineTo(midX, endY)
           ..lineTo(endX, endY);
 
-        canvas.drawPath(path, isLoser ? loserPaint : winPaint);
+        canvas.drawPath(path, isLoser ? loserPaint : linePaint);
+        canvas.drawCircle(Offset(endX, endY), 3.2, dotPaint);
       }
     }
   }
 
   @override
   bool shouldRepaint(covariant _BracketConnectorPainter oldDelegate) => true;
+}
+
+class _ChampionshipTrophyPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    final metallicShader = const LinearGradient(
+      begin: Alignment.centerLeft,
+      end: Alignment.centerRight,
+      colors: [
+        Color(0xFF94A3B8),
+        Color(0xFFF8FAFC),
+        Color(0xFFCBD5E1),
+        Color(0xFF64748B),
+      ],
+      stops: [0.0, 0.35, 0.65, 1.0],
+    ).createShader(Rect.fromLTWH(0, 0, w, h));
+
+    final cupPaint = Paint()
+      ..shader = metallicShader
+      ..style = PaintingStyle.fill;
+
+    final handlePaint = Paint()
+      ..shader = metallicShader
+      ..strokeWidth = 5.5
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    // Left & Right UCL-style large handles
+    final leftHandle = Path()
+      ..moveTo(w * 0.28, h * 0.16)
+      ..cubicTo(w * 0.04, h * 0.06, w * 0.05, h * 0.56, w * 0.32, h * 0.62);
+    final rightHandle = Path()
+      ..moveTo(w * 0.72, h * 0.16)
+      ..cubicTo(w * 0.96, h * 0.06, w * 0.95, h * 0.56, w * 0.68, h * 0.62);
+    canvas.drawPath(leftHandle, handlePaint);
+    canvas.drawPath(rightHandle, handlePaint);
+
+    // Main chalice bowl
+    final bowl = Path()
+      ..moveTo(w * 0.26, h * 0.12)
+      ..lineTo(w * 0.74, h * 0.12)
+      ..cubicTo(w * 0.72, h * 0.54, w * 0.60, h * 0.70, w * 0.55, h * 0.74)
+      ..lineTo(w * 0.45, h * 0.74)
+      ..cubicTo(w * 0.40, h * 0.70, w * 0.28, h * 0.54, w * 0.26, h * 0.12)
+      ..close();
+    canvas.drawPath(bowl, cupPaint);
+
+    // Stem & stepped base
+    canvas.drawRect(
+      Rect.fromLTWH(w * 0.44, h * 0.74, w * 0.12, h * 0.12),
+      cupPaint,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.32, h * 0.85, w * 0.36, h * 0.07),
+        const Radius.circular(3),
+      ),
+      cupPaint,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.25, h * 0.91, w * 0.50, h * 0.08),
+        const Radius.circular(3),
+      ),
+      cupPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _ChampionshipTrophyPainter oldDelegate) => false;
 }
