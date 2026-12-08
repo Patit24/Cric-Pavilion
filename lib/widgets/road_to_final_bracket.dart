@@ -972,31 +972,122 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
           TextField(
             controller: srcCtrl,
             decoration: const InputDecoration(
-              hintText: 'e.g. Winner of M1, Loser of SF1, Group A #1',
+              hintText: 'e.g. Group 1 #1, Winner of SF1, Winner of Group A Match 1',
             ),
           ),
-          if (otherSlots.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Wrap(
-                spacing: 4,
-                runSpacing: 4,
-                children: otherSlots.expand((s) {
-                  return [
-                    ActionChip(
-                      label: Text('Winner ${s.id}',
-                          style: const TextStyle(fontSize: 9.5)),
-                      onPressed: () => srcCtrl.text = 'Winner of ${s.id}',
+          const SizedBox(height: 6),
+          Builder(
+            builder: (_) {
+              final groups =
+                  widget.tournament.structureConfig?.groups ?? const [];
+              final groupLabels = groups.isNotEmpty
+                  ? groups.map((g) => g.name).toList()
+                  : ['Group 1', 'Group 2'];
+              final groupMatches = widget.db.matches
+                  .where((m) =>
+                      m.tournamentId == widget.tournament.id &&
+                      m.bracketSlotId.isEmpty &&
+                      m.stage.trim().isNotEmpty)
+                  .toList();
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'GROUP POSITIONS (WINNER / RUNNER-UP)',
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w800,
+                      color: GlassTokens.inkSecondary,
                     ),
-                    ActionChip(
-                      label: Text('Loser ${s.id}',
-                          style: const TextStyle(fontSize: 9.5)),
-                      onPressed: () => srcCtrl.text = 'Loser of ${s.id}',
+                  ),
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 4,
+                    runSpacing: 4,
+                    children: groupLabels.expand((gName) {
+                      return [
+                        ActionChip(
+                          label: Text('$gName #1 (Winner)',
+                              style: const TextStyle(fontSize: 9.5)),
+                          onPressed: () => srcCtrl.text = '$gName #1',
+                        ),
+                        ActionChip(
+                          label: Text('$gName #2 (Runner-up)',
+                              style: const TextStyle(fontSize: 9.5)),
+                          onPressed: () => srcCtrl.text = '$gName #2',
+                        ),
+                      ];
+                    }).toList(),
+                  ),
+                  if (groupMatches.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    const Text(
+                      'GROUP MATCH WINNERS / LOSERS',
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        color: GlassTokens.inkSecondary,
+                      ),
                     ),
-                  ];
-                }).toList(),
-              ),
-            ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: groupMatches.expand((m) {
+                        return [
+                          ActionChip(
+                            label: Text('Winner: ${m.stage}',
+                                style: const TextStyle(fontSize: 9.5)),
+                            onPressed: () =>
+                                srcCtrl.text = 'Winner of ${m.stage}',
+                          ),
+                          ActionChip(
+                            label: Text('Loser: ${m.stage}',
+                                style: const TextStyle(fontSize: 9.5)),
+                            onPressed: () =>
+                                srcCtrl.text = 'Loser of ${m.stage}',
+                          ),
+                        ];
+                      }).toList(),
+                    ),
+                  ],
+                  if (otherSlots.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    const Text(
+                      'KNOCKOUT MATCH WINNERS / LOSERS',
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        color: GlassTokens.inkSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: otherSlots.expand((s) {
+                        return [
+                          ActionChip(
+                            label: Text('Winner ${s.id}',
+                                style: const TextStyle(fontSize: 9.5)),
+                            onPressed: () =>
+                                srcCtrl.text = 'Winner of ${s.id}',
+                          ),
+                          ActionChip(
+                            label: Text('Loser ${s.id}',
+                                style: const TextStyle(fontSize: 9.5)),
+                            onPressed: () =>
+                                srcCtrl.text = 'Loser of ${s.id}',
+                          ),
+                        ];
+                      }).toList(),
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
         ],
       ],
     );
@@ -1005,8 +1096,11 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
   void _showDrawTemplatePicker() {
     final cfg = widget.tournament.structureConfig;
     final groups = cfg?.groups ?? [];
-    final g1 = groups.isNotEmpty ? groups[0].name : 'Group A';
-    final g2 = groups.length >= 2 ? groups[1].name : 'Group B';
+    final gNames = groups.isNotEmpty
+        ? groups.map((g) => g.name).toList()
+        : ['Group 1', 'Group 2'];
+    final g1 = gNames[0];
+    final g2 = gNames.length >= 2 ? gNames[1] : 'Group 2';
 
     showDialog(
       context: context,
@@ -1017,50 +1111,96 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
           'Load Road to Final Format',
           style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Optional starter draws. You can edit any match, round, or rule after loading.',
-              style: TextStyle(fontSize: 11.5, color: GlassTokens.inkSecondary),
-            ),
-            const SizedBox(height: 12),
-            ListTile(
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  side: const BorderSide(color: GlassTokens.glassHairline)),
-              tileColor: Colors.white,
-              leading: const Icon(Icons.call_split, color: NeoGlassTheme.neonEmerald),
-              title: const Text('Cross-Group Semifinals (Direct Knockout)',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-              subtitle: Text(
-                'SF1: $g1 #1 vs $g2 #2\nSF2: $g2 #1 vs $g1 #2\nFinal: Winner SF1 vs Winner SF2 (Losers Eliminated)',
-                style: const TextStyle(fontSize: 10.5),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Optional starter draws. You can edit any match, round, or rule after loading.',
+                style:
+                    TextStyle(fontSize: 11.5, color: GlassTokens.inkSecondary),
               ),
-              onTap: () {
-                Navigator.pop(ctx);
-                _applyDrawTemplate('cross_sf', g1, g2);
-              },
-            ),
-            const SizedBox(height: 8),
-            ListTile(
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  side: const BorderSide(color: GlassTokens.glassHairline)),
-              tileColor: Colors.white,
-              leading: const Icon(Icons.alt_route, color: Color(0xFF0284C7)),
-              title: const Text('Qualifier & Eliminator (Page Playoff)',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-              subtitle: Text(
-                'M1: $g1 #1 vs $g2 #1 (W→Final, L→M3)\nM2: $g1 #2 vs $g2 #2 (W→M3, L→Elim)\nM3: Loser M1 vs Winner M2\nFinal: Winner M1 vs Winner M3',
-                style: const TextStyle(fontSize: 10.5),
+              const SizedBox(height: 12),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: const BorderSide(color: GlassTokens.glassHairline)),
+                tileColor: Colors.white,
+                leading: const Icon(Icons.call_split,
+                    color: NeoGlassTheme.neonEmerald),
+                title: const Text('Cross-Group Semifinals (2 Groups)',
+                    style:
+                        TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                subtitle: Text(
+                  'SF1: $g1 #1 vs $g2 #2\nSF2: $g2 #1 vs $g1 #2\nFinal: Winner SF1 vs Winner SF2 (Losers Eliminated)',
+                  style: const TextStyle(fontSize: 10.5),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _applyDrawTemplate('cross_sf', gNames);
+                },
               ),
-              onTap: () {
-                Navigator.pop(ctx);
-                _applyDrawTemplate('page_playoff', g1, g2);
-              },
-            ),
-          ],
+              const SizedBox(height: 8),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: const BorderSide(color: GlassTokens.glassHairline)),
+                tileColor: Colors.white,
+                leading: const Icon(Icons.alt_route, color: Color(0xFF0284C7)),
+                title: const Text('Qualifier & Eliminator (Page Playoff)',
+                    style:
+                        TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                subtitle: Text(
+                  'M1: $g1 #1 vs $g2 #1 (W→Final, L→M3)\nM2: $g1 #2 vs $g2 #2 (W→M3, L→Elim)\nM3: Loser M1 vs Winner M2\nFinal: Winner M1 vs Winner M3',
+                  style: const TextStyle(fontSize: 10.5),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _applyDrawTemplate('page_playoff', gNames);
+                },
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: const BorderSide(color: GlassTokens.glassHairline)),
+                tileColor: Colors.white,
+                leading:
+                    const Icon(Icons.grid_view, color: Color(0xFF7C3AED)),
+                title: const Text('Round of 8 (Quarterfinals → SF → Final)',
+                    style:
+                        TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                subtitle: const Text(
+                  'Best for 4+ Groups: QF1..QF4 (Group #1 vs #2) → SF1..SF2 → Final (Losers Eliminated)',
+                  style: TextStyle(fontSize: 10.5),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _applyDrawTemplate('round_of_8', gNames);
+                },
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: const BorderSide(color: GlassTokens.glassHairline)),
+                tileColor: Colors.white,
+                leading:
+                    const Icon(Icons.account_tree, color: Color(0xFFD97706)),
+                title: const Text('Round of 16 (R16 → QF → SF → Final)',
+                    style:
+                        TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                subtitle: const Text(
+                  'Best for 6–8 Groups: 8 R16 matches → 4 QF → 2 SF → Final (Losers Eliminated)',
+                  style: TextStyle(fontSize: 10.5),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _applyDrawTemplate('round_of_16', gNames);
+                },
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -1070,7 +1210,7 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
     );
   }
 
-  void _applyDrawTemplate(String key, String g1, String g2) {
+  void _applyDrawTemplate(String key, List<String> gNames) {
     final cfg = widget.tournament.structureConfig;
     if (cfg != null) {
       for (final s in List<TournamentBracketSlot>.from(cfg.bracketSlots)) {
@@ -1078,6 +1218,9 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
       }
       cfg.manualRoundNames.clear();
     }
+
+    String g(int idx) =>
+        idx < gNames.length ? gNames[idx] : 'Group ${idx + 1}';
 
     if (key == 'cross_sf') {
       widget.db.addManualBracketRound(widget.tournament.id, 'Semifinals');
@@ -1087,8 +1230,8 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
         roundIndex: 0,
         roundName: 'Semifinals',
         slotId: 'SF1',
-        sourceA: '$g1 #1',
-        sourceB: '$g2 #2',
+        sourceA: '${g(0)} #1',
+        sourceB: '${g(1)} #2',
         loserEliminated: true,
       );
       widget.db.addManualBracketMatch(
@@ -1096,8 +1239,8 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
         roundIndex: 0,
         roundName: 'Semifinals',
         slotId: 'SF2',
-        sourceA: '$g2 #1',
-        sourceB: '$g1 #2',
+        sourceA: '${g(1)} #1',
+        sourceB: '${g(0)} #2',
         loserEliminated: true,
       );
       widget.db.addManualBracketMatch(
@@ -1118,8 +1261,8 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
         roundIndex: 0,
         roundName: 'Playoffs',
         slotId: 'M1',
-        sourceA: '$g1 #1',
-        sourceB: '$g2 #1',
+        sourceA: '${g(0)} #1',
+        sourceB: '${g(1)} #1',
         winnerQualifiesToFinal: true,
         loserEliminated: false,
       );
@@ -1128,8 +1271,8 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
         roundIndex: 0,
         roundName: 'Playoffs',
         slotId: 'M2',
-        sourceA: '$g1 #2',
-        sourceB: '$g2 #2',
+        sourceA: '${g(0)} #2',
+        sourceB: '${g(1)} #2',
         loserEliminated: true,
       );
       widget.db.addManualBracketMatch(
@@ -1148,6 +1291,111 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
         slotId: 'FINAL',
         sourceA: 'Winner of M1',
         sourceB: 'Winner of M3',
+        isFinal: true,
+      );
+    } else if (key == 'round_of_8') {
+      widget.db.addManualBracketRound(widget.tournament.id, 'Quarterfinals');
+      widget.db.addManualBracketRound(widget.tournament.id, 'Semifinals');
+      widget.db.addManualBracketRound(widget.tournament.id, 'Final');
+      final qfPairs = [
+        ('${g(0)} #1', '${g(1)} #2'),
+        ('${g(1)} #1', '${g(0)} #2'),
+        ('${g(2)} #1', '${g(3)} #2'),
+        ('${g(3)} #1', '${g(2)} #2'),
+      ];
+      for (int i = 0; i < 4; i++) {
+        widget.db.addManualBracketMatch(
+          tournamentId: widget.tournament.id,
+          roundIndex: 0,
+          roundName: 'Quarterfinals',
+          slotId: 'QF${i + 1}',
+          sourceA: qfPairs[i].$1,
+          sourceB: qfPairs[i].$2,
+          loserEliminated: true,
+        );
+      }
+      widget.db.addManualBracketMatch(
+        tournamentId: widget.tournament.id,
+        roundIndex: 1,
+        roundName: 'Semifinals',
+        slotId: 'SF1',
+        sourceA: 'Winner of QF1',
+        sourceB: 'Winner of QF3',
+        loserEliminated: true,
+      );
+      widget.db.addManualBracketMatch(
+        tournamentId: widget.tournament.id,
+        roundIndex: 1,
+        roundName: 'Semifinals',
+        slotId: 'SF2',
+        sourceA: 'Winner of QF2',
+        sourceB: 'Winner of QF4',
+        loserEliminated: true,
+      );
+      widget.db.addManualBracketMatch(
+        tournamentId: widget.tournament.id,
+        roundIndex: 2,
+        roundName: 'Final',
+        slotId: 'FINAL',
+        sourceA: 'Winner of SF1',
+        sourceB: 'Winner of SF2',
+        isFinal: true,
+      );
+    } else if (key == 'round_of_16') {
+      widget.db.addManualBracketRound(widget.tournament.id, 'Round of 16');
+      widget.db.addManualBracketRound(widget.tournament.id, 'Quarterfinals');
+      widget.db.addManualBracketRound(widget.tournament.id, 'Semifinals');
+      widget.db.addManualBracketRound(widget.tournament.id, 'Final');
+      for (int i = 0; i < 8; i++) {
+        final pairBase = (i ~/ 2) * 2;
+        final aGrp = i.isEven ? g(pairBase) : g(pairBase + 1);
+        final bGrp = i.isEven ? g(pairBase + 1) : g(pairBase);
+        widget.db.addManualBracketMatch(
+          tournamentId: widget.tournament.id,
+          roundIndex: 0,
+          roundName: 'Round of 16',
+          slotId: 'R16-${i + 1}',
+          sourceA: '$aGrp #1',
+          sourceB: '$bGrp #2',
+          loserEliminated: true,
+        );
+      }
+      for (int i = 0; i < 4; i++) {
+        widget.db.addManualBracketMatch(
+          tournamentId: widget.tournament.id,
+          roundIndex: 1,
+          roundName: 'Quarterfinals',
+          slotId: 'QF${i + 1}',
+          sourceA: 'Winner of R16-${i * 2 + 1}',
+          sourceB: 'Winner of R16-${i * 2 + 2}',
+          loserEliminated: true,
+        );
+      }
+      widget.db.addManualBracketMatch(
+        tournamentId: widget.tournament.id,
+        roundIndex: 2,
+        roundName: 'Semifinals',
+        slotId: 'SF1',
+        sourceA: 'Winner of QF1',
+        sourceB: 'Winner of QF2',
+        loserEliminated: true,
+      );
+      widget.db.addManualBracketMatch(
+        tournamentId: widget.tournament.id,
+        roundIndex: 2,
+        roundName: 'Semifinals',
+        slotId: 'SF2',
+        sourceA: 'Winner of QF3',
+        sourceB: 'Winner of QF4',
+        loserEliminated: true,
+      );
+      widget.db.addManualBracketMatch(
+        tournamentId: widget.tournament.id,
+        roundIndex: 3,
+        roundName: 'Final',
+        slotId: 'FINAL',
+        sourceA: 'Winner of SF1',
+        sourceB: 'Winner of SF2',
         isFinal: true,
       );
     }

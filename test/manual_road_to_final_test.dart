@@ -408,5 +408,72 @@ void main() {
       expect(sf1.teamBId, teams[3].id);
       expect(sf1.matchId, isNotNull);
     });
+
+    test('Group match Winner/Loser references validate and resolve into Road to Final slots', () {
+      final db = MockDatabase();
+      final tourn = db.createTournament(
+        name: 'Group Match Ref Cup',
+        shortName: 'GMR',
+        location: 'Eden',
+        overs: 10,
+        roomId: 'GMR-2026',
+        passcode: '1234',
+        totalTeams: 4,
+        customTeamsWithPlayers: _buildTeams(4),
+        structureConfig: TournamentStructureConfig(
+          format: TournamentCompetitionFormat.custom,
+          totalTeams: 4,
+          numberOfGroups: 0,
+        ),
+      );
+      final teams = db.teams.where((t) => t.tournamentId == tourn.id).toList();
+      final gA = db.createManualGroup(tournamentId: tourn.id, name: 'Group A', maxTeams: 2)!;
+      final gB = db.createManualGroup(tournamentId: tourn.id, name: 'Group B', maxTeams: 2)!;
+
+      final mA = db.scheduleMatchForTournament(
+        tournamentId: tourn.id,
+        teamAId: teams[0].id,
+        teamBId: teams[1].id,
+        venue: 'Ground',
+        dateTime: DateTime(2026, 12, 10),
+        overs: 10,
+        stage: 'Group A Match 1',
+        groupId: gA.id,
+      );
+      final mB = db.scheduleMatchForTournament(
+        tournamentId: tourn.id,
+        teamAId: teams[2].id,
+        teamBId: teams[3].id,
+        venue: 'Ground',
+        dateTime: DateTime(2026, 12, 10),
+        overs: 10,
+        stage: 'Group B Match 1',
+        groupId: gB.id,
+      );
+
+      db.addManualBracketRound(tourn.id, 'Semifinal');
+      final sf = db.addManualBracketMatch(
+        tournamentId: tourn.id,
+        roundIndex: 0,
+        roundName: 'Semifinal',
+        slotId: 'SF1',
+        sourceA: 'Winner of Group A Match 1',
+        sourceB: 'Loser of Group B Match 1',
+      )!;
+
+      expect(db.validateRoadToFinalBracket(tourn.id), isEmpty);
+
+      mA.status = MatchStatus.completed;
+      mA.winnerId = teams[0].id;
+      db.progressKnockoutBracketOnMatchComplete(mA);
+
+      mB.status = MatchStatus.completed;
+      mB.winnerId = teams[2].id;
+      db.progressKnockoutBracketOnMatchComplete(mB);
+
+      expect(sf.teamAId, teams[0].id);
+      expect(sf.teamBId, teams[3].id);
+      expect(sf.matchId, isNotNull);
+    });
   });
 }

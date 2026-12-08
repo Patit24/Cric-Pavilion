@@ -9737,6 +9737,11 @@ class MockDatabase extends ChangeNotifier {
     if (tourn == null || cfg == null) return [];
     final errors = <String>[];
     final slotMap = {for (final s in cfg.bracketSlots) s.id: s};
+    final groupMatchStages = matches
+        .where((m) => m.tournamentId == tournamentId && m.bracketSlotId.isEmpty)
+        .map((m) => m.stage.trim().toLowerCase())
+        .where((st) => st.isNotEmpty)
+        .toSet();
 
     for (final s in cfg.bracketSlots) {
       if (s.teamAId != null &&
@@ -9753,7 +9758,9 @@ class MockDatabase extends ChangeNotifier {
         final refId = _extractSlotRefId(src);
         if (refId == s.id) {
           errors.add('${s.id}: Cannot depend on itself.');
-        } else if (refId != null && !slotMap.containsKey(refId)) {
+        } else if (refId != null &&
+            !slotMap.containsKey(refId) &&
+            !groupMatchStages.contains(refId.toLowerCase())) {
           errors.add('${s.id}: References unknown match "$refId".');
         }
       }
@@ -9816,25 +9823,51 @@ class MockDatabase extends ChangeNotifier {
     final ordered = List<TournamentBracketSlot>.from(cfg.bracketSlots)
       ..sort((a, b) => a.roundIndex.compareTo(b.roundIndex));
 
+    String? resolveGroupMatchParticipant(String ref, {required bool wantWinner}) {
+      final gm = matches
+          .where((m) =>
+              m.tournamentId == tournamentId &&
+              m.bracketSlotId.isEmpty &&
+              m.status == MatchStatus.completed &&
+              m.stage.trim().toLowerCase() == ref.trim().toLowerCase())
+          .firstOrNull;
+      if (gm == null) return null;
+      final w = gm.winnerId;
+      if (w == null ||
+          w.isEmpty ||
+          w == 'tie' ||
+          w == 'no_result' ||
+          w == 'abandoned' ||
+          w == 'super_over') {
+        return null;
+      }
+      if (wantWinner) return w;
+      return w == gm.teamAId ? gm.teamBId : gm.teamAId;
+    }
+
     String? resolveSource(String? src) {
       if (src == null || src.trim().isEmpty) return null;
       final trimmed = src.trim();
       if (seeds.containsKey(trimmed)) return seeds[trimmed];
       if (trimmed.startsWith('Winner of ')) {
         final ref = trimmed.substring('Winner of '.length).trim();
-        return slotMap[ref]?.winnerId;
+        return slotMap[ref]?.winnerId ??
+            resolveGroupMatchParticipant(ref, wantWinner: true);
       }
       if (trimmed.startsWith('Winner ')) {
         final ref = trimmed.substring('Winner '.length).trim();
-        return slotMap[ref]?.winnerId;
+        return slotMap[ref]?.winnerId ??
+            resolveGroupMatchParticipant(ref, wantWinner: true);
       }
       if (trimmed.startsWith('Loser of ')) {
         final ref = trimmed.substring('Loser of '.length).trim();
-        return slotMap[ref]?.loserId;
+        return slotMap[ref]?.loserId ??
+            resolveGroupMatchParticipant(ref, wantWinner: false);
       }
       if (trimmed.startsWith('Loser ')) {
         final ref = trimmed.substring('Loser '.length).trim();
-        return slotMap[ref]?.loserId;
+        return slotMap[ref]?.loserId ??
+            resolveGroupMatchParticipant(ref, wantWinner: false);
       }
       // Support "<Group Name> #1" / "Group <id> #2" placeholders once that group finishes
       final rankMatch = RegExp(r'^(.+?)\s*#(\d+)$').firstMatch(trimmed);
