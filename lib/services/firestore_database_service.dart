@@ -194,6 +194,16 @@ class FirestoreDatabaseService {
       if ((clean['teamBId'] as String? ?? '').trim().isEmpty) clean['teamBId'] = 'team_b';
     } else if (collection == colTournaments) {
       if ((clean['location'] as String? ?? '').trim().isEmpty) clean['location'] = 'Local Ground';
+      final banner = clean['bannerUrl'] as String? ?? '';
+      if (banner.length > 450000) clean['bannerUrl'] = '';
+      final logo = clean['logoUrl'] as String? ?? '';
+      if (logo.length > 450000) clean['logoUrl'] = '';
+    } else if (collection == colTeams) {
+      final logo = clean['logoUrl'] as String? ?? '';
+      if (logo.length > 450000) clean['logoUrl'] = '';
+    } else if (collection == colPlayers) {
+      final photo = clean['photoUrl'] as String? ?? '';
+      if (photo.length > 450000) clean['photoUrl'] = '';
     } else if (collection == colDeliveries) {
       if ((clean['strikerId'] as String? ?? '').trim().isEmpty) clean['strikerId'] = 'batter_1';
       if ((clean['nonStrikerId'] as String? ?? '').trim().isEmpty) clean['nonStrikerId'] = 'batter_2';
@@ -788,7 +798,7 @@ class FirestoreDatabaseService {
     try {
       final isAuth = await ensureFirebaseAuthForUser(null);
       if (!isAuth) return;
-      final payload = _sanitizePayload(DatabasePersistenceService.teamToMap(team));
+      final payload = _sanitizePayload(DatabasePersistenceService.teamToMap(team), collection: colTeams);
       await _firestore!.collection(colTeams).doc(team.id).set(payload, SetOptions(merge: true));
     } catch (e) {
       debugPrint('[FirestoreDatabaseService] pushTeam error: $e');
@@ -801,7 +811,7 @@ class FirestoreDatabaseService {
     try {
       final isAuth = await ensureFirebaseAuthForUser(null);
       if (!isAuth) return;
-      final payload = _sanitizePayload(DatabasePersistenceService.playerToMap(player));
+      final payload = _sanitizePayload(DatabasePersistenceService.playerToMap(player), collection: colPlayers);
       await _firestore!.collection(colPlayers).doc(player.id).set(payload, SetOptions(merge: true));
     } catch (e) {
       debugPrint('[FirestoreDatabaseService] pushPlayer error: $e');

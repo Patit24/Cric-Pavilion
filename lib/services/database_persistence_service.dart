@@ -79,9 +79,19 @@ class DatabasePersistenceService {
       final tournamentsJson = jsonEncode(db.tournaments.map((t) => _tournamentToMap(t)).toList());
       await prefs.setString(_keyTournaments, tournamentsJson);
 
-      // 4. Teams
-      final teamsJson = jsonEncode(db.teams.map((t) => _teamToMap(t)).toList());
-      await prefs.setString(_keyTeams, teamsJson);
+      // 4. Teams (with fallback if oversized base64 logos hit browser localStorage quota)
+      try {
+        final teamsJson = jsonEncode(db.teams.map((t) => _teamToMap(t)).toList());
+        await prefs.setString(_keyTeams, teamsJson);
+      } catch (_) {
+        final compactTeams = db.teams.map((t) {
+          final m = _teamToMap(t);
+          final logo = m['logoUrl'] as String? ?? '';
+          if (logo.length > 80000) m['logoUrl'] = '';
+          return m;
+        }).toList();
+        await prefs.setString(_keyTeams, jsonEncode(compactTeams));
+      }
 
       // 5. Players
       final playersJson = jsonEncode(db.players.map((p) => _playerToMap(p)).toList());
