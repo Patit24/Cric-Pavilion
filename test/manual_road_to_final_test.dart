@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:cricket_app/models/models.dart';
 import 'package:cricket_app/services/mock_database.dart';
+import 'package:cricket_app/services/qualification_engine.dart';
 
 List<Map<String, dynamic>> _buildTeams(int count) {
   return List.generate(count, (i) {
@@ -558,6 +559,113 @@ void main() {
       expect(updatedM3.teamBId, teams[2].id);
       expect(updatedM4.teamAId, teams[1].id);
       expect(updatedM4.teamBId, teams[3].id);
+    });
+
+    test('Points table qualification waits for unresolved dependent group fixtures (M3, M4) before finalizing', () {
+      final db = MockDatabase();
+      final tourn = db.createTournament(
+        name: 'Points Table Dependent Cup',
+        shortName: 'PTD',
+        location: 'Eden',
+        overs: 10,
+        roomId: 'PTD-2026',
+        passcode: '1234',
+        totalTeams: 4,
+        customTeamsWithPlayers: _buildTeams(4),
+        structureConfig: TournamentStructureConfig(
+          format: TournamentCompetitionFormat.custom,
+          totalTeams: 4,
+          numberOfGroups: 0,
+        ),
+      );
+      final teams = db.teams.where((t) => t.tournamentId == tourn.id).toList();
+      final g1 = db.createManualGroup(
+        tournamentId: tourn.id,
+        name: 'Group 1',
+        maxTeams: 4,
+        qualifyingCount: 2,
+      )!;
+      for (final t in teams) {
+        db.assignTeamToGroup(tournamentId: tourn.id, teamId: t.id, groupId: g1.id);
+      }
+
+      final m1 = db.scheduleMatchForTournament(
+        tournamentId: tourn.id,
+        teamAId: teams[0].id,
+        teamBId: teams[1].id,
+        venue: 'Ground',
+        dateTime: DateTime(2026, 12, 10),
+        overs: 10,
+        stage: 'Group 1 Match 1',
+        groupId: g1.id,
+      );
+      final m2 = db.scheduleMatchForTournament(
+        tournamentId: tourn.id,
+        teamAId: teams[2].id,
+        teamBId: teams[3].id,
+        venue: 'Ground',
+        dateTime: DateTime(2026, 12, 10),
+        overs: 10,
+        stage: 'Group 1 Match 2',
+        groupId: g1.id,
+      );
+      final m3 = db.scheduleMatchForTournament(
+        tournamentId: tourn.id,
+        teamAId: '',
+        teamBId: '',
+        venue: 'Ground',
+        dateTime: DateTime(2026, 12, 10),
+        overs: 10,
+        stage: 'Group 1 Match 3',
+        groupId: g1.id,
+        sourceA: 'Winner of ${m1.id}',
+        sourceB: 'Loser of ${m2.id}',
+      );
+      final m4 = db.scheduleMatchForTournament(
+        tournamentId: tourn.id,
+        teamAId: '',
+        teamBId: '',
+        venue: 'Ground',
+        dateTime: DateTime(2026, 12, 10),
+        overs: 10,
+        stage: 'Group 1 Match 4',
+        groupId: g1.id,
+        sourceA: 'Loser of ${m1.id}',
+        sourceB: 'Winner of ${m2.id}',
+      );
+
+      // Complete only M1 -> M3 & M4 are still unresolved -> nobody prematurely qualified/eliminated
+      m1.status = MatchStatus.completed;
+      m1.winnerId = teams[0].id;
+      db.progressKnockoutBracketOnMatchComplete(m1);
+
+      final midStatuses = db.getGroupQualificationStatuses(tourn.id, g1.id);
+      expect(
+        midStatuses.values.every((r) => r.status == DynamicQualificationStatus.qualificationChance),
+        isTrue,
+      );
+
+      // Complete M2 -> M3 & M4 resolve and remain pending -> still in contention/chance
+      m2.status = MatchStatus.completed;
+      m2.winnerId = teams[2].id;
+      db.progressKnockoutBracketOnMatchComplete(m2);
+
+      // Complete M3 (Team 0 wins -> 4 pts) & M4 (Team 2 wins -> 4 pts) -> Top 2 qualify via points table!
+      final rm3 = db.matches.firstWhere((m) => m.id == m3.id);
+      rm3.status = MatchStatus.completed;
+      rm3.winnerId = teams[0].id;
+      db.progressKnockoutBracketOnMatchComplete(rm3);
+
+      final rm4 = db.matches.firstWhere((m) => m.id == m4.id);
+      rm4.status = MatchStatus.completed;
+      rm4.winnerId = teams[2].id;
+      db.progressKnockoutBracketOnMatchComplete(rm4);
+
+      final finalStatuses = db.getGroupQualificationStatuses(tourn.id, g1.id);
+      expect(finalStatuses[teams[0].id]?.status, DynamicQualificationStatus.qualified);
+      expect(finalStatuses[teams[2].id]?.status, DynamicQualificationStatus.qualified);
+      expect(finalStatuses[teams[1].id]?.status, DynamicQualificationStatus.eliminated);
+      expect(finalStatuses[teams[3].id]?.status, DynamicQualificationStatus.eliminated);
     });
   });
 }

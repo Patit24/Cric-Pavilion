@@ -97,6 +97,15 @@ class QualificationEngine {
             teamIds.contains(m.teamBId))
         .toList();
 
+    final unresolvedDependent = groupMatches
+        .where((m) =>
+            m.status != MatchStatus.completed &&
+            m.winnerId != 'cancelled' &&
+            m.winnerId != 'postponed' &&
+            (!teamIds.contains(m.teamAId) || !teamIds.contains(m.teamBId)) &&
+            (m.sourceA.isNotEmpty || m.sourceB.isNotEmpty))
+        .toList();
+
     final remCount = {for (final id in teamIds) id: 0};
     for (final m in remaining) {
       remCount[m.teamAId] = (remCount[m.teamAId] ?? 0) + 1;
@@ -154,7 +163,9 @@ class QualificationEngine {
     }
 
     // If all matches in the group are completed, standings order is final.
-    if (remaining.isEmpty && groupMatches.isNotEmpty) {
+    if (remaining.isEmpty &&
+        unresolvedDependent.isEmpty &&
+        groupMatches.isNotEmpty) {
       final results = <String, TeamQualificationResult>{};
       for (int i = 0; i < standings.length; i++) {
         final s = standings[i];
@@ -184,8 +195,10 @@ class QualificationEngine {
       final tMax = t.points + (tRem * rules.winPoints);
       final tMin = t.points + (tRem * rules.lossPoints);
 
+      final hasUnresolved = unresolvedDependent.isNotEmpty;
       final isGuaranteed = directQualifiedIds.contains(tid) ||
-          (!directEliminatedIds.contains(tid) &&
+          (!hasUnresolved &&
+              !directEliminatedIds.contains(tid) &&
               _isMathematicallyQualified(
                 targetId: tid,
                 targetMinPts: tMin,
@@ -201,15 +214,16 @@ class QualificationEngine {
       final canQualify = isGuaranteed
           ? true
           : (!directEliminatedIds.contains(tid) &&
-              _canMathematicallyQualify(
-                targetId: tid,
-                targetMaxPts: tMax,
-                teamIds: teamIds,
-                currentPts: currentPts,
-                remaining: remaining,
-                qualifyCount: k,
-                rules: rules,
-              ));
+              (hasUnresolved ||
+                  _canMathematicallyQualify(
+                    targetId: tid,
+                    targetMaxPts: tMax,
+                    teamIds: teamIds,
+                    currentPts: currentPts,
+                    remaining: remaining,
+                    qualifyCount: k,
+                    rules: rules,
+                  )));
 
       final status = isGuaranteed
           ? DynamicQualificationStatus.qualified
