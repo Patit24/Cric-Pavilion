@@ -1025,8 +1025,18 @@ class FirestoreDatabaseService {
     if (!isFirebaseAvailable || _firestore == null) return;
     try {
       final isAuth = await ensureFirebaseAuthForUser(user ?? _lastActiveUser);
-      if (!isAuth) return;
+      if (!isAuth) {
+        debugPrint('[FirestoreDatabaseService] deleteTeamDoc skipped: not authenticated');
+        return;
+      }
       await _firestore!.collection(colTeams).doc(teamId).delete();
+      final byField = await _firestore!
+          .collection(colTeams)
+          .where('id', isEqualTo: teamId)
+          .get();
+      for (final doc in byField.docs) {
+        await doc.reference.delete();
+      }
     } catch (e) {
       debugPrint('[FirestoreDatabaseService] deleteTeamDoc error: $e');
     }
@@ -1036,8 +1046,18 @@ class FirestoreDatabaseService {
     if (!isFirebaseAvailable || _firestore == null) return;
     try {
       final isAuth = await ensureFirebaseAuthForUser(user ?? _lastActiveUser);
-      if (!isAuth) return;
+      if (!isAuth) {
+        debugPrint('[FirestoreDatabaseService] deleteMatchDoc skipped: not authenticated');
+        return;
+      }
       await _firestore!.collection(colMatches).doc(matchId).delete();
+      final byField = await _firestore!
+          .collection(colMatches)
+          .where('id', isEqualTo: matchId)
+          .get();
+      for (final doc in byField.docs) {
+        await doc.reference.delete();
+      }
       await _firestore!.collection(colInnings).doc('inn_${matchId}_1').delete();
       await _firestore!.collection(colInnings).doc('inn_${matchId}_2').delete();
     } catch (e) {

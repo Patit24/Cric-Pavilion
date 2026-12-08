@@ -22,6 +22,8 @@ class DatabasePersistenceService {
   static const String _keyBowlingScorecards = 'cricpavilion_db_bowling_scorecards';
   static const String _keyAuditLogs = 'cricpavilion_db_audit_logs';
   static const String _keyTeamInvitations = 'cricpavilion_db_team_invitations';
+  static const String _keyDeletedTeamIds = 'cricpavilion_db_deleted_team_ids';
+  static const String _keyDeletedMatchIds = 'cricpavilion_db_deleted_match_ids';
 
   static bool isPersistenceEnabled = false;
   static bool isPersisting = false;
@@ -108,6 +110,10 @@ class DatabasePersistenceService {
       // 11. Team Invitations
       final invitesJson = jsonEncode(db.teamInvitations.map((inv) => _teamInvitationToMap(inv)).toList());
       await prefs.setString(_keyTeamInvitations, invitesJson);
+
+      // 12. Tombstones for deleted teams & matches
+      await prefs.setString(_keyDeletedTeamIds, jsonEncode(db.deletedTeamIds.toList()));
+      await prefs.setString(_keyDeletedMatchIds, jsonEncode(db.deletedMatchIds.toList()));
 
       // Mark that valid persisted data exists
       await prefs.setBool(_keyHasPersistedData, true);
@@ -223,6 +229,24 @@ class DatabasePersistenceService {
       if (invitesStr != null && invitesStr.isNotEmpty) {
         final List<dynamic> list = jsonDecode(invitesStr);
         db.teamInvitations = list.map((item) => _teamInvitationFromMap(item as Map<String, dynamic>)).toList();
+      }
+
+      // 12. Tombstones for deleted teams & matches
+      final delTeamsStr = prefs.getString(_keyDeletedTeamIds);
+      if (delTeamsStr != null && delTeamsStr.isNotEmpty) {
+        final List<dynamic> list = jsonDecode(delTeamsStr);
+        db.deletedTeamIds
+          ..clear()
+          ..addAll(list.map((e) => e.toString()));
+        db.teams.removeWhere((t) => db.deletedTeamIds.contains(t.id));
+      }
+      final delMatchesStr = prefs.getString(_keyDeletedMatchIds);
+      if (delMatchesStr != null && delMatchesStr.isNotEmpty) {
+        final List<dynamic> list = jsonDecode(delMatchesStr);
+        db.deletedMatchIds
+          ..clear()
+          ..addAll(list.map((e) => e.toString()));
+        db.matches.removeWhere((m) => db.deletedMatchIds.contains(m.id));
       }
 
       return true;
