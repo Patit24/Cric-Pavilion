@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../models/models.dart';
 import '../../services/google_auth_service.dart';
 import '../../services/mock_database.dart';
+import '../../services/qualification_engine.dart';
 import '../../theme/neo_glass_theme.dart';
 import '../../utils/photo_picker_helper.dart';
 import '../../widgets/role_switcher_chip.dart';
@@ -2087,13 +2088,46 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                     final team =
                         tournTeams.where((t) => t.id == tid).firstOrNull;
                     if (team == null) return const SizedBox.shrink();
+                    final groupStatuses =
+                        db.getGroupQualificationStatuses(tourn.id, group.id);
+                    final qStatus = groupStatuses[tid]?.status;
                     return ListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       leading: _buildTeamLogoBadge(team, size: 28),
-                      title: Text(team.name,
-                          style: const TextStyle(
-                              fontSize: 13, fontWeight: FontWeight.w600)),
+                      title: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              team.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 13, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                          if (qStatus != null) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: _statusColor(qStatus)
+                                    .withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              child: Text(
+                                qStatus.shortLabel,
+                                style: TextStyle(
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: _statusColor(qStatus),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                       trailing: canScore && !cfg.tournamentLocked
                           ? Row(
                               mainAxisSize: MainAxisSize.min,
@@ -2425,6 +2459,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                 title: '${group.name.toUpperCase()} POINTS TABLE',
                 standings: db.getGroupStandings(tourn.id, group.id),
                 qualifyCount: group.qualifyingCount,
+                qualStatuses: db.getGroupQualificationStatuses(tourn.id, group.id),
               )
             else
               GlassCard(
@@ -2689,6 +2724,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     required String title,
     required List<TournamentStanding> standings,
     required int qualifyCount,
+    Map<String, TeamQualificationResult> qualStatuses = const {},
   }) {
     return Container(
       decoration: BoxDecoration(
@@ -2766,7 +2802,11 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
               ...standings.asMap().entries.map((entry) {
                 final rank = entry.key + 1;
                 final s = entry.value;
-                final isQualifying = qualifyCount > 0 && rank <= qualifyCount;
+                final qualResult = qualStatuses[s.teamId];
+                final status = qualResult?.status ?? DynamicQualificationStatus.inContention;
+                final isQualified = status == DynamicQualificationStatus.qualified;
+                final isEliminated = status == DynamicQualificationStatus.eliminated;
+                final statusColor = _statusColor(status);
                 final isLast = entry.key == standings.length - 1;
                 final nrrText = s.netRunRate >= 0
                     ? '+${s.netRunRate.toStringAsFixed(3)}'
@@ -2774,7 +2814,11 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                 return Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                   decoration: BoxDecoration(
-                    color: isQualifying ? const Color(0xFFF0FDF4).withValues(alpha: 0.65) : Colors.white,
+                    color: isQualified
+                        ? const Color(0xFFF0FDF4).withValues(alpha: 0.65)
+                        : (isEliminated
+                            ? const Color(0xFFFEF2F2).withValues(alpha: 0.45)
+                            : Colors.white),
                     border: isLast ? null : const Border(bottom: BorderSide(color: Color(0xFFF1F5F9))),
                   ),
                   child: Row(
@@ -2787,14 +2831,14 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                               width: 20,
                               height: 20,
                               decoration: BoxDecoration(
-                                color: isQualifying ? const Color(0xFF009270) : const Color(0xFFE2E8F0),
+                                color: isQualified ? const Color(0xFF009270) : const Color(0xFFE2E8F0),
                                 borderRadius: BorderRadius.circular(5),
                               ),
                               child: Center(
                                 child: Text(
                                   '$rank',
                                   style: TextStyle(
-                                    color: isQualifying ? Colors.white : const Color(0xFF475569),
+                                    color: isQualified ? Colors.white : const Color(0xFF475569),
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -2810,17 +2854,25 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
                               ),
                             ),
-                            if (isQualifying) ...[
-                              const SizedBox(width: 4),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                            const SizedBox(width: 4),
+                            Tooltip(
+                              message: status.explanation,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF009270).withValues(alpha: 0.14),
+                                  color: statusColor.withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
-                                child: const Text('Q', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Color(0xFF009270))),
+                                child: Text(
+                                  status.shortLabel,
+                                  style: TextStyle(
+                                    fontSize: 8.5,
+                                    fontWeight: FontWeight.w900,
+                                    color: statusColor,
+                                  ),
+                                ),
                               ),
-                            ],
+                            ),
                           ],
                         ),
                       ),
@@ -2846,10 +2898,35 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                   ),
                 );
               }),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: const BoxDecoration(
+                color: Color(0xFFF8FAFC),
+                border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+              ),
+              child: const Text(
+                '• QUALIFIED: Qualification secured  • CHANCE: Can still qualify  • ELIMINATED: No remaining path',
+                style: TextStyle(fontSize: 10, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
+              ),
+            ),
           ],
         ),
       ),
     );
+  }
+
+  Color _statusColor(DynamicQualificationStatus status) {
+    switch (status) {
+      case DynamicQualificationStatus.qualified:
+        return const Color(0xFF009270);
+      case DynamicQualificationStatus.qualificationChance:
+        return const Color(0xFF0284C7);
+      case DynamicQualificationStatus.inContention:
+        return const Color(0xFF64748B);
+      case DynamicQualificationStatus.eliminated:
+        return const Color(0xFFDC2626);
+    }
   }
 
   // =========================================================================

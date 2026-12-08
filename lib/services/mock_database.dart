@@ -8,6 +8,7 @@ import 'server_sync_service.dart';
 import 'firestore_database_service.dart';
 import 'google_auth_service.dart';
 import 'tournament_bracket_engine.dart';
+import 'qualification_engine.dart';
 
 class MockDatabase extends ChangeNotifier {
   bool _persistScheduled = false;
@@ -7330,6 +7331,45 @@ class MockDatabase extends ChangeNotifier {
     return _computeStandingsForTeams(
       targetTeams: groupTeams,
       relevantMatches: groupMatches,
+      rules: cfg.rules,
+    );
+  }
+
+  /// Calculates mathematically exact qualification & elimination statuses
+  /// (`QUALIFIED`, `QUALIFICATION CHANCE`, `IN CONTENTION`, `ELIMINATED`)
+  /// for every team in [groupId].
+  Map<String, TeamQualificationResult> getGroupQualificationStatuses(
+    String tournamentId,
+    String groupId,
+  ) {
+    final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    final cfg = tourn?.structureConfig;
+    if (tourn == null || cfg == null) return {};
+    final group = cfg.groups.where((g) => g.id == groupId).firstOrNull;
+    if (group == null) return {};
+
+    if (group.qualificationFormat != GroupQualificationFormat.traditionalPoints) {
+      return QualificationEngine.evaluateProgressionGroup(group: group);
+    }
+
+    final standings = getGroupStandings(tournamentId, groupId);
+    final groupTeamSet = group.teamIds.toSet();
+    final groupMatches = matches.where((m) {
+      if (m.tournamentId != tournamentId) return false;
+      if (m.bracketSlotId.isNotEmpty) return false;
+      if (m.groupId == groupId) return true;
+      return m.groupId.isEmpty &&
+          groupTeamSet.contains(m.teamAId) &&
+          groupTeamSet.contains(m.teamBId);
+    }).toList();
+
+    final qCount = group.qualifyingCount > 0
+        ? group.qualifyingCount
+        : cfg.qualifyingPerGroup;
+    return QualificationEngine.evaluatePointsTableGroup(
+      standings: standings,
+      groupMatches: groupMatches,
+      qualifyCount: qCount,
       rules: cfg.rules,
     );
   }
