@@ -119,7 +119,12 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
         final isDesktop = constraints.maxWidth >= 720;
         if (isDesktop) {
           return _buildDesktopBracket(
-              rounds, thirdPlaceSlot, cfg, validationErrors);
+            rounds,
+            thirdPlaceSlot,
+            cfg,
+            validationErrors,
+            availableWidth: constraints.maxWidth - 32,
+          );
         }
         return _buildMobileBracket(
             rounds, thirdPlaceSlot, cfg, validationErrors);
@@ -270,8 +275,9 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
     List<List<TournamentBracketSlot>> rounds,
     TournamentBracketSlot? thirdPlaceSlot,
     TournamentStructureConfig? cfg,
-    List<String> validationErrors,
-  ) {
+    List<String> validationErrors, {
+    required double availableWidth,
+  }) {
     const double nodeWidth = 200;
     const double nodeHeight = 104;
     const double colGap = 42;
@@ -348,7 +354,7 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
     final double thirdPlaceExtra = thirdPlaceSlot != null ? nodeHeight + 36 : 0;
 
     final double bodyHeight = (nonCenterMaxH + 40).clamp(
-        trophyHeight + centerCardsH + thirdPlaceExtra + 68, 1200.0);
+        trophyHeight + centerCardsH + thirdPlaceExtra + 84, 1200.0);
     final double canvasHeight = headerOffset + bodyHeight + 24;
 
     double totalColsWidth = 0;
@@ -356,14 +362,27 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
       totalColsWidth += displayColumns[c].isCenter ? pedestalWidth : nodeWidth;
       if (c < displayColumns.length - 1) totalColsWidth += colGap;
     }
-    final double canvasWidth = outerPad * 2 + totalColsWidth;
+    final double rawCanvasWidth = outerPad * 2 + totalColsWidth;
+    final double canvasWidth =
+        rawCanvasWidth > availableWidth ? rawCanvasWidth : availableWidth;
+    final double startOffsetX =
+        outerPad + ((canvasWidth - rawCanvasWidth) / 2);
+
+    // Precompute Center Final vertical position BEFORE placing left/right columns
+    // so both left and right sides align symmetrically to the exact same Y!
+    final double centerAvail = bodyHeight - trophyHeight - thirdPlaceExtra - 32;
+    final double centerFinalTop = headerOffset +
+        trophyHeight +
+        24 +
+        ((centerAvail - centerCardsH) / 2).clamp(0.0, centerAvail);
+    final double pedestalTop = topBannerHeight + trophyHeight - 6;
 
     final Map<String, Rect> slotRects = {};
     final Map<int, double> colXMap = {};
+    final Map<int, double> colTopYMap = {};
     final List<TournamentBracketSlot> allPaintedSlots = [];
-    double curX = outerPad;
-    double centerColX = outerPad;
-    double centerFinalTop = headerOffset + trophyHeight + 18;
+    double curX = startOffsetX;
+    double centerColX = startOffsetX;
 
     for (int c = 0; c < displayColumns.length; c++) {
       final col = displayColumns[c];
@@ -371,21 +390,12 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
       colXMap[c] = curX;
       if (col.isCenter) {
         centerColX = curX;
-        final double cardsH = col.slots.isEmpty
-            ? 0
-            : col.slots.length * nodeHeight +
-                (col.slots.length - 1).clamp(0, 99) * baseGap;
-        final double avail = bodyHeight - trophyHeight - thirdPlaceExtra - 20;
-        final double startY = headerOffset +
-            trophyHeight +
-            16 +
-            ((avail - cardsH) / 2).clamp(0.0, avail);
-        centerFinalTop = startY;
+        colTopYMap[c] = centerFinalTop;
         for (int i = 0; i < col.slots.length; i++) {
           final slot = col.slots[i];
           slotRects[slot.id] = Rect.fromLTWH(
             curX + (colW - nodeWidth) / 2,
-            startY + i * (nodeHeight + baseGap),
+            centerFinalTop + i * (nodeHeight + baseGap),
             nodeWidth,
             nodeHeight,
           );
@@ -398,9 +408,10 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
                 (col.slots.length - 1).clamp(0, 99) * baseGap;
         final double targetCenterY = col.slots.length == 1
             ? (centerFinalTop + nodeHeight / 2)
-            : (headerOffset + bodyHeight / 2);
+            : (headerOffset + trophyHeight / 2 + bodyHeight / 2);
         double startY = targetCenterY - cardsH / 2;
         if (startY < headerOffset + 8) startY = headerOffset + 8;
+        colTopYMap[c] = startY;
         for (int i = 0; i < col.slots.length; i++) {
           final slot = col.slots[i];
           slotRects[slot.id] = Rect.fromLTWH(
@@ -503,7 +514,7 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
                         // Center Dark Trophy Pedestal Column
                         Positioned(
                           left: centerColX,
-                          top: headerOffset + trophyHeight - 28,
+                          top: pedestalTop,
                           width: pedestalWidth,
                           bottom: 0,
                           child: Container(
@@ -518,7 +529,7 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
                               ),
                               border: Border(
                                 top: BorderSide(
-                                  color: Colors.white.withValues(alpha: 0.22),
+                                  color: Colors.white.withValues(alpha: 0.25),
                                   width: 1.5,
                                 ),
                                 left: BorderSide(
@@ -539,19 +550,19 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
                               slots: allPaintedSlots,
                               pedestalRect: Rect.fromLTWH(
                                 centerColX,
-                                headerOffset + trophyHeight - 28,
+                                pedestalTop,
                                 pedestalWidth,
-                                canvasHeight - (headerOffset + trophyHeight - 28),
+                                canvasHeight - pedestalTop,
                               ),
                             ),
                           ),
                         ),
-                        // Column Round Headers (Warm Gold Condensed)
+                        // Column Round Headers (positioned cleanly above each column)
                         for (int c = 0; c < displayColumns.length; c++)
                           if (!displayColumns[c].isCenter)
                             Positioned(
                               left: colXMap[c]!,
-                              top: topBannerHeight,
+                              top: (colTopYMap[c]! - 22).clamp(topBannerHeight, canvasHeight),
                               width: nodeWidth,
                               child: Center(
                                 child: Text(
@@ -565,49 +576,53 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
                                 ),
                               ),
                             ),
-                        // Metallic Championship Trophy perched on Pedestal
+                        // Metallic Championship Trophy perched cleanly on Pedestal
                         Positioned(
                           left: centerColX,
-                          top: topBannerHeight - 2,
+                          top: pedestalTop - 98,
                           width: pedestalWidth,
-                          height: trophyHeight + 8,
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              SizedBox(
-                                width: 108,
-                                height: 100,
-                                child: CustomPaint(
-                                  painter: _ChampionshipTrophyPainter(),
-                                ),
+                          height: 100,
+                          child: Center(
+                            child: SizedBox(
+                              width: 104,
+                              height: 98,
+                              child: CustomPaint(
+                                painter: _ChampionshipTrophyPainter(),
                               ),
-                              const SizedBox(height: 4),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 2),
-                                decoration: BoxDecoration(
+                            ),
+                          ),
+                        ),
+                        // Pedestal Title Badge cleanly inside Pedestal top
+                        Positioned(
+                          left: centerColX + 12,
+                          top: pedestalTop + 10,
+                          width: pedestalWidth - 24,
+                          child: Center(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: winnerTeam != null
+                                    ? const Color(0xFFF59E0B)
+                                    : Colors.white.withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                winnerTeam != null
+                                    ? 'CHAMPION: ${winnerTeam.name.toUpperCase()}'
+                                    : '${widget.tournament.shortName.toUpperCase()} FINAL',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.0,
                                   color: winnerTeam != null
-                                      ? const Color(0xFFF59E0B)
-                                      : Colors.white.withValues(alpha: 0.08),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  winnerTeam != null
-                                      ? 'CHAMPION: ${winnerTeam.name.toUpperCase()}'
-                                      : '${widget.tournament.shortName.toUpperCase()} FINAL',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 1.0,
-                                    color: winnerTeam != null
-                                        ? const Color(0xFF040B24)
-                                        : const Color(0xFFE2E8F0),
-                                  ),
+                                      ? const Color(0xFF040B24)
+                                      : const Color(0xFFE2E8F0),
                                 ),
                               ),
-                            ],
+                            ),
                           ),
                         ),
                         // Editorial Match Nodes
@@ -842,12 +857,12 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
         _buildValidationBanner(validationErrors),
         const SizedBox(height: 12),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
             gradient: const RadialGradient(
-              center: Alignment(0.0, -0.4),
-              radius: 1.2,
+              center: Alignment(0.0, -0.45),
+              radius: 1.25,
               colors: [
                 Color(0xFF0F2D82),
                 Color(0xFF07174A),
@@ -858,338 +873,118 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
               color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
             ),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                width: 44,
-                height: 44,
-                child: CustomPaint(painter: _ChampionshipTrophyPainter()),
+              Row(
+                children: [
+                  SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: CustomPaint(painter: _ChampionshipTrophyPainter()),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.tournament.name.toUpperCase(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.0,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${DateTime.now().year} ROAD TO FINAL BRACKET',
+                          style: const TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.4,
+                            color: Color(0xFFF59E0B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      widget.tournament.name.toUpperCase(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.0,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${DateTime.now().year} ROAD TO FINAL BRACKET',
-                      style: const TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.4,
-                        color: Color(0xFFF59E0B),
-                      ),
-                    ),
-                  ],
+              if (rounds.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (int r = 0; r < rounds.length; r++)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(
+                              rounds[r].isNotEmpty
+                                  ? rounds[r].first.roundName.toUpperCase()
+                                  : 'ROUND ${r + 1}',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.6,
+                                color: _selectedMobileRound == r
+                                    ? const Color(0xFF040B24)
+                                    : Colors.white,
+                              ),
+                            ),
+                            selected: _selectedMobileRound == r,
+                            selectedColor: const Color(0xFFF59E0B),
+                            backgroundColor:
+                                Colors.white.withValues(alpha: 0.08),
+                            side: BorderSide(
+                              color: _selectedMobileRound == r
+                                  ? const Color(0xFFF59E0B)
+                                  : Colors.white.withValues(alpha: 0.16),
+                            ),
+                            onSelected: (_) =>
+                                setState(() => _selectedMobileRound = r),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
+                const SizedBox(height: 12),
+                for (final slot in rounds[_selectedMobileRound]) ...[
+                  SizedBox(
+                    height: 104,
+                    child: _buildUclMatchNode(slot),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+              ],
+              if (thirdPlaceSlot != null &&
+                  (rounds.isEmpty ||
+                      _selectedMobileRound == rounds.length - 1)) ...[
+                const SizedBox(height: 4),
+                const Text(
+                  'THIRD-PLACE PLAYOFF',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.0,
+                    color: Color(0xFFF59E0B),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                SizedBox(
+                  height: 104,
+                  child: _buildUclMatchNode(thirdPlaceSlot),
+                ),
+              ],
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        if (rounds.isNotEmpty)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (int r = 0; r < rounds.length; r++)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(
-                        rounds[r].isNotEmpty
-                            ? rounds[r].first.roundName
-                            : 'Round ${r + 1}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: _selectedMobileRound == r
-                              ? Colors.white
-                              : GlassTokens.inkPrimary,
-                        ),
-                      ),
-                      selected: _selectedMobileRound == r,
-                      selectedColor: NeoGlassTheme.neonEmerald,
-                      onSelected: (_) =>
-                          setState(() => _selectedMobileRound = r),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        const SizedBox(height: 12),
-        if (rounds.isNotEmpty)
-          for (final slot in rounds[_selectedMobileRound]) ...[
-            _buildSlotCard(slot),
-            const SizedBox(height: 10),
-          ],
-        if (thirdPlaceSlot != null &&
-            (rounds.isEmpty || _selectedMobileRound == rounds.length - 1)) ...[
-          const SizedBox(height: 6),
-          const Text(
-            '3RD PLACE PLAYOFF',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              color: GlassTokens.inkSecondary,
-            ),
-          ),
-          const SizedBox(height: 6),
-          _buildSlotCard(thirdPlaceSlot),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildSlotCard(TournamentBracketSlot slot) {
-    final match = slot.matchId != null
-        ? widget.db.matches.where((m) => m.id == slot.matchId).firstOrNull
-        : null;
-    final teamA = slot.teamAId != null
-        ? widget.db.teams.where((t) => t.id == slot.teamAId).firstOrNull
-        : null;
-    final teamB = slot.teamBId != null
-        ? widget.db.teams.where((t) => t.id == slot.teamBId).firstOrNull
-        : null;
-
-    final isLive = match?.status == MatchStatus.live ||
-        match?.status == MatchStatus.inningsBreak;
-    final isDone = match?.status == MatchStatus.completed ||
-        (slot.winnerId != null && slot.winnerId!.isNotEmpty);
-
-    String scoreFor(String? teamId) {
-      if (match == null || teamId == null) return '';
-      final inn = widget.db.inningsList
-          .where((i) => i.matchId == match.id && i.battingTeamId == teamId)
-          .firstOrNull;
-      if (inn == null ||
-          (inn.totalRuns == 0 && inn.legalBalls == 0 && !inn.isCompleted)) {
-        return '';
-      }
-      return '${inn.totalRuns}/${inn.wickets} (${inn.oversStr})';
-    }
-
-    return InkWell(
-      onTap: () {
-        if (match != null) {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => MatchDetailScreen(matchId: match.id),
-            ),
-          );
-        } else if (widget.isHost && !slot.isBye) {
-          _showAddOrEditMatchDialog(slot);
-        }
-      },
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.94),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isLive
-                ? const Color(0xFFE11D48)
-                : (isDone
-                    ? NeoGlassTheme.neonEmerald.withValues(alpha: 0.7)
-                    : GlassTokens.glassHairline),
-            width: isLive ? 1.5 : 1.0,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Text(
-                  slot.id,
-                  style: const TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w800,
-                    color: GlassTokens.inkMuted,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                if (slot.isFinal)
-                  _tag('FINAL', const Color(0xFFD97706))
-                else if (slot.winnerQualifiesToFinal)
-                  _tag('WIN→FINAL', NeoGlassTheme.neonEmerald),
-                const Spacer(),
-                if (widget.isHost && !isDone) ...[
-                  InkWell(
-                    onTap: () => _showAddOrEditMatchDialog(slot),
-                    child: const Icon(Icons.edit_outlined,
-                        size: 14, color: Color(0xFFD97706)),
-                  ),
-                  const SizedBox(width: 6),
-                  InkWell(
-                    onTap: () {
-                      widget.db.deleteManualBracketMatch(
-                          widget.tournament.id, slot.id);
-                      setState(() {});
-                    },
-                    child: const Icon(Icons.delete_outline,
-                        size: 14, color: Color(0xFFEF4444)),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                _buildStatusBadge(slot, match),
-              ],
-            ),
-            const SizedBox(height: 5),
-            _buildTeamRow(
-              team: teamA,
-              placeholder: slot.sourceA ?? 'TBD',
-              score: scoreFor(slot.teamAId),
-              isWinner:
-                  slot.winnerId != null && slot.winnerId == slot.teamAId,
-              isBye: slot.sourceA == 'BYE',
-            ),
-            const Divider(height: 8, thickness: 0.6),
-            _buildTeamRow(
-              team: teamB,
-              placeholder: slot.sourceB ?? 'TBD',
-              score: scoreFor(slot.teamBId),
-              isWinner:
-                  slot.winnerId != null && slot.winnerId == slot.teamBId,
-              isBye: slot.sourceB == 'BYE',
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _tag(String text, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-            fontSize: 8, fontWeight: FontWeight.w800, color: color),
-      ),
-    );
-  }
-
-  Widget _buildStatusBadge(TournamentBracketSlot slot, MatchModel? match) {
-    String label = 'AWAITING TEAMS';
-    Color color = GlassTokens.inkMuted;
-    if (slot.isBye) {
-      label = 'BYE';
-      color = const Color(0xFFD97706);
-    } else if (match?.status == MatchStatus.live ||
-        match?.status == MatchStatus.inningsBreak) {
-      label = 'LIVE';
-      color = const Color(0xFFE11D48);
-    } else if (match?.status == MatchStatus.completed ||
-        (slot.winnerId != null && slot.winnerId!.isNotEmpty)) {
-      label = 'COMPLETED';
-      color = NeoGlassTheme.neonEmerald;
-    } else if (match != null) {
-      label = 'READY';
-      color = const Color(0xFF0284C7);
-    }
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 8.5,
-          fontWeight: FontWeight.w800,
-          color: color,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTeamRow({
-    required Team? team,
-    required String placeholder,
-    required String score,
-    required bool isWinner,
-    required bool isBye,
-  }) {
-    final label = team?.name ?? placeholder;
-    return Row(
-      children: [
-        if (team != null)
-          CircleAvatar(
-            radius: 9,
-            backgroundColor: team.primaryColor.withValues(alpha: 0.18),
-            child: Text(
-              team.shortName.isNotEmpty ? team.shortName[0] : 'T',
-              style: TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.bold,
-                color: team.primaryColor,
-              ),
-            ),
-          )
-        else
-          Icon(
-            isBye ? Icons.fast_forward_rounded : Icons.shield_outlined,
-            size: 14,
-            color: isBye ? const Color(0xFFD97706) : GlassTokens.inkMuted,
-          ),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: isWinner ? FontWeight.w800 : FontWeight.w600,
-              color: isWinner
-                  ? NeoGlassTheme.neonEmerald
-                  : (team == null
-                      ? GlassTokens.inkSecondary
-                      : GlassTokens.inkPrimary),
-            ),
-          ),
-        ),
-        if (score.isNotEmpty)
-          Text(
-            score,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.bold,
-              color: isWinner
-                  ? NeoGlassTheme.neonEmerald
-                  : GlassTokens.inkPrimary,
-            ),
-          )
-        else if (isWinner)
-          const Icon(Icons.check_circle,
-              size: 13, color: NeoGlassTheme.neonEmerald),
       ],
     );
   }
@@ -1977,7 +1772,30 @@ class _BracketConnectorPainter extends CustomPainter {
         final double startX = srcIsLeft ? srcRect.right : srcRect.left;
         final double startY = srcRect.center.dy;
         final double endX = srcIsLeft ? dstRect.left : dstRect.right;
-        final double endY = dstRect.center.dy + (sIdx == 0 ? -14 : 14);
+        // If another source also enters from the same side, offset vertically;
+        // if this is the only source on this side (e.g. SF1 left & SF2 right -> Final), connect dead-center.
+        int sameSideCount = 0;
+        for (final otherSrc in sources) {
+          final oTrim = otherSrc?.trim() ?? '';
+          String? oRef;
+          if (oTrim.startsWith('Winner of ')) {
+            oRef = oTrim.substring('Winner of '.length).trim();
+          } else if (oTrim.startsWith('Winner ')) {
+            oRef = oTrim.substring('Winner '.length).trim();
+          } else if (oTrim.startsWith('Loser of ')) {
+            oRef = oTrim.substring('Loser of '.length).trim();
+          } else if (oTrim.startsWith('Loser ')) {
+            oRef = oTrim.substring('Loser '.length).trim();
+          }
+          final oRect = oRef != null ? slotRects[oRef] : null;
+          if (oRect != null &&
+              (oRect.center.dx <= dstRect.center.dx) == srcIsLeft) {
+            sameSideCount++;
+          }
+        }
+        final double endY = sameSideCount > 1
+            ? dstRect.center.dy + (sIdx == 0 ? -14 : 14)
+            : dstRect.center.dy;
         final double midX = (startX + endX) / 2;
 
         final path = Path()
