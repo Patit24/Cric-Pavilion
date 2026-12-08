@@ -26,36 +26,35 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
   @override
   Widget build(BuildContext context) {
     final cfg = widget.tournament.structureConfig;
-    if (cfg == null || cfg.bracketSlots.isEmpty) {
+    final slots = cfg?.bracketSlots ?? [];
+    final isPublished = cfg?.bracketPublished ?? true;
+
+    if (!widget.isHost && (slots.isEmpty || !isPublished)) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: GlassCard(
             padding: const EdgeInsets.all(20),
-            child: Column(
+            child: const Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.account_tree_outlined,
+                Icon(Icons.account_tree_outlined,
                     size: 40, color: NeoGlassTheme.neonEmerald),
-                const SizedBox(height: 10),
+                SizedBox(height: 10),
                 Text(
-                  cfg?.format == TournamentCompetitionFormat.singleGroupLeague
-                      ? 'Single Group League Format'
-                      : 'No Knockout Bracket Configured',
-                  style: const TextStyle(
+                  'Road to Final Coming Soon',
+                  style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 15,
                     color: GlassTokens.inkPrimary,
                   ),
                 ),
-                const SizedBox(height: 6),
+                SizedBox(height: 6),
                 Text(
-                  cfg?.format == TournamentCompetitionFormat.singleGroupLeague
-                      ? 'Winner is decided directly by the league Points Table.'
-                      : 'Configure groups & knockout format in the Groups tab to generate the Road to Final.',
+                  'The tournament organizer has not published the Road to Final bracket yet.',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      fontSize: 12, color: GlassTokens.inkSecondary),
+                  style:
+                      TextStyle(fontSize: 12, color: GlassTokens.inkSecondary),
                 ),
               ],
             ),
@@ -64,64 +63,233 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
       );
     }
 
-    final mainSlots = cfg.bracketSlots.where((s) => !s.isThirdPlace).toList();
-    final thirdPlaceSlot =
-        cfg.bracketSlots.where((s) => s.isThirdPlace).firstOrNull;
+    if (slots.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (widget.isHost) _buildBuilderToolbar(cfg),
+          const SizedBox(height: 16),
+          GlassCard(
+            padding: const EdgeInsets.all(24),
+            child: const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.account_tree_outlined,
+                    size: 42, color: NeoGlassTheme.neonEmerald),
+                SizedBox(height: 10),
+                Text(
+                  'Manual Road to Final Builder',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                    color: GlassTokens.inkPrimary,
+                  ),
+                ),
+                SizedBox(height: 6),
+                Text(
+                  'Build your tournament knockout rounds manually.\nTap "+ Add Round" or "+ Add Match" above to create Semifinals, Qualifiers, 3rd Place, or Final matches with fixed teams or Winner/Loser references.',
+                  textAlign: TextAlign.center,
+                  style:
+                      TextStyle(fontSize: 12, color: GlassTokens.inkSecondary),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    final validationErrors =
+        widget.db.validateRoadToFinalBracket(widget.tournament.id);
+    final mainSlots = slots.where((s) => !s.isThirdPlace).toList();
+    final thirdPlaceSlot = slots.where((s) => s.isThirdPlace).firstOrNull;
 
     final maxRound = mainSlots.fold<int>(
         0, (prev, s) => s.roundIndex > prev ? s.roundIndex : prev);
-    final rounds = List.generate(
-      maxRound + 1,
-      (r) => mainSlots.where((s) => s.roundIndex == r).toList()
-        ..sort((a, b) => a.matchIndex.compareTo(b.matchIndex)),
-    );
+    final rounds = mainSlots.isEmpty
+        ? <List<TournamentBracketSlot>>[]
+        : List.generate(
+            maxRound + 1,
+            (r) => mainSlots.where((s) => s.roundIndex == r).toList()
+              ..sort((a, b) => a.matchIndex.compareTo(b.matchIndex)),
+          );
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final isDesktop = constraints.maxWidth >= 720;
         if (isDesktop) {
-          return _buildDesktopBracket(rounds, thirdPlaceSlot, cfg);
+          return _buildDesktopBracket(
+              rounds, thirdPlaceSlot, cfg, validationErrors);
         }
-        return _buildMobileBracket(rounds, thirdPlaceSlot, cfg);
+        return _buildMobileBracket(
+            rounds, thirdPlaceSlot, cfg, validationErrors);
       },
+    );
+  }
+
+  Widget _buildBuilderToolbar(TournamentStructureConfig? cfg) {
+    final isPublished = cfg?.bracketPublished ?? false;
+    final roundNames = cfg?.manualRoundNames ?? [];
+    return GlassCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.design_services_outlined,
+                  color: NeoGlassTheme.neonEmerald, size: 18),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'ROAD TO FINAL BUILDER (MANUAL)',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: GlassTokens.inkPrimary,
+                  ),
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: (isPublished
+                          ? NeoGlassTheme.neonEmerald
+                          : const Color(0xFFD97706))
+                      .withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  isPublished ? 'PUBLISHED' : 'DRAFT',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: isPublished
+                        ? NeoGlassTheme.neonEmerald
+                        : const Color(0xFFB45309),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (roundNames.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: roundNames.asMap().entries.map((e) {
+                return InkWell(
+                  onTap: () => _showRenameRoundDialog(e.key, e.value),
+                  child: Chip(
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    label: Text('${e.key + 1}. ${e.value}',
+                        style: const TextStyle(fontSize: 10.5)),
+                    deleteIcon: const Icon(Icons.edit, size: 12),
+                    onDeleted: () => _showRenameRoundDialog(e.key, e.value),
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _showAddRoundDialog,
+                icon: const Icon(Icons.add_box_outlined, size: 15),
+                label:
+                    const Text('Add Round', style: TextStyle(fontSize: 11.5)),
+              ),
+              ElevatedButton.icon(
+                onPressed: () => _showAddOrEditMatchDialog(null),
+                icon: const Icon(Icons.add, size: 15),
+                label:
+                    const Text('Add Match', style: TextStyle(fontSize: 11.5)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: NeoGlassTheme.neonEmerald,
+                  foregroundColor: Colors.white,
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: () {
+                  widget.db.publishRoadToFinalBracket(
+                    widget.tournament.id,
+                    !isPublished,
+                  );
+                  setState(() {});
+                },
+                icon: Icon(
+                  isPublished ? Icons.visibility_off_outlined : Icons.public,
+                  size: 15,
+                ),
+                label: Text(
+                  isPublished ? 'Unpublish Bracket' : 'Publish Bracket',
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildValidationBanner(List<String> errors) {
+    if (errors.isEmpty) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEF2F2),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFFCA5A5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: errors
+            .map((e) => Text('• $e',
+                style: const TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFFB91C1C),
+                    fontWeight: FontWeight.w600)))
+            .toList(),
+      ),
     );
   }
 
   Widget _buildDesktopBracket(
     List<List<TournamentBracketSlot>> rounds,
     TournamentBracketSlot? thirdPlaceSlot,
-    TournamentStructureConfig cfg,
+    TournamentStructureConfig? cfg,
+    List<String> validationErrors,
   ) {
-    const double cardWidth = 230;
-    const double cardHeight = 114;
-    const double colGap = 46;
-    const double baseGap = 18;
+    const double cardWidth = 240;
+    const double cardHeight = 128;
+    const double colGap = 42;
+    const double baseGap = 16;
 
-    final firstRoundCount = rounds.isNotEmpty ? rounds.first.length : 1;
+    final maxMatchesInAnyRound = rounds.fold<int>(
+        1, (prev, r) => r.length > prev ? r.length : prev);
     final totalHeight =
-        (firstRoundCount * (cardHeight + baseGap)) + 64;
+        (maxMatchesInAnyRound * (cardHeight + baseGap)) + 64;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildBracketHeaderBanner(cfg),
+          if (widget.isHost) _buildBuilderToolbar(cfg),
+          _buildValidationBanner(validationErrors),
           const SizedBox(height: 14),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: SizedBox(
-              width: rounds.length * (cardWidth + colGap) + 20,
-              height: totalHeight,
-              child: CustomPaint(
-                painter: _BracketConnectorPainter(
-                  rounds: rounds,
-                  cardWidth: cardWidth,
-                  cardHeight: cardHeight,
-                  colGap: colGap,
-                  baseGap: baseGap,
-                  topOffset: 36,
-                ),
+          if (rounds.isNotEmpty)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SizedBox(
+                width: rounds.length * (cardWidth + colGap) + 20,
+                height: totalHeight,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -146,13 +314,15 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
                               ),
                             ),
                             const SizedBox(height: 8),
-                            for (int m = 0; m < rounds[r].length; m++)
-                              _buildDesktopSlotWrapper(
-                                slot: rounds[r][m],
-                                roundIndex: r,
-                                cardWidth: cardWidth,
-                                cardHeight: cardHeight,
-                                baseGap: baseGap,
+                            for (final slot in rounds[r])
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                    bottom: baseGap, right: colGap),
+                                child: SizedBox(
+                                  width: cardWidth,
+                                  height: cardHeight,
+                                  child: _buildSlotCard(slot),
+                                ),
                               ),
                           ],
                         ),
@@ -161,7 +331,6 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
                 ),
               ),
             ),
-          ),
           if (thirdPlaceSlot != null) ...[
             const SizedBox(height: 12),
             const Text(
@@ -184,34 +353,11 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
     );
   }
 
-  Widget _buildDesktopSlotWrapper({
-    required TournamentBracketSlot slot,
-    required int roundIndex,
-    required double cardWidth,
-    required double cardHeight,
-    required double baseGap,
-  }) {
-    final unit = cardHeight + baseGap;
-    final multiplier = 1 << roundIndex;
-    final slotSpan = unit * multiplier;
-    final topPad = (slotSpan - cardHeight) / 2;
-    return SizedBox(
-      height: slotSpan,
-      child: Padding(
-        padding: EdgeInsets.only(top: topPad, bottom: topPad, right: 46),
-        child: SizedBox(
-          width: cardWidth,
-          height: cardHeight,
-          child: _buildSlotCard(slot),
-        ),
-      ),
-    );
-  }
-
   Widget _buildMobileBracket(
     List<List<TournamentBracketSlot>> rounds,
     TournamentBracketSlot? thirdPlaceSlot,
-    TournamentStructureConfig cfg,
+    TournamentStructureConfig? cfg,
+    List<String> validationErrors,
   ) {
     if (_selectedMobileRound >= rounds.length) {
       _selectedMobileRound = 0;
@@ -219,34 +365,39 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
-        _buildBracketHeaderBanner(cfg),
+        if (widget.isHost) _buildBuilderToolbar(cfg),
+        _buildValidationBanner(validationErrors),
         const SizedBox(height: 12),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (int r = 0; r < rounds.length; r++)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(
-                      rounds[r].isNotEmpty ? rounds[r].first.roundName : 'R${r + 1}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: _selectedMobileRound == r
-                            ? Colors.white
-                            : GlassTokens.inkPrimary,
+        if (rounds.isNotEmpty)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (int r = 0; r < rounds.length; r++)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(
+                        rounds[r].isNotEmpty
+                            ? rounds[r].first.roundName
+                            : 'Round ${r + 1}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: _selectedMobileRound == r
+                              ? Colors.white
+                              : GlassTokens.inkPrimary,
+                        ),
                       ),
+                      selected: _selectedMobileRound == r,
+                      selectedColor: NeoGlassTheme.neonEmerald,
+                      onSelected: (_) =>
+                          setState(() => _selectedMobileRound = r),
                     ),
-                    selected: _selectedMobileRound == r,
-                    selectedColor: NeoGlassTheme.neonEmerald,
-                    onSelected: (_) => setState(() => _selectedMobileRound = r),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
         const SizedBox(height: 12),
         if (rounds.isNotEmpty)
           for (final slot in rounds[_selectedMobileRound]) ...[
@@ -254,7 +405,7 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
             const SizedBox(height: 10),
           ],
         if (thirdPlaceSlot != null &&
-            _selectedMobileRound == rounds.length - 1) ...[
+            (rounds.isEmpty || _selectedMobileRound == rounds.length - 1)) ...[
           const SizedBox(height: 6),
           const Text(
             '3RD PLACE PLAYOFF',
@@ -268,36 +419,6 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
           _buildSlotCard(thirdPlaceSlot),
         ],
       ],
-    );
-  }
-
-  Widget _buildBracketHeaderBanner(TournamentStructureConfig cfg) {
-    return GlassCard(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      child: Row(
-        children: [
-          const Icon(Icons.emoji_events_outlined,
-              color: NeoGlassTheme.neonEmerald, size: 18),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              cfg.qualificationConfirmed
-                  ? 'Knockout Stage Active • Qualified teams locked in'
-                  : 'Planned Road to Final • Placeholders fill after group stage',
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: GlassTokens.inkPrimary,
-              ),
-            ),
-          ),
-          if (widget.isHost)
-            const Text(
-              'Tap card to customize/open',
-              style: TextStyle(fontSize: 10, color: GlassTokens.inkMuted),
-            ),
-        ],
-      ),
     );
   }
 
@@ -322,7 +443,8 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
       final inn = widget.db.inningsList
           .where((i) => i.matchId == match.id && i.battingTeamId == teamId)
           .firstOrNull;
-      if (inn == null || (inn.totalRuns == 0 && inn.legalBalls == 0 && !inn.isCompleted)) {
+      if (inn == null ||
+          (inn.totalRuns == 0 && inn.legalBalls == 0 && !inn.isCompleted)) {
         return '';
       }
       return '${inn.totalRuns}/${inn.wickets} (${inn.oversStr})';
@@ -338,17 +460,14 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
             ),
           );
         } else if (widget.isHost && !slot.isBye) {
-          _showCustomizeSlotDialog(slot);
+          _showAddOrEditMatchDialog(slot);
         }
       },
-      onLongPress: widget.isHost && !isDone && !slot.isBye
-          ? () => _showCustomizeSlotDialog(slot)
-          : null,
       borderRadius: BorderRadius.circular(12),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.92),
+          color: Colors.white.withValues(alpha: 0.94),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isLive
@@ -380,7 +499,30 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
                     color: GlassTokens.inkMuted,
                   ),
                 ),
+                const SizedBox(width: 6),
+                if (slot.isFinal)
+                  _tag('FINAL', const Color(0xFFD97706))
+                else if (slot.winnerQualifiesToFinal)
+                  _tag('WIN→FINAL', NeoGlassTheme.neonEmerald),
                 const Spacer(),
+                if (widget.isHost && !isDone) ...[
+                  InkWell(
+                    onTap: () => _showAddOrEditMatchDialog(slot),
+                    child: const Icon(Icons.edit_outlined,
+                        size: 14, color: Color(0xFFD97706)),
+                  ),
+                  const SizedBox(width: 6),
+                  InkWell(
+                    onTap: () {
+                      widget.db.deleteManualBracketMatch(
+                          widget.tournament.id, slot.id);
+                      setState(() {});
+                    },
+                    child: const Icon(Icons.delete_outline,
+                        size: 14, color: Color(0xFFEF4444)),
+                  ),
+                  const SizedBox(width: 6),
+                ],
                 _buildStatusBadge(slot, match),
               ],
             ),
@@ -389,7 +531,8 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
               team: teamA,
               placeholder: slot.sourceA ?? 'TBD',
               score: scoreFor(slot.teamAId),
-              isWinner: slot.winnerId != null && slot.winnerId == slot.teamAId,
+              isWinner:
+                  slot.winnerId != null && slot.winnerId == slot.teamAId,
               isBye: slot.sourceA == 'BYE',
             ),
             const Divider(height: 8, thickness: 0.6),
@@ -397,7 +540,8 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
               team: teamB,
               placeholder: slot.sourceB ?? 'TBD',
               score: scoreFor(slot.teamBId),
-              isWinner: slot.winnerId != null && slot.winnerId == slot.teamBId,
+              isWinner:
+                  slot.winnerId != null && slot.winnerId == slot.teamBId,
               isBye: slot.sourceB == 'BYE',
             ),
           ],
@@ -406,8 +550,23 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
     );
   }
 
+  Widget _tag(String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+            fontSize: 8, fontWeight: FontWeight.w800, color: color),
+      ),
+    );
+  }
+
   Widget _buildStatusBadge(TournamentBracketSlot slot, MatchModel? match) {
-    String label = 'PLANNED';
+    String label = 'AWAITING TEAMS';
     Color color = GlassTokens.inkMuted;
     if (slot.isBye) {
       label = 'BYE';
@@ -418,10 +577,10 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
       color = const Color(0xFFE11D48);
     } else if (match?.status == MatchStatus.completed ||
         (slot.winnerId != null && slot.winnerId!.isNotEmpty)) {
-      label = 'FINALIZED';
+      label = 'COMPLETED';
       color = NeoGlassTheme.neonEmerald;
     } else if (match != null) {
-      label = 'SCHEDULED';
+      label = 'READY';
       color = const Color(0xFF0284C7);
     }
     return Container(
@@ -505,61 +664,186 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
     );
   }
 
-  void _showCustomizeSlotDialog(TournamentBracketSlot slot) {
-    final srcACtrl = TextEditingController(text: slot.sourceA ?? '');
-    final srcBCtrl = TextEditingController(text: slot.sourceB ?? '');
-    String? teamAId = slot.teamAId;
-    String? teamBId = slot.teamBId;
+  void _showAddRoundDialog() {
+    final ctrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Add Round'),
+        content: TextField(
+          controller: ctrl,
+          decoration: const InputDecoration(
+            labelText: 'Round Name',
+            hintText: 'e.g. Semifinals, Qualifier 1, Final',
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () {
+              if (ctrl.text.trim().isNotEmpty) {
+                widget.db.addManualBracketRound(
+                    widget.tournament.id, ctrl.text.trim());
+                Navigator.pop(ctx);
+                setState(() {});
+              }
+            },
+            style: ElevatedButton.styleFrom(
+                backgroundColor: NeoGlassTheme.neonEmerald,
+                foregroundColor: Colors.white),
+            child: const Text('Add Round'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showRenameRoundDialog(int roundIndex, String currentName) {
+    final ctrl = TextEditingController(text: currentName);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Rename Round'),
+        content: TextField(
+          controller: ctrl,
+          decoration: const InputDecoration(labelText: 'Round Name'),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () {
+              if (ctrl.text.trim().isNotEmpty) {
+                widget.db.renameManualBracketRound(
+                    widget.tournament.id, roundIndex, ctrl.text.trim());
+                Navigator.pop(ctx);
+                setState(() {});
+              }
+            },
+            style: ElevatedButton.styleFrom(
+                backgroundColor: NeoGlassTheme.neonEmerald,
+                foregroundColor: Colors.white),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAddOrEditMatchDialog(TournamentBracketSlot? existing) {
+    final cfg = widget.tournament.structureConfig;
+    final roundNames = (cfg?.manualRoundNames.isNotEmpty == true)
+        ? List<String>.from(cfg!.manualRoundNames)
+        : ['Round 1', 'Semifinals', 'Final'];
+    int roundIdx = existing?.roundIndex ?? 0;
+    if (roundIdx >= roundNames.length) roundIdx = roundNames.length - 1;
+
+    final slotIdCtrl = TextEditingController(text: existing?.id ?? '');
+    String modeA = (existing?.teamAId != null && existing!.teamAId!.isNotEmpty)
+        ? 'team'
+        : 'ref';
+    String modeB = (existing?.teamBId != null && existing!.teamBId!.isNotEmpty)
+        ? 'team'
+        : 'ref';
+    String? teamAId = existing?.teamAId;
+    String? teamBId = existing?.teamBId;
+    final srcACtrl = TextEditingController(text: existing?.sourceA ?? '');
+    final srcBCtrl = TextEditingController(text: existing?.sourceB ?? '');
+    bool isFinal = existing?.isFinal ?? false;
+    bool isThirdPlace = existing?.isThirdPlace ?? false;
+    bool loserEliminated = existing?.loserEliminated ?? true;
+    bool winnerToFinal = existing?.winnerQualifiesToFinal ?? false;
+
     final tournTeams = widget.db.teams
         .where((t) => t.tournamentId == widget.tournament.id)
+        .toList();
+    final otherSlots = (cfg?.bracketSlots ?? [])
+        .where((s) => existing == null || s.id != existing.id)
         .toList();
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Text('Customize ${slot.roundName} (${slot.id})',
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+        builder: (ctx, setDlg) => AlertDialog(
+          title: Text(existing == null
+              ? 'Add Road to Final Match'
+              : 'Edit ${existing.id}'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextField(
-                  controller: srcACtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Slot A Label (e.g. Group A #1)',
+                if (existing == null) ...[
+                  DropdownButtonFormField<int>(
+                    value: roundIdx,
+                    decoration: const InputDecoration(labelText: 'Round'),
+                    items: roundNames
+                        .asMap()
+                        .entries
+                        .map((e) => DropdownMenuItem(
+                            value: e.key, child: Text(e.value)))
+                        .toList(),
+                    onChanged: (v) => setDlg(() => roundIdx = v ?? 0),
                   ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: slotIdCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Match ID / Name (optional)',
+                      hintText: 'e.g. SF1, M1, FINAL',
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                _participantSelector(
+                  title: 'Team / Participant 1',
+                  mode: modeA,
+                  teamId: teamAId,
+                  srcCtrl: srcACtrl,
+                  teams: tournTeams,
+                  otherSlots: otherSlots,
+                  onModeChanged: (m) => setDlg(() => modeA = m),
+                  onTeamChanged: (t) => setDlg(() => teamAId = t),
+                ),
+                const SizedBox(height: 10),
+                _participantSelector(
+                  title: 'Team / Participant 2',
+                  mode: modeB,
+                  teamId: teamBId,
+                  srcCtrl: srcBCtrl,
+                  teams: tournTeams,
+                  otherSlots: otherSlots,
+                  onModeChanged: (m) => setDlg(() => modeB = m),
+                  onTeamChanged: (t) => setDlg(() => teamBId = t),
                 ),
                 const SizedBox(height: 8),
-                DropdownButtonFormField<String?>(
-                  value: teamAId,
-                  decoration: const InputDecoration(labelText: 'Override Team A'),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                        value: null, child: Text('Use Placeholder')),
-                    ...tournTeams.map((t) => DropdownMenuItem<String?>(
-                        value: t.id, child: Text(t.name))),
-                  ],
-                  onChanged: (v) => setDialogState(() => teamAId = v),
+                CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Winner Qualifies to Final'),
+                  value: winnerToFinal,
+                  onChanged: (v) => setDlg(() => winnerToFinal = v ?? false),
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: srcBCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Slot B Label (e.g. Group B #2)',
-                  ),
+                CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Loser Eliminated'),
+                  value: loserEliminated,
+                  onChanged: (v) => setDlg(() => loserEliminated = v ?? true),
                 ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String?>(
-                  value: teamBId,
-                  decoration: const InputDecoration(labelText: 'Override Team B'),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                        value: null, child: Text('Use Placeholder')),
-                    ...tournTeams.map((t) => DropdownMenuItem<String?>(
-                        value: t.id, child: Text(t.name))),
-                  ],
-                  onChanged: (v) => setDialogState(() => teamBId = v),
+                CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Mark as Final Match'),
+                  value: isFinal,
+                  onChanged: (v) => setDlg(() => isFinal = v ?? false),
+                ),
+                CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Mark as 3rd-Place Match'),
+                  value: isThirdPlace,
+                  onChanged: (v) => setDlg(() => isThirdPlace = v ?? false),
                 ),
               ],
             ),
@@ -571,14 +855,39 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
             ),
             ElevatedButton(
               onPressed: () {
-                widget.db.customizeBracketSlotMatchup(
-                  tournamentId: widget.tournament.id,
-                  slotId: slot.id,
-                  sourceA: srcACtrl.text.trim(),
-                  sourceB: srcBCtrl.text.trim(),
-                  teamAId: teamAId ?? '',
-                  teamBId: teamBId ?? '',
-                );
+                final tA = modeA == 'team' ? (teamAId ?? '') : '';
+                final tB = modeB == 'team' ? (teamBId ?? '') : '';
+                final sA = modeA == 'ref' ? srcACtrl.text.trim() : null;
+                final sB = modeB == 'ref' ? srcBCtrl.text.trim() : null;
+                if (existing == null) {
+                  widget.db.addManualBracketMatch(
+                    tournamentId: widget.tournament.id,
+                    roundIndex: roundIdx,
+                    roundName: roundNames[roundIdx],
+                    slotId: slotIdCtrl.text.trim(),
+                    sourceA: sA,
+                    sourceB: sB,
+                    teamAId: tA,
+                    teamBId: tB,
+                    isFinal: isFinal,
+                    isThirdPlace: isThirdPlace,
+                    loserEliminated: loserEliminated,
+                    winnerQualifiesToFinal: winnerToFinal,
+                  );
+                } else {
+                  widget.db.updateManualBracketMatch(
+                    tournamentId: widget.tournament.id,
+                    slotId: existing.id,
+                    sourceA: sA,
+                    sourceB: sB,
+                    teamAId: tA,
+                    teamBId: tB,
+                    isFinal: isFinal,
+                    isThirdPlace: isThirdPlace,
+                    loserEliminated: loserEliminated,
+                    winnerQualifiesToFinal: winnerToFinal,
+                  );
+                }
                 Navigator.pop(ctx);
                 setState(() {});
               },
@@ -593,60 +902,81 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
       ),
     );
   }
-}
 
-class _BracketConnectorPainter extends CustomPainter {
-  final List<List<TournamentBracketSlot>> rounds;
-  final double cardWidth;
-  final double cardHeight;
-  final double colGap;
-  final double baseGap;
-  final double topOffset;
-
-  _BracketConnectorPainter({
-    required this.rounds,
-    required this.cardWidth,
-    required this.cardHeight,
-    required this.colGap,
-    required this.baseGap,
-    required this.topOffset,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = NeoGlassTheme.neonEmerald.withValues(alpha: 0.45)
-      ..strokeWidth = 1.6
-      ..style = PaintingStyle.stroke;
-
-    final unit = cardHeight + baseGap;
-    for (int r = 0; r < rounds.length - 1; r++) {
-      final colX = r * (cardWidth + colGap);
-      final rightEdgeX = colX + cardWidth;
-      final nextLeftEdgeX = (r + 1) * (cardWidth + colGap);
-      final midX = (rightEdgeX + nextLeftEdgeX) / 2;
-
-      final span = unit * (1 << r);
-      final nextSpan = unit * (1 << (r + 1));
-
-      for (int m = 0; m < rounds[r].length; m += 2) {
-        if (m + 1 >= rounds[r].length) break;
-        final y1 = topOffset + (m * span) + (span / 2);
-        final y2 = topOffset + ((m + 1) * span) + (span / 2);
-        final targetY = topOffset + ((m ~/ 2) * nextSpan) + (nextSpan / 2);
-
-        final path = Path()
-          ..moveTo(rightEdgeX, y1)
-          ..lineTo(midX, y1)
-          ..lineTo(midX, y2)
-          ..lineTo(rightEdgeX, y2)
-          ..moveTo(midX, (y1 + y2) / 2)
-          ..lineTo(nextLeftEdgeX, targetY);
-        canvas.drawPath(path, paint);
-      }
-    }
+  Widget _participantSelector({
+    required String title,
+    required String mode,
+    required String? teamId,
+    required TextEditingController srcCtrl,
+    required List<Team> teams,
+    required List<TournamentBracketSlot> otherSlots,
+    required ValueChanged<String> onModeChanged,
+    required ValueChanged<String?> onTeamChanged,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title,
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            ChoiceChip(
+              label: const Text('Fixed Team', style: TextStyle(fontSize: 10.5)),
+              selected: mode == 'team',
+              onSelected: (_) => onModeChanged('team'),
+            ),
+            const SizedBox(width: 6),
+            ChoiceChip(
+              label: const Text('Winner / Loser / Rank',
+                  style: TextStyle(fontSize: 10.5)),
+              selected: mode == 'ref',
+              onSelected: (_) => onModeChanged('ref'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        if (mode == 'team')
+          DropdownButtonFormField<String?>(
+            value: teams.any((t) => t.id == teamId) ? teamId : null,
+            hint: const Text('Select Team'),
+            items: teams
+                .map((t) =>
+                    DropdownMenuItem<String?>(value: t.id, child: Text(t.name)))
+                .toList(),
+            onChanged: onTeamChanged,
+          )
+        else ...[
+          TextField(
+            controller: srcCtrl,
+            decoration: const InputDecoration(
+              hintText: 'e.g. Winner of M1, Loser of SF1, Group A #1',
+            ),
+          ),
+          if (otherSlots.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                children: otherSlots.expand((s) {
+                  return [
+                    ActionChip(
+                      label: Text('Winner ${s.id}',
+                          style: const TextStyle(fontSize: 9.5)),
+                      onPressed: () => srcCtrl.text = 'Winner of ${s.id}',
+                    ),
+                    ActionChip(
+                      label: Text('Loser ${s.id}',
+                          style: const TextStyle(fontSize: 9.5)),
+                      onPressed: () => srcCtrl.text = 'Loser of ${s.id}',
+                    ),
+                  ];
+                }).toList(),
+              ),
+            ),
+        ],
+      ],
+    );
   }
-
-  @override
-  bool shouldRepaint(covariant _BracketConnectorPainter oldDelegate) => true;
 }

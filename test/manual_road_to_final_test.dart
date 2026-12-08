@@ -1,0 +1,336 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:cricket_app/models/models.dart';
+import 'package:cricket_app/services/mock_database.dart';
+
+List<Map<String, dynamic>> _buildTeams(int count) {
+  return List.generate(count, (i) {
+    final idx = i + 1;
+    return {
+      'name': 'Team $idx',
+      'shortName': 'T$idx',
+      'players': [
+        {
+          'name': 'Player ${idx}A',
+          'mobile': '90000000${idx.toString().padLeft(2, '0')}',
+          'role': 'batter'
+        },
+        {
+          'name': 'Player ${idx}B',
+          'mobile': '91000000${idx.toString().padLeft(2, '0')}',
+          'role': 'bowler'
+        },
+      ],
+    };
+  });
+}
+
+void main() {
+  group('Manual Tournament Structure & Road to Final Builder', () {
+    test('Custom tournament starts with 0 groups, 0 fixtures, 0 Road to Final slots', () {
+      final db = MockDatabase();
+      final structure = TournamentStructureConfig(
+        format: TournamentCompetitionFormat.custom,
+        totalTeams: 4,
+        numberOfGroups: 0,
+        groups: [],
+        bracketSlots: [],
+        bracketPublished: false,
+      );
+      final tourn = db.createTournament(
+        name: 'Manual Cup',
+        shortName: 'MC',
+        location: 'Kolkata',
+        overs: 10,
+        roomId: 'MC-2026',
+        passcode: '1234',
+        totalTeams: 4,
+        customTeamsWithPlayers: _buildTeams(4),
+        structureConfig: structure,
+      );
+
+      expect(tourn.structureConfig!.groups, isEmpty);
+      expect(tourn.structureConfig!.bracketSlots, isEmpty);
+      expect(tourn.structureConfig!.bracketPublished, isFalse);
+      expect(
+        db.matches.where((m) => m.tournamentId == tourn.id).toList(),
+        isEmpty,
+      );
+    });
+
+    test('Manual group creation and manual fixture scheduling sets groupId', () {
+      final db = MockDatabase();
+      final tourn = db.createTournament(
+        name: 'Manual League',
+        shortName: 'ML',
+        location: 'Ground',
+        overs: 10,
+        roomId: 'ML-2026',
+        passcode: '1234',
+        totalTeams: 4,
+        customTeamsWithPlayers: _buildTeams(4),
+        structureConfig: TournamentStructureConfig(
+          format: TournamentCompetitionFormat.custom,
+          totalTeams: 4,
+          numberOfGroups: 0,
+        ),
+      );
+
+      final teams = db.teams.where((t) => t.tournamentId == tourn.id).toList();
+      final grp = db.createManualGroup(
+        tournamentId: tourn.id,
+        name: 'Group Alpha',
+        maxTeams: 4,
+      );
+      expect(grp, isNotNull);
+
+      db.assignTeamToGroup(
+        tournamentId: tourn.id,
+        teamId: teams[0].id,
+        groupId: grp!.id,
+      );
+      db.assignTeamToGroup(
+        tournamentId: tourn.id,
+        teamId: teams[1].id,
+        groupId: grp.id,
+      );
+
+      final match = db.scheduleMatchForTournament(
+        tournamentId: tourn.id,
+        teamAId: teams[0].id,
+        teamBId: teams[1].id,
+        venue: 'Ground 1',
+        dateTime: DateTime(2026, 12, 10, 10, 0),
+        overs: 10,
+        stage: 'Group Alpha Match 1',
+        groupId: grp.id,
+      );
+
+      expect(match.groupId, grp.id);
+      expect(
+        db.matches.where((m) => m.tournamentId == tourn.id && m.groupId == grp.id).length,
+        1,
+      );
+    });
+
+    test('Manual Road to Final Format A (SF1, SF2, Final) resolves Winner references automatically', () {
+      final db = MockDatabase();
+      final tourn = db.createTournament(
+        name: 'Format A Cup',
+        shortName: 'FAC',
+        location: 'Eden',
+        overs: 10,
+        roomId: 'FAC-2026',
+        passcode: '1234',
+        totalTeams: 4,
+        customTeamsWithPlayers: _buildTeams(4),
+        structureConfig: TournamentStructureConfig(
+          format: TournamentCompetitionFormat.custom,
+          totalTeams: 4,
+          numberOfGroups: 0,
+        ),
+      );
+      final teams = db.teams.where((t) => t.tournamentId == tourn.id).toList();
+
+      db.addManualBracketRound(tourn.id, 'Semifinals');
+      db.addManualBracketRound(tourn.id, 'Final');
+
+      final sf1 = db.addManualBracketMatch(
+        tournamentId: tourn.id,
+        roundIndex: 0,
+        roundName: 'Semifinals',
+        slotId: 'SF1',
+        teamAId: teams[0].id,
+        teamBId: teams[1].id,
+        loserEliminated: true,
+      )!;
+      final sf2 = db.addManualBracketMatch(
+        tournamentId: tourn.id,
+        roundIndex: 0,
+        roundName: 'Semifinals',
+        slotId: 'SF2',
+        teamAId: teams[2].id,
+        teamBId: teams[3].id,
+        loserEliminated: true,
+      )!;
+      final fin = db.addManualBracketMatch(
+        tournamentId: tourn.id,
+        roundIndex: 1,
+        roundName: 'Final',
+        slotId: 'FINAL',
+        sourceA: 'Winner of SF1',
+        sourceB: 'Winner of SF2',
+        isFinal: true,
+      )!;
+
+      expect(db.validateRoadToFinalBracket(tourn.id), isEmpty);
+      expect(fin.teamAId, isNull);
+      expect(fin.teamBId, isNull);
+      expect(sf1.matchId, isNotNull);
+      expect(sf2.matchId, isNotNull);
+
+      // Complete SF1 (team 0 wins)
+      final m1 = db.matches.firstWhere((m) => m.id == sf1.matchId);
+      m1.status = MatchStatus.completed;
+      m1.winnerId = teams[0].id;
+      db.progressKnockoutBracketOnMatchComplete(m1);
+
+      expect(fin.teamAId, teams[0].id);
+      expect(fin.teamBId, isNull);
+      expect(sf1.loserId, teams[1].id);
+
+      // Complete SF2 (team 2 wins)
+      final m2 = db.matches.firstWhere((m) => m.id == sf2.matchId);
+      m2.status = MatchStatus.completed;
+      m2.winnerId = teams[2].id;
+      db.progressKnockoutBracketOnMatchComplete(m2);
+
+      expect(fin.teamAId, teams[0].id);
+      expect(fin.teamBId, teams[2].id);
+      expect(fin.matchId, isNotNull);
+    });
+
+    test('Manual Road to Final Format B (M1, M2, M3 Loser of M1 vs Winner of M2, Final) resolves Winner & Loser', () {
+      final db = MockDatabase();
+      final tourn = db.createTournament(
+        name: 'Format B Cup',
+        shortName: 'FBC',
+        location: 'Eden',
+        overs: 10,
+        roomId: 'FBC-2026',
+        passcode: '1234',
+        totalTeams: 4,
+        customTeamsWithPlayers: _buildTeams(4),
+        structureConfig: TournamentStructureConfig(
+          format: TournamentCompetitionFormat.custom,
+          totalTeams: 4,
+          numberOfGroups: 0,
+        ),
+      );
+      final teams = db.teams.where((t) => t.tournamentId == tourn.id).toList();
+
+      db.addManualBracketRound(tourn.id, 'Playoffs');
+      db.addManualBracketRound(tourn.id, 'Eliminator 2');
+      db.addManualBracketRound(tourn.id, 'Grand Final');
+
+      final m1Slot = db.addManualBracketMatch(
+        tournamentId: tourn.id,
+        roundIndex: 0,
+        roundName: 'Playoffs',
+        slotId: 'M1',
+        teamAId: teams[0].id,
+        teamBId: teams[1].id,
+        winnerQualifiesToFinal: true,
+        loserEliminated: false,
+      )!;
+      final m2Slot = db.addManualBracketMatch(
+        tournamentId: tourn.id,
+        roundIndex: 0,
+        roundName: 'Playoffs',
+        slotId: 'M2',
+        teamAId: teams[2].id,
+        teamBId: teams[3].id,
+        loserEliminated: true,
+      )!;
+      final m3Slot = db.addManualBracketMatch(
+        tournamentId: tourn.id,
+        roundIndex: 1,
+        roundName: 'Eliminator 2',
+        slotId: 'M3',
+        sourceA: 'Loser of M1',
+        sourceB: 'Winner of M2',
+        loserEliminated: true,
+      )!;
+      final finSlot = db.addManualBracketMatch(
+        tournamentId: tourn.id,
+        roundIndex: 2,
+        roundName: 'Grand Final',
+        slotId: 'FINAL',
+        sourceA: 'Winner of M1',
+        sourceB: 'Winner of M3',
+        isFinal: true,
+      )!;
+
+      expect(db.validateRoadToFinalBracket(tourn.id), isEmpty);
+
+      // Complete M1: Team 0 wins, Team 1 loses
+      final m1 = db.matches.firstWhere((m) => m.id == m1Slot.matchId);
+      m1.status = MatchStatus.completed;
+      m1.winnerId = teams[0].id;
+      db.progressKnockoutBracketOnMatchComplete(m1);
+
+      expect(finSlot.teamAId, teams[0].id);
+      expect(m3Slot.teamAId, teams[1].id);
+
+      // Complete M2: Team 2 wins, Team 3 eliminated
+      final m2 = db.matches.firstWhere((m) => m.id == m2Slot.matchId);
+      m2.status = MatchStatus.completed;
+      m2.winnerId = teams[2].id;
+      db.progressKnockoutBracketOnMatchComplete(m2);
+
+      expect(m3Slot.teamBId, teams[2].id);
+      expect(m3Slot.matchId, isNotNull);
+
+      // Complete M3: Team 1 wins -> enters Grand Final vs Team 0
+      final m3 = db.matches.firstWhere((m) => m.id == m3Slot.matchId);
+      m3.status = MatchStatus.completed;
+      m3.winnerId = teams[1].id;
+      db.progressKnockoutBracketOnMatchComplete(m3);
+
+      expect(finSlot.teamAId, teams[0].id);
+      expect(finSlot.teamBId, teams[1].id);
+      expect(finSlot.matchId, isNotNull);
+    });
+
+    test('Validation catches circular dependencies, self-dependencies, and duplicate teams', () {
+      final db = MockDatabase();
+      final tourn = db.createTournament(
+        name: 'Validation Cup',
+        shortName: 'VC',
+        location: 'Eden',
+        overs: 10,
+        roomId: 'VC-2026',
+        passcode: '1234',
+        totalTeams: 2,
+        customTeamsWithPlayers: _buildTeams(2),
+        structureConfig: TournamentStructureConfig(
+          format: TournamentCompetitionFormat.custom,
+          totalTeams: 2,
+          numberOfGroups: 0,
+        ),
+      );
+      final teams = db.teams.where((t) => t.tournamentId == tourn.id).toList();
+
+      db.addManualBracketMatch(
+        tournamentId: tourn.id,
+        roundIndex: 0,
+        roundName: 'Round 1',
+        slotId: 'A',
+        sourceA: 'Winner of B',
+        teamBId: teams[0].id,
+      );
+      db.addManualBracketMatch(
+        tournamentId: tourn.id,
+        roundIndex: 0,
+        roundName: 'Round 1',
+        slotId: 'B',
+        sourceA: 'Winner of A',
+        teamBId: teams[1].id,
+      );
+      db.addManualBracketMatch(
+        tournamentId: tourn.id,
+        roundIndex: 1,
+        roundName: 'Self & Dup',
+        slotId: 'C',
+        sourceA: 'Winner of C',
+        teamAId: teams[0].id,
+        teamBId: teams[0].id,
+      );
+
+      final errors = db.validateRoadToFinalBracket(tourn.id);
+      expect(errors.any((e) => e.toLowerCase().contains('circular')), isTrue);
+      expect(errors.any((e) => e.toLowerCase().contains('itself')), isTrue);
+      expect(errors.any((e) => e.toLowerCase().contains('same team')), isTrue);
+      expect(db.publishRoadToFinalBracket(tourn.id, true), isFalse);
+    });
+  });
+}

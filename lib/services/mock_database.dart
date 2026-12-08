@@ -5219,7 +5219,8 @@ class MockDatabase extends ChangeNotifier {
           cfg.groups[i % cfg.groups.length].teamIds.add(createdIds[i]);
         }
       }
-      if (cfg.bracketSlots.isEmpty) {
+      if (cfg.format != TournamentCompetitionFormat.custom &&
+          cfg.bracketSlots.isEmpty) {
         cfg.bracketSlots = TournamentBracketEngine.generateBracketSlots(
           config: cfg,
           directTeamIds: createdIds,
@@ -9043,6 +9044,7 @@ class MockDatabase extends ChangeNotifier {
     slot.winnerId = winnerId;
     final loserId =
         winnerId == slot.teamAId ? slot.teamBId : slot.teamAId;
+    slot.loserId = loserId;
 
     if (slot.nextSlotId != null) {
       _placeTeamInNextSlot(
@@ -9067,6 +9069,9 @@ class MockDatabase extends ChangeNotifier {
         slot.loserNextSlotId!,
       );
     }
+
+    // Resolve any manual Road to Final references ('Winner <id>', 'Loser <id>')
+    resolveManualBracketReferences(tourn.id);
   }
 
   void _placeTeamInNextSlot(
@@ -9525,6 +9530,314 @@ class MockDatabase extends ChangeNotifier {
     );
     progressKnockoutBracketOnMatchComplete(match);
     return true;
+  }
+
+  // ---------------------------------------------------------------------------
+  // MANUAL ROAD TO FINAL BUILDER (100% ORGANIZER-CONTROLLED)
+  // ---------------------------------------------------------------------------
+
+  bool addManualBracketRound(String tournamentId, String roundName) {
+    final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    if (tourn == null) return false;
+    tourn.structureConfig ??= TournamentStructureConfig(
+      format: TournamentCompetitionFormat.custom,
+      totalTeams: tourn.totalTeams,
+      numberOfGroups: 0,
+    );
+    final clean = roundName.trim();
+    if (clean.isEmpty) return false;
+    tourn.structureConfig!.manualRoundNames.add(clean);
+    notifyListeners();
+    persistState();
+    return true;
+  }
+
+  bool renameManualBracketRound(
+    String tournamentId,
+    int roundIndex,
+    String newName,
+  ) {
+    final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    final cfg = tourn?.structureConfig;
+    if (tourn == null || cfg == null) return false;
+    final clean = newName.trim();
+    if (clean.isEmpty) return false;
+    if (roundIndex >= 0 && roundIndex < cfg.manualRoundNames.length) {
+      cfg.manualRoundNames[roundIndex] = clean;
+    }
+    for (final s in cfg.bracketSlots.where((s) => s.roundIndex == roundIndex)) {
+      s.roundName = clean;
+    }
+    notifyListeners();
+    persistState();
+    return true;
+  }
+
+  TournamentBracketSlot? addManualBracketMatch({
+    required String tournamentId,
+    required int roundIndex,
+    required String roundName,
+    String? slotId,
+    String? sourceA,
+    String? sourceB,
+    String? teamAId,
+    String? teamBId,
+    bool isThirdPlace = false,
+    bool isFinal = false,
+    bool loserEliminated = true,
+    bool winnerQualifiesToFinal = false,
+  }) {
+    final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    if (tourn == null) return null;
+    tourn.structureConfig ??= TournamentStructureConfig(
+      format: TournamentCompetitionFormat.custom,
+      totalTeams: tourn.totalTeams,
+      numberOfGroups: 0,
+    );
+    final cfg = tourn.structureConfig!;
+
+    while (cfg.manualRoundNames.length <= roundIndex) {
+      cfg.manualRoundNames.add(
+        cfg.manualRoundNames.length == roundIndex
+            ? roundName
+            : 'Round ${cfg.manualRoundNames.length + 1}',
+      );
+    }
+    if (roundName.trim().isNotEmpty) {
+      cfg.manualRoundNames[roundIndex] = roundName.trim();
+    }
+
+    final existingInRound =
+        cfg.bracketSlots.where((s) => s.roundIndex == roundIndex).length;
+    final nextNum = cfg.bracketSlots.length + 1;
+    final id = (slotId != null && slotId.trim().isNotEmpty)
+        ? slotId.trim()
+        : (isFinal
+            ? 'FINAL'
+            : (isThirdPlace ? 'TP1' : 'M$nextNum'));
+
+    // Ensure unique slot ID
+    var uniqueId = id;
+    int suffix = 2;
+    while (cfg.bracketSlots.any((s) => s.id == uniqueId)) {
+      uniqueId = '$id-$suffix';
+      suffix++;
+    }
+
+    final slot = TournamentBracketSlot(
+      id: uniqueId,
+      roundName: cfg.manualRoundNames[roundIndex],
+      roundIndex: roundIndex,
+      matchIndex: existingInRound,
+      sourceA: sourceA,
+      sourceB: sourceB,
+      teamAId: (teamAId != null && teamAId.isNotEmpty) ? teamAId : null,
+      teamBId: (teamBId != null && teamBId.isNotEmpty) ? teamBId : null,
+      isThirdPlace: isThirdPlace,
+      isFinal: isFinal,
+      loserEliminated: loserEliminated,
+      winnerQualifiesToFinal: winnerQualifiesToFinal,
+    );
+
+    cfg.bracketSlots.add(slot);
+    resolveManualBracketReferences(tournamentId);
+    notifyListeners();
+    persistState();
+    return slot;
+  }
+
+  bool updateManualBracketMatch({
+    required String tournamentId,
+    required String slotId,
+    String? sourceA,
+    String? sourceB,
+    String? teamAId,
+    String? teamBId,
+    bool? isThirdPlace,
+    bool? isFinal,
+    bool? loserEliminated,
+    bool? winnerQualifiesToFinal,
+  }) {
+    final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    final cfg = tourn?.structureConfig;
+    if (tourn == null || cfg == null) return false;
+    final slot = cfg.bracketSlots.where((s) => s.id == slotId).firstOrNull;
+    if (slot == null) return false;
+    if (slot.winnerId != null && slot.winnerId!.isNotEmpty) return false;
+
+    if (sourceA != null) slot.sourceA = sourceA;
+    if (sourceB != null) slot.sourceB = sourceB;
+    if (teamAId != null) slot.teamAId = teamAId.isEmpty ? null : teamAId;
+    if (teamBId != null) slot.teamBId = teamBId.isEmpty ? null : teamBId;
+    if (isThirdPlace != null) slot.isThirdPlace = isThirdPlace;
+    if (isFinal != null) slot.isFinal = isFinal;
+    if (loserEliminated != null) slot.loserEliminated = loserEliminated;
+    if (winnerQualifiesToFinal != null) {
+      slot.winnerQualifiesToFinal = winnerQualifiesToFinal;
+    }
+
+    resolveManualBracketReferences(tournamentId);
+    notifyListeners();
+    persistState();
+    return true;
+  }
+
+  bool deleteManualBracketMatch(String tournamentId, String slotId) {
+    final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    final cfg = tourn?.structureConfig;
+    if (tourn == null || cfg == null) return false;
+    final slot = cfg.bracketSlots.where((s) => s.id == slotId).firstOrNull;
+    if (slot == null) return false;
+    if (slot.winnerId != null && slot.winnerId!.isNotEmpty) return false;
+
+    if (slot.matchId != null) {
+      final m = matches.where((m) => m.id == slot.matchId).firstOrNull;
+      if (m != null && m.status == MatchStatus.scheduled) {
+        deleteTournamentMatch(m.id);
+      }
+    }
+    cfg.bracketSlots.removeWhere((s) => s.id == slotId);
+    notifyListeners();
+    persistState();
+    return true;
+  }
+
+  bool publishRoadToFinalBracket(String tournamentId, bool publish) {
+    final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    final cfg = tourn?.structureConfig;
+    if (tourn == null || cfg == null) return false;
+    if (publish && validateRoadToFinalBracket(tournamentId).isNotEmpty) {
+      return false;
+    }
+    cfg.bracketPublished = publish;
+    notifyListeners();
+    persistState();
+    return true;
+  }
+
+  List<String> validateRoadToFinalBracket(String tournamentId) {
+    final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    final cfg = tourn?.structureConfig;
+    if (tourn == null || cfg == null) return [];
+    final errors = <String>[];
+    final slotMap = {for (final s in cfg.bracketSlots) s.id: s};
+
+    for (final s in cfg.bracketSlots) {
+      if (s.teamAId != null &&
+          s.teamBId != null &&
+          s.teamAId == s.teamBId) {
+        errors.add('${s.id}: Same team cannot play against itself.');
+      }
+      if ((s.teamAId == null && (s.sourceA == null || s.sourceA!.isEmpty)) ||
+          (s.teamBId == null && (s.sourceB == null || s.sourceB!.isEmpty))) {
+        errors.add('${s.id}: Missing participant A or B.');
+      }
+      for (final src in [s.sourceA, s.sourceB]) {
+        if (src == null) continue;
+        final refId = _extractSlotRefId(src);
+        if (refId == s.id) {
+          errors.add('${s.id}: Cannot depend on itself.');
+        } else if (refId != null && !slotMap.containsKey(refId)) {
+          errors.add('${s.id}: References unknown match "$refId".');
+        }
+      }
+    }
+
+    // Cycle detection
+    final state = <String, int>{};
+    bool hasCycle(String id) {
+      final cur = state[id] ?? 0;
+      if (cur == 1) return true;
+      if (cur == 2) return false;
+      state[id] = 1;
+      final slot = slotMap[id];
+      if (slot != null) {
+        for (final src in [slot.sourceA, slot.sourceB]) {
+          if (src == null) continue;
+          final refId = _extractSlotRefId(src);
+          if (refId != null && slotMap.containsKey(refId)) {
+            if (hasCycle(refId)) return true;
+          }
+        }
+      }
+      state[id] = 2;
+      return false;
+    }
+
+    for (final s in cfg.bracketSlots) {
+      if (hasCycle(s.id)) {
+        errors.add('Circular dependency detected in Road to Final (${s.id}).');
+        break;
+      }
+    }
+    return errors;
+  }
+
+  String? _extractSlotRefId(String label) {
+    final trimmed = label.trim();
+    if (trimmed.startsWith('Winner of ')) {
+      return trimmed.substring('Winner of '.length).trim();
+    }
+    if (trimmed.startsWith('Winner ')) {
+      return trimmed.substring('Winner '.length).trim();
+    }
+    if (trimmed.startsWith('Loser of ')) {
+      return trimmed.substring('Loser of '.length).trim();
+    }
+    if (trimmed.startsWith('Loser ')) {
+      return trimmed.substring('Loser '.length).trim();
+    }
+    return null;
+  }
+
+  void resolveManualBracketReferences(String tournamentId) {
+    final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    final cfg = tourn?.structureConfig;
+    if (tourn == null || cfg == null) return;
+    final slotMap = {for (final s in cfg.bracketSlots) s.id: s};
+    final seeds = cfg.qualifiedSeeds;
+
+    final ordered = List<TournamentBracketSlot>.from(cfg.bracketSlots)
+      ..sort((a, b) => a.roundIndex.compareTo(b.roundIndex));
+
+    String? resolveSource(String? src) {
+      if (src == null || src.trim().isEmpty) return null;
+      final trimmed = src.trim();
+      if (seeds.containsKey(trimmed)) return seeds[trimmed];
+      if (trimmed.startsWith('Winner of ')) {
+        final ref = trimmed.substring('Winner of '.length).trim();
+        return slotMap[ref]?.winnerId;
+      }
+      if (trimmed.startsWith('Winner ')) {
+        final ref = trimmed.substring('Winner '.length).trim();
+        return slotMap[ref]?.winnerId;
+      }
+      if (trimmed.startsWith('Loser of ')) {
+        final ref = trimmed.substring('Loser of '.length).trim();
+        return slotMap[ref]?.loserId;
+      }
+      if (trimmed.startsWith('Loser ')) {
+        final ref = trimmed.substring('Loser '.length).trim();
+        return slotMap[ref]?.loserId;
+      }
+      return null;
+    }
+
+    for (final s in ordered) {
+      if (s.teamAId == null || s.teamAId!.isEmpty) {
+        final resolvedA = resolveSource(s.sourceA);
+        if (resolvedA != null && resolvedA.isNotEmpty) {
+          s.teamAId = resolvedA;
+        }
+      }
+      if (s.teamBId == null || s.teamBId!.isEmpty) {
+        final resolvedB = resolveSource(s.sourceB);
+        if (resolvedB != null && resolvedB.isNotEmpty) {
+          s.teamBId = resolvedB;
+        }
+      }
+      _ensureMatchScheduledForSlot(tourn, cfg.bracketSlots, s.id);
+    }
   }
 }
 

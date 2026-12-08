@@ -42,8 +42,8 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
   bool autoCreateAuction = false;
   String _logoUrl = '';
 
-  // Tournament Format & Knockout Structure State
-  TournamentCompetitionFormat _competitionFormat = TournamentCompetitionFormat.groupStageKnockout;
+  // Tournament Format & Knockout Structure State (Manual by default)
+  TournamentCompetitionFormat _competitionFormat = TournamentCompetitionFormat.custom;
   int _numberOfGroups = 2;
   int _qualifyingPerGroup = 2;
   GroupRoundRobinType _roundRobinType = GroupRoundRobinType.single;
@@ -2123,24 +2123,42 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
       return;
     }
 
-    final structureConfig = TournamentBracketEngine.createDefaultStructure(
-      format: _competitionFormat,
-      totalTeams: customTeams.length,
-      numberOfGroups: _numberOfGroups,
-      teamsPerGroup: _numberOfGroups > 0
-          ? (customTeams.length / _numberOfGroups).ceil()
-          : customTeams.length,
-      qualifyingPerGroup: _qualifyingPerGroup,
-      roundRobinType: _roundRobinType,
-      includeThirdPlaceMatch: _includeThirdPlaceMatch,
-      fixturesPublished: true,
-      rules: TournamentQualificationRule(
-        winPoints: _winPoints,
-        tiePoints: _tiePoints,
-        noResultPoints: _noResultPoints,
-        useHeadToHeadTieBreaker: _useHeadToHead,
-      ),
-    );
+    final structureConfig = _competitionFormat == TournamentCompetitionFormat.custom
+        ? TournamentStructureConfig(
+            format: TournamentCompetitionFormat.custom,
+            totalTeams: customTeams.length,
+            numberOfGroups: 0,
+            teamsPerGroup: customTeams.length,
+            qualifyingPerGroup: _qualifyingPerGroup,
+            roundRobinType: _roundRobinType,
+            includeThirdPlaceMatch: _includeThirdPlaceMatch,
+            fixturesPublished: true,
+            bracketPublished: false,
+            rules: TournamentQualificationRule(
+              winPoints: _winPoints,
+              tiePoints: _tiePoints,
+              noResultPoints: _noResultPoints,
+              useHeadToHeadTieBreaker: _useHeadToHead,
+            ),
+          )
+        : TournamentBracketEngine.createDefaultStructure(
+            format: _competitionFormat,
+            totalTeams: customTeams.length,
+            numberOfGroups: _numberOfGroups,
+            teamsPerGroup: _numberOfGroups > 0
+                ? (customTeams.length / _numberOfGroups).ceil()
+                : customTeams.length,
+            qualifyingPerGroup: _qualifyingPerGroup,
+            roundRobinType: _roundRobinType,
+            includeThirdPlaceMatch: _includeThirdPlaceMatch,
+            fixturesPublished: true,
+            rules: TournamentQualificationRule(
+              winPoints: _winPoints,
+              tiePoints: _tiePoints,
+              noResultPoints: _noResultPoints,
+              useHeadToHeadTieBreaker: _useHeadToHead,
+            ),
+          );
 
     final created = widget.db.createTournament(
       name: nameController.text.trim(),

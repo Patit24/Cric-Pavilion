@@ -546,21 +546,25 @@ class TournamentQualificationRule {
 
 class TournamentBracketSlot {
   final String id;
-  final String roundName;
-  final int roundIndex;
-  final int matchIndex;
+  String roundName;
+  int roundIndex;
+  int matchIndex;
   String? sourceA;
   String? sourceB;
   String? teamAId;
   String? teamBId;
   String? matchId;
   String? winnerId;
+  String? loserId;
   String? nextSlotId;
   String? nextSlotSide; // 'A' or 'B'
   String? loserNextSlotId;
   String? loserNextSlotSide; // 'A' or 'B'
   bool isBye;
   bool isThirdPlace;
+  bool isFinal;
+  bool winnerQualifiesToFinal;
+  bool loserEliminated;
 
   TournamentBracketSlot({
     required this.id,
@@ -573,12 +577,16 @@ class TournamentBracketSlot {
     this.teamBId,
     this.matchId,
     this.winnerId,
+    this.loserId,
     this.nextSlotId,
     this.nextSlotSide,
     this.loserNextSlotId,
     this.loserNextSlotSide,
     this.isBye = false,
     this.isThirdPlace = false,
+    this.isFinal = false,
+    this.winnerQualifiesToFinal = false,
+    this.loserEliminated = true,
   });
 
   Map<String, dynamic> toMap() => {
@@ -592,12 +600,16 @@ class TournamentBracketSlot {
         'teamBId': teamBId,
         'matchId': matchId,
         'winnerId': winnerId,
+        'loserId': loserId,
         'nextSlotId': nextSlotId,
         'nextSlotSide': nextSlotSide,
         'loserNextSlotId': loserNextSlotId,
         'loserNextSlotSide': loserNextSlotSide,
         'isBye': isBye,
         'isThirdPlace': isThirdPlace,
+        'isFinal': isFinal,
+        'winnerQualifiesToFinal': winnerQualifiesToFinal,
+        'loserEliminated': loserEliminated,
       };
 
   factory TournamentBracketSlot.fromMap(Map<String, dynamic> m) =>
@@ -612,12 +624,16 @@ class TournamentBracketSlot {
         teamBId: m['teamBId'] as String?,
         matchId: m['matchId'] as String?,
         winnerId: m['winnerId'] as String?,
+        loserId: m['loserId'] as String?,
         nextSlotId: m['nextSlotId'] as String?,
         nextSlotSide: m['nextSlotSide'] as String?,
         loserNextSlotId: m['loserNextSlotId'] as String?,
         loserNextSlotSide: m['loserNextSlotSide'] as String?,
         isBye: m['isBye'] as bool? ?? false,
         isThirdPlace: m['isThirdPlace'] as bool? ?? false,
+        isFinal: m['isFinal'] as bool? ?? false,
+        winnerQualifiesToFinal: m['winnerQualifiesToFinal'] as bool? ?? false,
+        loserEliminated: m['loserEliminated'] as bool? ?? true,
       );
 }
 
@@ -630,11 +646,13 @@ class TournamentStructureConfig {
   GroupRoundRobinType roundRobinType;
   bool includeThirdPlaceMatch;
   bool fixturesPublished;
+  bool bracketPublished;
   bool qualificationConfirmed;
   bool tournamentLocked;
   TournamentQualificationRule rules;
   List<TournamentGroupConfig> groups;
   List<TournamentBracketSlot> bracketSlots;
+  List<String> manualRoundNames;
   Map<String, String> qualifiedSeeds;
 
   TournamentStructureConfig({
@@ -646,15 +664,18 @@ class TournamentStructureConfig {
     this.roundRobinType = GroupRoundRobinType.single,
     this.includeThirdPlaceMatch = false,
     this.fixturesPublished = true,
+    this.bracketPublished = true,
     this.qualificationConfirmed = false,
     this.tournamentLocked = false,
     TournamentQualificationRule? rules,
     List<TournamentGroupConfig>? groups,
     List<TournamentBracketSlot>? bracketSlots,
+    List<String>? manualRoundNames,
     Map<String, String>? qualifiedSeeds,
   })  : rules = rules ?? TournamentQualificationRule(),
         groups = groups ?? [],
         bracketSlots = bracketSlots ?? [],
+        manualRoundNames = manualRoundNames ?? [],
         qualifiedSeeds = qualifiedSeeds ?? {};
 
   int get totalQualifiedTeams => numberOfGroups * qualifyingPerGroup;
@@ -668,11 +689,13 @@ class TournamentStructureConfig {
         'roundRobinType': roundRobinType.name,
         'includeThirdPlaceMatch': includeThirdPlaceMatch,
         'fixturesPublished': fixturesPublished,
+        'bracketPublished': bracketPublished,
         'qualificationConfirmed': qualificationConfirmed,
         'tournamentLocked': tournamentLocked,
         'rules': rules.toMap(),
         'groups': groups.map((g) => g.toMap()).toList(),
         'bracketSlots': bracketSlots.map((s) => s.toMap()).toList(),
+        'manualRoundNames': manualRoundNames,
         'qualifiedSeeds': qualifiedSeeds,
       };
 
@@ -695,6 +718,7 @@ class TournamentStructureConfig {
       roundRobinType: rr,
       includeThirdPlaceMatch: m['includeThirdPlaceMatch'] as bool? ?? false,
       fixturesPublished: m['fixturesPublished'] as bool? ?? true,
+      bracketPublished: m['bracketPublished'] as bool? ?? true,
       qualificationConfirmed: m['qualificationConfirmed'] as bool? ?? false,
       tournamentLocked: m['tournamentLocked'] as bool? ?? false,
       rules: m['rules'] is Map<String, dynamic>
@@ -709,6 +733,10 @@ class TournamentStructureConfig {
       bracketSlots: (m['bracketSlots'] as List<dynamic>?)
               ?.whereType<Map<String, dynamic>>()
               .map(TournamentBracketSlot.fromMap)
+              .toList() ??
+          [],
+      manualRoundNames: (m['manualRoundNames'] as List<dynamic>?)
+              ?.map((e) => e.toString())
               .toList() ??
           [],
       qualifiedSeeds: rawSeeds?.map(

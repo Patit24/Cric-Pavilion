@@ -1802,7 +1802,6 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
       );
     }
 
-    final allGroupMatchesDone = db.areGroupMatchesCompleted(tourn.id);
     final validationErr = db.validateGroupAssignments(tourn.id);
     final assignedTeamIds = cfg.groups.expand((g) => g.teamIds).toSet();
     final unassignedTeams =
@@ -1830,7 +1829,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                   const SizedBox(width: 8),
                   const Expanded(
                     child: Text(
-                      'EASY 3-STEP TOURNAMENT SETUP',
+                      'MANUAL GROUP & FIXTURE MANAGER',
                       style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
@@ -1862,83 +1861,47 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
               ),
               if (canScore) ...[
                 const SizedBox(height: 12),
-                // STEP 1: GROUPS & TEAMS
+                // STEP 1: MANUAL GROUPS & TEAMS
                 _buildGuidedStepRow(
                   stepNumber: '1',
-                  title: 'Groups & Teams (${assignedTeamIds.length}/${tournTeams.length} Assigned)',
-                  subtitle: unassignedTeams.isEmpty
-                      ? '${cfg.groups.length} group(s) ready'
-                      : '${unassignedTeams.length} team(s) not in a group yet — tap Auto-Split or + Add Team',
-                  isDone: tournTeams.length >= 2 && validationErr == null,
+                  title: 'Manual Groups & Teams (${assignedTeamIds.length}/${tournTeams.length} Assigned)',
+                  subtitle: cfg.groups.isEmpty
+                      ? 'Create groups manually and add teams to each group'
+                      : (unassignedTeams.isEmpty
+                          ? '${cfg.groups.length} group(s) configured'
+                          : '${unassignedTeams.length} team(s) unassigned — add them to any group below'),
+                  isDone: cfg.groups.isNotEmpty && validationErr == null,
                   actions: [
-                    OutlinedButton.icon(
+                    ElevatedButton.icon(
                       onPressed: cfg.tournamentLocked
                           ? null
                           : () => _showCreateOrEditGroupDialog(context, db, tourn, null),
                       icon: const Icon(Icons.add, size: 15),
-                      label: const Text('New Group', style: TextStyle(fontSize: 11.5)),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: cfg.tournamentLocked || tournTeams.length < 2
-                          ? null
-                          : () {
-                              db.autoAssignTeamsToGroups(tourn.id);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  backgroundColor: NeoGlassTheme.neonEmerald,
-                                  content: Text('All teams automatically split into groups!'),
-                                ),
-                              );
-                            },
-                      icon: const Icon(Icons.shuffle, size: 15),
-                      label: const Text('Auto-Split Teams', style: TextStyle(fontSize: 11.5)),
-                    ),
-                  ],
-                ),
-                const Divider(height: 18),
-                // STEP 2: MATCH FIXTURES
-                _buildGuidedStepRow(
-                  stepNumber: '2',
-                  title: 'Match Fixtures (${groupMatches.length} Scheduled)',
-                  subtitle: groupMatches.isEmpty
-                      ? 'Tap below to create all group matches automatically'
-                      : '$completedGroupMatches/${groupMatches.length} matches completed',
-                  isDone: groupMatches.isNotEmpty,
-                  actions: [
-                    ElevatedButton.icon(
-                      onPressed: tournTeams.length < 2
-                          ? null
-                          : () {
-                              final created = db.generateGroupFixtures(
-                                tournamentId: tourn.id,
-                                autoAssignIfNeeded: true,
-                              );
-                              if (created.isEmpty) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    backgroundColor: Colors.redAccent,
-                                    content: Text(db.validateGroupAssignments(tourn.id) ??
-                                        'Add at least 2 teams to generate fixtures.'),
-                                  ),
-                                );
-                                return;
-                              }
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  backgroundColor: NeoGlassTheme.neonEmerald,
-                                  content: Text(
-                                      'Created ${created.length} match fixture(s)! Opening Matches...'),
-                                ),
-                              );
-                              _tabController.animateTo(0);
-                            },
-                      icon: const Icon(Icons.calendar_month, size: 15),
-                      label: const Text('Generate All Fixtures',
-                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                      label: const Text('Create Group', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: NeoGlassTheme.neonEmerald,
                         foregroundColor: Colors.white,
                       ),
+                    ),
+                  ],
+                ),
+                const Divider(height: 18),
+                // STEP 2: MANUAL GROUP FIXTURES
+                _buildGuidedStepRow(
+                  stepNumber: '2',
+                  title: 'Manual Fixtures (${groupMatches.length} Scheduled)',
+                  subtitle: groupMatches.isEmpty
+                      ? 'Use "+ Add Fixture" inside any group below to schedule matches manually'
+                      : '$completedGroupMatches/${groupMatches.length} group matches completed',
+                  isDone: groupMatches.isNotEmpty,
+                  actions: [
+                    OutlinedButton.icon(
+                      onPressed: tournTeams.length < 2
+                          ? null
+                          : () => _showScheduleMatchDialog(context, db, tourn),
+                      icon: const Icon(Icons.calendar_month, size: 15),
+                      label: const Text('Schedule Match',
+                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
                     ),
                     OutlinedButton.icon(
                       onPressed: () {
@@ -1949,49 +1912,28 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                         size: 15,
                       ),
                       label: Text(
-                        cfg.fixturesPublished ? 'Hide from Public' : 'Publish',
+                        cfg.fixturesPublished ? 'Hide from Public' : 'Publish Fixtures',
                         style: const TextStyle(fontSize: 11.5),
                       ),
                     ),
                   ],
                 ),
                 const Divider(height: 18),
-                // STEP 3: ROAD TO FINAL
+                // STEP 3: MANUAL ROAD TO FINAL BUILDER
                 _buildGuidedStepRow(
                   stepNumber: '3',
-                  title: 'Road to Final (Knockouts)',
-                  subtitle: cfg.qualificationConfirmed
-                      ? 'Qualifiers locked & knockout matches scheduled!'
-                      : (allGroupMatchesDone
-                          ? 'All group matches finished! Tap to start knockouts.'
-                          : 'Finish group matches to unlock Road to Final.'),
-                  isDone: cfg.qualificationConfirmed,
+                  title: 'Road to Final Builder (${cfg.bracketSlots.length} Knockout Slots)',
+                  subtitle: cfg.bracketPublished
+                      ? 'Bracket published! Results auto-resolve downstream matches.'
+                      : 'Build rounds, Winner/Loser paths, and Final manually.',
+                  isDone: cfg.bracketPublished && cfg.bracketSlots.isNotEmpty,
                   actions: [
                     ElevatedButton.icon(
-                      onPressed: allGroupMatchesDone && !cfg.qualificationConfirmed
-                          ? () {
-                              final ok = db.confirmQualificationAndGenerateBracket(tourn.id);
-                              if (ok) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    backgroundColor: NeoGlassTheme.neonEmerald,
-                                    content: Text('Qualifiers locked & Road to Final started!'),
-                                  ),
-                                );
-                                _tabController.animateTo(3);
-                              }
-                            }
-                          : (cfg.qualificationConfirmed
-                              ? () => _tabController.animateTo(3)
-                              : null),
+                      onPressed: () => _tabController.animateTo(3),
                       icon: const Icon(Icons.emoji_events_outlined, size: 15),
-                      label: Text(
-                        cfg.qualificationConfirmed
-                            ? 'Open Road to Final'
-                            : (allGroupMatchesDone
-                                ? 'Start Road to Final'
-                                : 'Waiting for Group Matches'),
-                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                      label: const Text(
+                        'Open Road to Final Builder',
+                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF0284C7),
@@ -2183,6 +2125,102 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                           : null,
                     );
                   }),
+                const Divider(height: 18),
+                Row(
+                  children: [
+                    const Text(
+                      'GROUP FIXTURES',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.5,
+                        color: GlassTokens.inkSecondary,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (canScore)
+                      TextButton.icon(
+                        onPressed: group.teamIds.length < 2 && tournTeams.length < 2
+                            ? null
+                            : () => _showScheduleMatchDialog(
+                                  context,
+                                  db,
+                                  tourn,
+                                  group: group,
+                                ),
+                        icon: const Icon(Icons.add_circle_outline, size: 15),
+                        label: const Text('Add Fixture', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                        style: TextButton.styleFrom(
+                          foregroundColor: NeoGlassTheme.neonEmerald,
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        ),
+                      ),
+                  ],
+                ),
+                Builder(
+                  builder: (_) {
+                    final thisGroupMatches = groupMatches
+                        .where((m) => m.groupId == group.id)
+                        .toList();
+                    if (thisGroupMatches.isEmpty) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 6),
+                        child: Text(
+                          'No fixtures scheduled in this group yet.',
+                          style: TextStyle(fontSize: 11.5, color: GlassTokens.inkSecondary),
+                        ),
+                      );
+                    }
+                    return Column(
+                      children: thisGroupMatches.map((m) {
+                        final tA = tournTeams.where((t) => t.id == m.teamAId).firstOrNull;
+                        final tB = tournTeams.where((t) => t.id == m.teamBId).firstOrNull;
+                        final isDone = m.status == MatchStatus.completed;
+                        return ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(
+                            isDone ? Icons.check_circle : Icons.sports_cricket,
+                            size: 18,
+                            color: isDone ? NeoGlassTheme.neonEmerald : const Color(0xFF0284C7),
+                          ),
+                          title: Text(
+                            '${tA?.name ?? 'TBD'} vs ${tB?.name ?? 'TBD'}',
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: Text(
+                            '${m.stage.isNotEmpty ? m.stage : group.name} • ${DateFormat('dd MMM, h:mm a').format(m.dateTime)} • ${m.status.name.toUpperCase()}',
+                            style: const TextStyle(fontSize: 10.5, color: GlassTokens.inkSecondary),
+                          ),
+                          trailing: canScore
+                              ? Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      tooltip: 'Edit Fixture',
+                                      icon: const Icon(Icons.edit_outlined, size: 16),
+                                      onPressed: () => _showScheduleMatchDialog(
+                                        context,
+                                        db,
+                                        tourn,
+                                        existingMatch: m,
+                                        group: group,
+                                      ),
+                                    ),
+                                    if (!isDone)
+                                      IconButton(
+                                        tooltip: 'Delete Fixture',
+                                        icon: const Icon(Icons.delete_outline, size: 16, color: Colors.redAccent),
+                                        onPressed: () => db.deleteTournamentMatch(m.id),
+                                      ),
+                                  ],
+                                )
+                              : null,
+                        );
+                      }).toList(),
+                    );
+                  },
+                ),
                 if (group.qualificationFormat !=
                     GroupQualificationFormat.traditionalPoints) ...[
                   const Divider(height: 20),
@@ -4075,6 +4113,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     MockDatabase db,
     Tournament tourn, {
     MatchModel? existingMatch,
+    TournamentGroupConfig? group,
   }) {
     final tournTeams = db.teams.where((t) => t.tournamentId == tourn.id).toList();
     if (tournTeams.length < 2) {
@@ -4087,14 +4126,21 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
       return;
     }
 
+    final groupTeamIds = group?.teamIds ?? const <String>[];
+    final preferredTeams = groupTeamIds.length >= 2
+        ? tournTeams.where((t) => groupTeamIds.contains(t.id)).toList()
+        : tournTeams;
+    final defaultPool = preferredTeams.length >= 2 ? preferredTeams : tournTeams;
+
     String teamAId = existingMatch != null && tournTeams.any((t) => t.id == existingMatch.teamAId)
         ? existingMatch.teamAId
-        : tournTeams[0].id;
+        : defaultPool[0].id;
     String teamBId = existingMatch != null && tournTeams.any((t) => t.id == existingMatch.teamBId)
         ? existingMatch.teamBId
-        : tournTeams[1].id;
+        : defaultPool[1].id;
     final stageController = TextEditingController(
-      text: existingMatch?.stage ?? '${tourn.shortName} League Match',
+      text: existingMatch?.stage ??
+          (group != null ? '${group.name} Match' : '${tourn.shortName} League Match'),
     );
     final venueController = TextEditingController(
       text: existingMatch?.venue ?? tourn.location,
@@ -4315,6 +4361,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                       dateTime: scheduledDateTime,
                       overs: finalOvers,
                       stage: stageController.text,
+                      groupId: group?.id ?? existingMatch?.groupId ?? '',
                     );
 
                     Navigator.pop(ctx);
