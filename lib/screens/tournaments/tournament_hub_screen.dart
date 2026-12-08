@@ -911,12 +911,21 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
         .firstOrNull;
     if (refMatch == null) return trimmed;
     final prefix = isWin ? 'Winner' : 'Loser';
+    final scopeMatches = db.matches
+        .where((m) =>
+            m.tournamentId == refMatch.tournamentId &&
+            (refMatch.groupId.isNotEmpty
+                ? m.groupId == refMatch.groupId
+                : m.bracketSlotId.isEmpty))
+        .toList();
+    final idx = scopeMatches.indexWhere((m) => m.id == refMatch.id);
+    final matchLabel = idx >= 0 ? 'Match ${idx + 1}' : refMatch.stage;
     final tA = db.getTeam(refMatch.teamAId)?.shortName;
     final tB = db.getTeam(refMatch.teamBId)?.shortName;
     if (tA != null && tB != null) {
-      return '$prefix of ${refMatch.stage} ($tA vs $tB)';
+      return '$prefix of $matchLabel ($tA vs $tB)';
     }
-    return '$prefix of ${refMatch.stage}';
+    return '$prefix of $matchLabel';
   }
 
   Widget _buildMatchCard(BuildContext context, MockDatabase db, MatchModel m, bool canScore) {
@@ -4232,12 +4241,22 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
         : tournTeams;
     final defaultPool = preferredTeams.length >= 2 ? preferredTeams : tournTeams;
 
-    final existingPoolMatches = db.matches
-        .where((m) =>
-            m.tournamentId == tourn.id &&
-            m.id != existingMatch?.id &&
-            (group == null || m.groupId == group.id || m.groupId.isEmpty))
-        .toList();
+    final thisGroupOnly = group != null
+        ? db.matches
+            .where((m) =>
+                m.tournamentId == tourn.id &&
+                m.id != existingMatch?.id &&
+                m.groupId == group.id)
+            .toList()
+        : <MatchModel>[];
+    final existingPoolMatches = thisGroupOnly.isNotEmpty
+        ? thisGroupOnly
+        : db.matches
+            .where((m) =>
+                m.tournamentId == tourn.id &&
+                m.id != existingMatch?.id &&
+                (group == null || m.groupId == group.id || m.groupId.isEmpty))
+            .toList();
 
     final int nextNum = (group != null
             ? db.matches
