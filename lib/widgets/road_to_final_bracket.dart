@@ -214,6 +214,12 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
                 ),
               ),
               OutlinedButton.icon(
+                onPressed: _showDrawTemplatePicker,
+                icon: const Icon(Icons.account_tree_outlined, size: 15),
+                label: const Text('Draw Formats',
+                    style: TextStyle(fontSize: 11.5)),
+              ),
+              OutlinedButton.icon(
                 onPressed: () {
                   widget.db.publishRoadToFinalBracket(
                     widget.tournament.id,
@@ -290,43 +296,59 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
               child: SizedBox(
                 width: rounds.length * (cardWidth + colGap) + 20,
                 height: totalHeight,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Stack(
                   children: [
-                    for (int r = 0; r < rounds.length; r++)
-                      SizedBox(
-                        width: cardWidth + colGap,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(
-                              height: 28,
-                              child: Text(
-                                rounds[r].isNotEmpty
-                                    ? rounds[r].first.roundName.toUpperCase()
-                                    : '',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.6,
-                                  color: NeoGlassTheme.neonEmerald,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            for (final slot in rounds[r])
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                    bottom: baseGap, right: colGap),
-                                child: SizedBox(
-                                  width: cardWidth,
-                                  height: cardHeight,
-                                  child: _buildSlotCard(slot),
-                                ),
-                              ),
-                          ],
+                    Positioned.fill(
+                      child: CustomPaint(
+                        painter: _BracketConnectorPainter(
+                          rounds: rounds,
+                          cardWidth: cardWidth,
+                          cardHeight: cardHeight,
+                          colGap: colGap,
+                          baseGap: baseGap,
+                          headerOffset: 36,
                         ),
                       ),
+                    ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (int r = 0; r < rounds.length; r++)
+                          SizedBox(
+                            width: cardWidth + colGap,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SizedBox(
+                                  height: 28,
+                                  child: Text(
+                                    rounds[r].isNotEmpty
+                                        ? rounds[r].first.roundName.toUpperCase()
+                                        : '',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.6,
+                                      color: NeoGlassTheme.neonEmerald,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                for (final slot in rounds[r])
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                        bottom: baseGap, right: colGap),
+                                    child: SizedBox(
+                                      width: cardWidth,
+                                      height: cardHeight,
+                                      child: _buildSlotCard(slot),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -979,4 +1001,242 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
       ],
     );
   }
+
+  void _showDrawTemplatePicker() {
+    final cfg = widget.tournament.structureConfig;
+    final groups = cfg?.groups ?? [];
+    final g1 = groups.isNotEmpty ? groups[0].name : 'Group A';
+    final g2 = groups.length >= 2 ? groups[1].name : 'Group B';
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: GlassTokens.bgLightBlue,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text(
+          'Load Road to Final Format',
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Optional starter draws. You can edit any match, round, or rule after loading.',
+              style: TextStyle(fontSize: 11.5, color: GlassTokens.inkSecondary),
+            ),
+            const SizedBox(height: 12),
+            ListTile(
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: const BorderSide(color: GlassTokens.glassHairline)),
+              tileColor: Colors.white,
+              leading: const Icon(Icons.call_split, color: NeoGlassTheme.neonEmerald),
+              title: const Text('Cross-Group Semifinals (Direct Knockout)',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+              subtitle: Text(
+                'SF1: $g1 #1 vs $g2 #2\nSF2: $g2 #1 vs $g1 #2\nFinal: Winner SF1 vs Winner SF2 (Losers Eliminated)',
+                style: const TextStyle(fontSize: 10.5),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                _applyDrawTemplate('cross_sf', g1, g2);
+              },
+            ),
+            const SizedBox(height: 8),
+            ListTile(
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: const BorderSide(color: GlassTokens.glassHairline)),
+              tileColor: Colors.white,
+              leading: const Icon(Icons.alt_route, color: Color(0xFF0284C7)),
+              title: const Text('Qualifier & Eliminator (Page Playoff)',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+              subtitle: Text(
+                'M1: $g1 #1 vs $g2 #1 (W→Final, L→M3)\nM2: $g1 #2 vs $g2 #2 (W→M3, L→Elim)\nM3: Loser M1 vs Winner M2\nFinal: Winner M1 vs Winner M3',
+                style: const TextStyle(fontSize: 10.5),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                _applyDrawTemplate('page_playoff', g1, g2);
+              },
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        ],
+      ),
+    );
+  }
+
+  void _applyDrawTemplate(String key, String g1, String g2) {
+    final cfg = widget.tournament.structureConfig;
+    if (cfg != null) {
+      for (final s in List<TournamentBracketSlot>.from(cfg.bracketSlots)) {
+        widget.db.deleteManualBracketMatch(widget.tournament.id, s.id);
+      }
+      cfg.manualRoundNames.clear();
+    }
+
+    if (key == 'cross_sf') {
+      widget.db.addManualBracketRound(widget.tournament.id, 'Semifinals');
+      widget.db.addManualBracketRound(widget.tournament.id, 'Final');
+      widget.db.addManualBracketMatch(
+        tournamentId: widget.tournament.id,
+        roundIndex: 0,
+        roundName: 'Semifinals',
+        slotId: 'SF1',
+        sourceA: '$g1 #1',
+        sourceB: '$g2 #2',
+        loserEliminated: true,
+      );
+      widget.db.addManualBracketMatch(
+        tournamentId: widget.tournament.id,
+        roundIndex: 0,
+        roundName: 'Semifinals',
+        slotId: 'SF2',
+        sourceA: '$g2 #1',
+        sourceB: '$g1 #2',
+        loserEliminated: true,
+      );
+      widget.db.addManualBracketMatch(
+        tournamentId: widget.tournament.id,
+        roundIndex: 1,
+        roundName: 'Final',
+        slotId: 'FINAL',
+        sourceA: 'Winner of SF1',
+        sourceB: 'Winner of SF2',
+        isFinal: true,
+      );
+    } else if (key == 'page_playoff') {
+      widget.db.addManualBracketRound(widget.tournament.id, 'Playoffs');
+      widget.db.addManualBracketRound(widget.tournament.id, 'Qualifier 2');
+      widget.db.addManualBracketRound(widget.tournament.id, 'Grand Final');
+      widget.db.addManualBracketMatch(
+        tournamentId: widget.tournament.id,
+        roundIndex: 0,
+        roundName: 'Playoffs',
+        slotId: 'M1',
+        sourceA: '$g1 #1',
+        sourceB: '$g2 #1',
+        winnerQualifiesToFinal: true,
+        loserEliminated: false,
+      );
+      widget.db.addManualBracketMatch(
+        tournamentId: widget.tournament.id,
+        roundIndex: 0,
+        roundName: 'Playoffs',
+        slotId: 'M2',
+        sourceA: '$g1 #2',
+        sourceB: '$g2 #2',
+        loserEliminated: true,
+      );
+      widget.db.addManualBracketMatch(
+        tournamentId: widget.tournament.id,
+        roundIndex: 1,
+        roundName: 'Qualifier 2',
+        slotId: 'M3',
+        sourceA: 'Loser of M1',
+        sourceB: 'Winner of M2',
+        loserEliminated: true,
+      );
+      widget.db.addManualBracketMatch(
+        tournamentId: widget.tournament.id,
+        roundIndex: 2,
+        roundName: 'Grand Final',
+        slotId: 'FINAL',
+        sourceA: 'Winner of M1',
+        sourceB: 'Winner of M3',
+        isFinal: true,
+      );
+    }
+    setState(() {});
+  }
+}
+
+class _BracketConnectorPainter extends CustomPainter {
+  final List<List<TournamentBracketSlot>> rounds;
+  final double cardWidth;
+  final double cardHeight;
+  final double colGap;
+  final double baseGap;
+  final double headerOffset;
+
+  _BracketConnectorPainter({
+    required this.rounds,
+    required this.cardWidth,
+    required this.cardHeight,
+    required this.colGap,
+    required this.baseGap,
+    required this.headerOffset,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final posMap = <String, Offset>{};
+    for (int r = 0; r < rounds.length; r++) {
+      for (int m = 0; m < rounds[r].length; m++) {
+        final slot = rounds[r][m];
+        final x = r * (cardWidth + colGap);
+        final y = headerOffset + m * (cardHeight + baseGap) + cardHeight / 2;
+        posMap[slot.id] = Offset(x, y);
+      }
+    }
+
+    final winPaint = Paint()
+      ..color = NeoGlassTheme.neonEmerald.withValues(alpha: 0.65)
+      ..strokeWidth = 2.0
+      ..style = PaintingStyle.stroke;
+
+    final loserPaint = Paint()
+      ..color = const Color(0xFFD97706).withValues(alpha: 0.70)
+      ..strokeWidth = 1.8
+      ..style = PaintingStyle.stroke;
+
+    for (int r = 0; r < rounds.length; r++) {
+      for (int m = 0; m < rounds[r].length; m++) {
+        final dst = rounds[r][m];
+        final dstLeft = posMap[dst.id];
+        if (dstLeft == null) continue;
+
+        final sources = [dst.sourceA, dst.sourceB];
+        for (int sIdx = 0; sIdx < sources.length; sIdx++) {
+          final src = sources[sIdx]?.trim() ?? '';
+          if (src.isEmpty) continue;
+          final isLoser = src.startsWith('Loser');
+          String? refId;
+          if (src.startsWith('Winner of ')) {
+            refId = src.substring('Winner of '.length).trim();
+          } else if (src.startsWith('Winner ')) {
+            refId = src.substring('Winner '.length).trim();
+          } else if (src.startsWith('Loser of ')) {
+            refId = src.substring('Loser of '.length).trim();
+          } else if (src.startsWith('Loser ')) {
+            refId = src.substring('Loser '.length).trim();
+          }
+          if (refId == null) continue;
+          final srcPos = posMap[refId];
+          if (srcPos == null) continue;
+
+          final startX = srcPos.dx + cardWidth;
+          final startY = srcPos.dy;
+          final endX = dstLeft.dx;
+          final endY = dstLeft.dy + (sIdx == 0 ? -18 : 18);
+          final midX = (startX + endX) / 2;
+
+          final path = Path()
+            ..moveTo(startX, startY)
+            ..lineTo(midX, startY)
+            ..lineTo(midX, endY)
+            ..lineTo(endX, endY);
+
+          canvas.drawPath(path, isLoser ? loserPaint : winPaint);
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _BracketConnectorPainter oldDelegate) => true;
 }

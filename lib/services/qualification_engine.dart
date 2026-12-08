@@ -103,13 +103,44 @@ class QualificationEngine {
       remCount[m.teamBId] = (remCount[m.teamBId] ?? 0) + 1;
     }
 
-    // If no matches exist at all OR k == 0, nobody is qualified/eliminated yet.
+    final directQualifiedIds = <String>{};
+    final directEliminatedIds = <String>{};
+    for (final m in groupMatches) {
+      if (m.status != MatchStatus.completed) continue;
+      final w = m.winnerId;
+      if (w == null ||
+          w.isEmpty ||
+          w == 'tie' ||
+          w == 'no_result' ||
+          w == 'abandoned' ||
+          w == 'cancelled' ||
+          w == 'postponed' ||
+          w == 'super_over') {
+        continue;
+      }
+      if (m.winnerQualifiesForKnockout) {
+        directQualifiedIds.add(w);
+      }
+      if (m.loserEliminatedInGroup) {
+        final loser = (w == m.teamAId) ? m.teamBId : m.teamAId;
+        if (loser.isNotEmpty && !directQualifiedIds.contains(loser)) {
+          directEliminatedIds.add(loser);
+        }
+      }
+    }
+
+    // If no matches exist at all OR k == 0, nobody is qualified/eliminated yet
+    // unless a user-configured qualifier/eliminator match has completed.
     if (k == 0 || (groupMatches.isEmpty && remaining.isEmpty)) {
       return {
         for (final id in teamIds)
           id: TeamQualificationResult(
             teamId: id,
-            status: DynamicQualificationStatus.inContention,
+            status: directQualifiedIds.contains(id)
+                ? DynamicQualificationStatus.qualified
+                : (directEliminatedIds.contains(id)
+                    ? DynamicQualificationStatus.eliminated
+                    : DynamicQualificationStatus.inContention),
             played: playedMap[id] ?? 0,
             currentPoints: currentPts[id] ?? 0,
             remainingMatches: remCount[id] ?? 0,
@@ -127,7 +158,8 @@ class QualificationEngine {
       final results = <String, TeamQualificationResult>{};
       for (int i = 0; i < standings.length; i++) {
         final s = standings[i];
-        final isQual = i < k;
+        final isQual = directQualifiedIds.contains(s.teamId) ||
+            (!directEliminatedIds.contains(s.teamId) && i < k);
         results[s.teamId] = TeamQualificationResult(
           teamId: s.teamId,
           status: isQual
@@ -152,29 +184,32 @@ class QualificationEngine {
       final tMax = t.points + (tRem * rules.winPoints);
       final tMin = t.points + (tRem * rules.lossPoints);
 
-      final isGuaranteed = _isMathematicallyQualified(
-        targetId: tid,
-        targetMinPts: tMin,
-        targetNrr: t.netRunRate,
-        teamIds: teamIds,
-        currentPts: currentPts,
-        currentNrr: currentNrr,
-        remaining: remaining,
-        qualifyCount: k,
-        rules: rules,
-      );
+      final isGuaranteed = directQualifiedIds.contains(tid) ||
+          (!directEliminatedIds.contains(tid) &&
+              _isMathematicallyQualified(
+                targetId: tid,
+                targetMinPts: tMin,
+                targetNrr: t.netRunRate,
+                teamIds: teamIds,
+                currentPts: currentPts,
+                currentNrr: currentNrr,
+                remaining: remaining,
+                qualifyCount: k,
+                rules: rules,
+              ));
 
       final canQualify = isGuaranteed
           ? true
-          : _canMathematicallyQualify(
-              targetId: tid,
-              targetMaxPts: tMax,
-              teamIds: teamIds,
-              currentPts: currentPts,
-              remaining: remaining,
-              qualifyCount: k,
-              rules: rules,
-            );
+          : (!directEliminatedIds.contains(tid) &&
+              _canMathematicallyQualify(
+                targetId: tid,
+                targetMaxPts: tMax,
+                teamIds: teamIds,
+                currentPts: currentPts,
+                remaining: remaining,
+                qualifyCount: k,
+                rules: rules,
+              ));
 
       final status = isGuaranteed
           ? DynamicQualificationStatus.qualified

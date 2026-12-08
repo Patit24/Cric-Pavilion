@@ -620,6 +620,8 @@ class DatabasePersistenceService {
         'groupId': m.groupId,
         'roundNumber': m.roundNumber,
         'bracketSlotId': m.bracketSlotId,
+        'winnerQualifiesForKnockout': m.winnerQualifiesForKnockout,
+        'loserEliminatedInGroup': m.loserEliminatedInGroup,
       };
 
   static MatchModel _matchFromMap(Map<String, dynamic> m) {
@@ -655,6 +657,9 @@ class DatabasePersistenceService {
       groupId: m['groupId'] as String? ?? '',
       roundNumber: m['roundNumber'] as int? ?? 0,
       bracketSlotId: m['bracketSlotId'] as String? ?? '',
+      winnerQualifiesForKnockout:
+          m['winnerQualifiesForKnockout'] as bool? ?? false,
+      loserEliminatedInGroup: m['loserEliminatedInGroup'] as bool? ?? false,
     );
   }
 

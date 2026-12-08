@@ -1109,6 +1109,8 @@ class MatchModel {
   final String groupId;
   final int roundNumber;
   final String bracketSlotId;
+  bool winnerQualifiesForKnockout;
+  bool loserEliminatedInGroup;
 
   bool get isStandalone =>
       tournamentId.isEmpty || tournamentId == 'standalone' || tournamentId == 'direct';
@@ -1143,6 +1145,8 @@ class MatchModel {
     this.groupId = '',
     this.roundNumber = 0,
     this.bracketSlotId = '',
+    this.winnerQualifiesForKnockout = false,
+    this.loserEliminatedInGroup = false,
   })  : playingXIA = playingXIA ?? [],
         playingXIB = playingXIB ?? [];
 }

@@ -7504,6 +7504,8 @@ class MockDatabase extends ChangeNotifier {
     String groupId = '',
     int roundNumber = 0,
     String bracketSlotId = '',
+    bool winnerQualifiesForKnockout = false,
+    bool loserEliminatedInGroup = false,
   }) {
     final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull ?? tournament;
     final matchIndex = matches.where((m) => m.tournamentId == tournamentId).length + 1;
@@ -7547,6 +7549,8 @@ class MockDatabase extends ChangeNotifier {
       groupId: groupId,
       roundNumber: roundNumber,
       bracketSlotId: bracketSlotId,
+      winnerQualifiesForKnockout: winnerQualifiesForKnockout,
+      loserEliminatedInGroup: loserEliminatedInGroup,
     );
     matches.add(newMatch);
 
@@ -7577,6 +7581,8 @@ class MockDatabase extends ChangeNotifier {
     required String venue,
     required DateTime dateTime,
     required int overs,
+    bool? winnerQualifiesForKnockout,
+    bool? loserEliminatedInGroup,
   }) {
     final idx = matches.indexWhere((m) => m.id == matchId);
     if (idx == -1) return false;
@@ -7613,6 +7619,13 @@ class MockDatabase extends ChangeNotifier {
       keeperBId: old.teamBId == teamBId ? old.keeperBId : null,
       createdByUserId: old.createdByUserId,
       createdByEmail: old.createdByEmail,
+      groupId: old.groupId,
+      roundNumber: old.roundNumber,
+      bracketSlotId: old.bracketSlotId,
+      winnerQualifiesForKnockout:
+          winnerQualifiesForKnockout ?? old.winnerQualifiesForKnockout,
+      loserEliminatedInGroup:
+          loserEliminatedInGroup ?? old.loserEliminatedInGroup,
     );
     matches[idx] = updated;
 
@@ -9030,7 +9043,10 @@ class MockDatabase extends ChangeNotifier {
             (match.bracketSlotId.isNotEmpty && s.id == match.bracketSlotId) ||
             s.matchId == match.id)
         .firstOrNull;
-    if (slot == null) return;
+    if (slot == null) {
+      resolveManualBracketReferences(tourn.id);
+      return;
+    }
 
     final winnerId = match.winnerId;
     if (winnerId == null ||
@@ -9819,6 +9835,39 @@ class MockDatabase extends ChangeNotifier {
       if (trimmed.startsWith('Loser ')) {
         final ref = trimmed.substring('Loser '.length).trim();
         return slotMap[ref]?.loserId;
+      }
+      // Support "<Group Name> #1" / "Group <id> #2" placeholders once that group finishes
+      final rankMatch = RegExp(r'^(.+?)\s*#(\d+)$').firstMatch(trimmed);
+      if (rankMatch != null) {
+        final grpLabel = rankMatch.group(1)!.trim().toLowerCase();
+        final rankIdx = (int.tryParse(rankMatch.group(2)!) ?? 0) - 1;
+        if (rankIdx >= 0) {
+          final group = cfg.groups
+              .where((g) =>
+                  g.name.trim().toLowerCase() == grpLabel ||
+                  'group ${g.id}'.toLowerCase() == grpLabel ||
+                  g.id.toLowerCase() == grpLabel)
+              .firstOrNull;
+          if (group != null) {
+            final gMatches = matches
+                .where((m) =>
+                    m.tournamentId == tournamentId &&
+                    m.bracketSlotId.isEmpty &&
+                    (m.groupId == group.id ||
+                        (m.groupId.isEmpty &&
+                            group.teamIds.contains(m.teamAId) &&
+                            group.teamIds.contains(m.teamBId))))
+                .toList();
+            final allDone = gMatches.isNotEmpty &&
+                gMatches.every((m) => m.status == MatchStatus.completed);
+            if (allDone || cfg.qualificationConfirmed) {
+              final standings = getGroupStandings(tournamentId, group.id);
+              if (rankIdx < standings.length) {
+                return standings[rankIdx].teamId;
+              }
+            }
+          }
+        }
       }
       return null;
     }

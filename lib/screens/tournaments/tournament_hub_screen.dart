@@ -2184,9 +2184,35 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                             size: 18,
                             color: isDone ? NeoGlassTheme.neonEmerald : const Color(0xFF0284C7),
                           ),
-                          title: Text(
-                            '${tA?.name ?? 'TBD'} vs ${tB?.name ?? 'TBD'}',
-                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                          title: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${tA?.name ?? 'TBD'} vs ${tB?.name ?? 'TBD'}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              if (m.winnerQualifiesForKnockout) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                  decoration: BoxDecoration(
+                                    color: NeoGlassTheme.neonEmerald.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: const Text(
+                                    'Q-MATCH',
+                                    style: TextStyle(
+                                      fontSize: 8.5,
+                                      fontWeight: FontWeight.w900,
+                                      color: NeoGlassTheme.neonEmerald,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                           subtitle: Text(
                             '${m.stage.isNotEmpty ? m.stage : group.name} • ${DateFormat('dd MMM, h:mm a').format(m.dateTime)} • ${m.status.name.toUpperCase()}',
@@ -4149,6 +4175,8 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     final oversController = TextEditingController(text: '$matchOvers');
     final presetOvers = [6, 10, 15, 20, 30, 50];
     DateTime scheduledDateTime = existingMatch?.dateTime ?? DateTime.now().add(const Duration(hours: 2));
+    bool winnerQualifiesForKnockout = existingMatch?.winnerQualifiesForKnockout ?? false;
+    bool loserEliminatedInGroup = existingMatch?.loserEliminatedInGroup ?? false;
 
     showDialog(
       context: context,
@@ -4319,6 +4347,37 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                       }
                     },
                   ),
+                  const SizedBox(height: 10),
+                  CheckboxListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    activeColor: const Color(0xFF059669),
+                    title: const Text(
+                      'Winner qualifies for Knockout Stage',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: GlassTokens.inkPrimary),
+                    ),
+                    subtitle: const Text(
+                      'Automatically marks match winner QUALIFIED on completion',
+                      style: TextStyle(fontSize: 10, color: GlassTokens.inkSecondary),
+                    ),
+                    value: winnerQualifiesForKnockout,
+                    onChanged: (v) => setDlg(() => winnerQualifiesForKnockout = v ?? false),
+                  ),
+                  CheckboxListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    activeColor: Colors.redAccent,
+                    title: const Text(
+                      'Loser is Eliminated',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: GlassTokens.inkPrimary),
+                    ),
+                    subtitle: const Text(
+                      'Automatically marks match loser ELIMINATED on completion',
+                      style: TextStyle(fontSize: 10, color: GlassTokens.inkSecondary),
+                    ),
+                    value: loserEliminatedInGroup,
+                    onChanged: (v) => setDlg(() => loserEliminatedInGroup = v ?? false),
+                  ),
                 ],
               ),
             ),
@@ -4344,6 +4403,8 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                       venue: venueController.text,
                       dateTime: scheduledDateTime,
                       overs: finalOvers,
+                      winnerQualifiesForKnockout: winnerQualifiesForKnockout,
+                      loserEliminatedInGroup: loserEliminatedInGroup,
                     );
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -4361,7 +4422,9 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                       dateTime: scheduledDateTime,
                       overs: finalOvers,
                       stage: stageController.text,
-                      groupId: group?.id ?? existingMatch?.groupId ?? '',
+                      groupId: group?.id ?? '',
+                      winnerQualifiesForKnockout: winnerQualifiesForKnockout,
+                      loserEliminatedInGroup: loserEliminatedInGroup,
                     );
 
                     Navigator.pop(ctx);

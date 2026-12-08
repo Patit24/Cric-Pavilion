@@ -332,5 +332,81 @@ void main() {
       expect(errors.any((e) => e.toLowerCase().contains('same team')), isTrue);
       expect(db.publishRoadToFinalBracket(tourn.id, true), isFalse);
     });
+
+    test('Manual group fixture with winnerQualifiesForKnockout marks winner QUALIFIED and resolves Group #1/#2 placeholders', () {
+      final db = MockDatabase();
+      final tourn = db.createTournament(
+        name: 'Qualifier Fixture Cup',
+        shortName: 'QFC',
+        location: 'Eden',
+        overs: 10,
+        roomId: 'QFC-2026',
+        passcode: '1234',
+        totalTeams: 4,
+        customTeamsWithPlayers: _buildTeams(4),
+        structureConfig: TournamentStructureConfig(
+          format: TournamentCompetitionFormat.custom,
+          totalTeams: 4,
+          numberOfGroups: 0,
+        ),
+      );
+      final teams = db.teams.where((t) => t.tournamentId == tourn.id).toList();
+      final gA = db.createManualGroup(tournamentId: tourn.id, name: 'Group A', maxTeams: 2)!;
+      final gB = db.createManualGroup(tournamentId: tourn.id, name: 'Group B', maxTeams: 2)!;
+      db.assignTeamToGroup(tournamentId: tourn.id, teamId: teams[0].id, groupId: gA.id);
+      db.assignTeamToGroup(tournamentId: tourn.id, teamId: teams[1].id, groupId: gA.id);
+      db.assignTeamToGroup(tournamentId: tourn.id, teamId: teams[2].id, groupId: gB.id);
+      db.assignTeamToGroup(tournamentId: tourn.id, teamId: teams[3].id, groupId: gB.id);
+
+      final mA = db.scheduleMatchForTournament(
+        tournamentId: tourn.id,
+        teamAId: teams[0].id,
+        teamBId: teams[1].id,
+        venue: 'Ground',
+        dateTime: DateTime(2026, 12, 10),
+        overs: 10,
+        stage: 'Group A Decider',
+        groupId: gA.id,
+        winnerQualifiesForKnockout: true,
+        loserEliminatedInGroup: true,
+      );
+      final mB = db.scheduleMatchForTournament(
+        tournamentId: tourn.id,
+        teamAId: teams[2].id,
+        teamBId: teams[3].id,
+        venue: 'Ground',
+        dateTime: DateTime(2026, 12, 10),
+        overs: 10,
+        stage: 'Group B Decider',
+        groupId: gB.id,
+      );
+
+      db.addManualBracketRound(tourn.id, 'Semifinals');
+      final sf1 = db.addManualBracketMatch(
+        tournamentId: tourn.id,
+        roundIndex: 0,
+        roundName: 'Semifinals',
+        slotId: 'SF1',
+        sourceA: 'Group A #1',
+        sourceB: 'Group B #2',
+      )!;
+
+      // Complete mA (Team 0 wins) and mB (Team 2 wins -> Team 3 is Group B #2)
+      mA.status = MatchStatus.completed;
+      mA.winnerId = teams[0].id;
+      db.progressKnockoutBracketOnMatchComplete(mA);
+
+      final statusesA = db.getGroupQualificationStatuses(tourn.id, gA.id);
+      expect(statusesA[teams[0].id]?.status.name, 'qualified');
+      expect(statusesA[teams[1].id]?.status.name, 'eliminated');
+
+      mB.status = MatchStatus.completed;
+      mB.winnerId = teams[2].id;
+      db.progressKnockoutBracketOnMatchComplete(mB);
+
+      expect(sf1.teamAId, teams[0].id);
+      expect(sf1.teamBId, teams[3].id);
+      expect(sf1.matchId, isNotNull);
+    });
   });
 }
