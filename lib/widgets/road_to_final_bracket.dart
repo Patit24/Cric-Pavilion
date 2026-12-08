@@ -272,15 +272,139 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
     TournamentStructureConfig? cfg,
     List<String> validationErrors,
   ) {
-    const double cardWidth = 240;
+    const double cardWidth = 236;
     const double cardHeight = 128;
-    const double colGap = 42;
+    const double colGap = 44;
     const double baseGap = 16;
+    const double outerPad = 24;
+    const double headerOffset = 40;
+    const double trophySectionHeight = 112;
 
-    final maxMatchesInAnyRound = rounds.fold<int>(
-        1, (prev, r) => r.length > prev ? r.length : prev);
-    final totalHeight =
-        (maxMatchesInAnyRound * (cardHeight + baseGap)) + 64;
+    // Build symmetric mirrored columns:
+    // Left half of earlier rounds -> Center (Final + Trophy) -> Right half of earlier rounds
+    final List<_BracketColumnData> displayColumns = [];
+    if (rounds.length <= 1) {
+      displayColumns.add(_BracketColumnData(
+        title: rounds.isNotEmpty && rounds.first.isNotEmpty
+            ? rounds.first.first.roundName.toUpperCase()
+            : 'FINAL',
+        slots: rounds.isNotEmpty ? rounds.first : const [],
+        isCenter: true,
+      ));
+    } else {
+      final centerSlots = rounds.last;
+      final List<_BracketColumnData> leftCols = [];
+      final List<_BracketColumnData> rightCols = [];
+
+      for (int r = 0; r < rounds.length - 1; r++) {
+        final rSlots = rounds[r];
+        if (rSlots.isEmpty) continue;
+        final title = rSlots.first.roundName.toUpperCase();
+        final half = (rSlots.length / 2).ceil();
+        leftCols.add(_BracketColumnData(
+          title: title,
+          slots: rSlots.take(half).toList(),
+          isCenter: false,
+        ));
+        final rightSlice = rSlots.skip(half).toList();
+        if (rightSlice.isNotEmpty) {
+          rightCols.insert(
+            0,
+            _BracketColumnData(
+              title: title,
+              slots: rightSlice,
+              isCenter: false,
+            ),
+          );
+        }
+      }
+
+      displayColumns.addAll(leftCols);
+      displayColumns.add(_BracketColumnData(
+        title: centerSlots.isNotEmpty
+            ? centerSlots.first.roundName.toUpperCase()
+            : 'FINAL',
+        slots: centerSlots,
+        isCenter: true,
+      ));
+      displayColumns.addAll(rightCols);
+    }
+
+    final maxSlotsInCol = displayColumns.fold<int>(
+        1, (prev, c) => c.slots.length > prev ? c.slots.length : prev);
+    final centerCol = displayColumns.firstWhere(
+      (c) => c.isCenter,
+      orElse: () => displayColumns.first,
+    );
+    final double nonCenterMaxH =
+        maxSlotsInCol * cardHeight + (maxSlotsInCol - 1).clamp(0, 99) * baseGap;
+    final double centerCardsH = centerCol.slots.isEmpty
+        ? 0
+        : centerCol.slots.length * cardHeight +
+            (centerCol.slots.length - 1).clamp(0, 99) * baseGap;
+    final double thirdPlaceExtra = thirdPlaceSlot != null ? cardHeight + 36 : 0;
+
+    final double bodyHeight = (nonCenterMaxH + 36).clamp(
+        trophySectionHeight + centerCardsH + thirdPlaceExtra + 36, 1200.0);
+    final double canvasHeight = headerOffset + bodyHeight + 24;
+    final double canvasWidth =
+        outerPad * 2 + displayColumns.length * cardWidth + (displayColumns.length - 1).clamp(0, 99) * colGap;
+
+    // Precompute exact Rect for every slot so Positioned cards and CustomPaint lines align 100%
+    final Map<String, Rect> slotRects = {};
+    final List<TournamentBracketSlot> allPaintedSlots = [];
+    double centerColX = outerPad;
+    double centerFinalTop = headerOffset + trophySectionHeight;
+
+    for (int c = 0; c < displayColumns.length; c++) {
+      final col = displayColumns[c];
+      final x = outerPad + c * (cardWidth + colGap);
+      if (col.isCenter) {
+        centerColX = x;
+        final double cardsH = col.slots.isEmpty
+            ? 0
+            : col.slots.length * cardHeight +
+                (col.slots.length - 1).clamp(0, 99) * baseGap;
+        final double avail = bodyHeight - trophySectionHeight - thirdPlaceExtra;
+        final double startY =
+            headerOffset + trophySectionHeight + ((avail - cardsH) / 2).clamp(0.0, avail);
+        centerFinalTop = startY;
+        for (int i = 0; i < col.slots.length; i++) {
+          final slot = col.slots[i];
+          slotRects[slot.id] = Rect.fromLTWH(
+            x,
+            startY + i * (cardHeight + baseGap),
+            cardWidth,
+            cardHeight,
+          );
+          allPaintedSlots.add(slot);
+        }
+      } else {
+        final double cardsH = col.slots.isEmpty
+            ? 0
+            : col.slots.length * cardHeight +
+                (col.slots.length - 1).clamp(0, 99) * baseGap;
+        // Align non-center columns symmetrically around the Final row's vertical center
+        final double targetCenterY = col.slots.length == 1
+            ? (centerFinalTop + cardHeight / 2)
+            : (headerOffset + trophySectionHeight / 2 + bodyHeight / 2);
+        double startY = targetCenterY - cardsH / 2;
+        if (startY < headerOffset + 8) startY = headerOffset + 8;
+        for (int i = 0; i < col.slots.length; i++) {
+          final slot = col.slots[i];
+          slotRects[slot.id] = Rect.fromLTWH(
+            x,
+            startY + i * (cardHeight + baseGap),
+            cardWidth,
+            cardHeight,
+          );
+          allPaintedSlots.add(slot);
+        }
+      }
+    }
+
+    final finalSlot = centerCol.slots.where((s) => s.isFinal).firstOrNull ??
+        (centerCol.slots.isNotEmpty ? centerCol.slots.last : null);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -291,87 +415,222 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
           _buildValidationBanner(validationErrors),
           const SizedBox(height: 14),
           if (rounds.isNotEmpty)
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: SizedBox(
-                width: rounds.length * (cardWidth + colGap) + 20,
-                height: totalHeight,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: CustomPaint(
-                        painter: _BracketConnectorPainter(
-                          rounds: rounds,
-                          cardWidth: cardWidth,
-                          cardHeight: cardHeight,
-                          colGap: colGap,
-                          baseGap: baseGap,
-                          headerOffset: 36,
-                        ),
-                      ),
-                    ),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+            Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFF071124),
+                    Color(0xFF0E1D3D),
+                    Color(0xFF0B253A),
+                  ],
+                ),
+                border: Border.all(
+                  color: const Color(0xFFFBBF24).withValues(alpha: 0.25),
+                  width: 1.2,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF071124).withValues(alpha: 0.28),
+                    blurRadius: 24,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: canvasWidth,
+                    height: canvasHeight,
+                    child: Stack(
                       children: [
-                        for (int r = 0; r < rounds.length; r++)
-                          SizedBox(
-                            width: cardWidth + colGap,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                SizedBox(
-                                  height: 28,
-                                  child: Text(
-                                    rounds[r].isNotEmpty
-                                        ? rounds[r].first.roundName.toUpperCase()
-                                        : '',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.6,
-                                      color: NeoGlassTheme.neonEmerald,
-                                    ),
+                        // Subtle radial stadium glow behind Trophy
+                        Positioned(
+                          left: centerColX - 60,
+                          top: 0,
+                          width: cardWidth + 120,
+                          height: 220,
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: RadialGradient(
+                                  colors: [
+                                    const Color(0xFFFBBF24).withValues(alpha: 0.16),
+                                    Colors.transparent,
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        // UCL-style Connector Lines
+                        Positioned.fill(
+                          child: CustomPaint(
+                            painter: _BracketConnectorPainter(
+                              slotRects: slotRects,
+                              slots: allPaintedSlots,
+                            ),
+                          ),
+                        ),
+                        // Column Headers
+                        for (int c = 0; c < displayColumns.length; c++)
+                          Positioned(
+                            left: outerPad + c * (cardWidth + colGap),
+                            top: 14,
+                            width: cardWidth,
+                            child: Center(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: displayColumns[c].isCenter
+                                      ? const Color(0xFFFBBF24)
+                                          .withValues(alpha: 0.18)
+                                      : Colors.white.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: displayColumns[c].isCenter
+                                        ? const Color(0xFFFBBF24)
+                                            .withValues(alpha: 0.5)
+                                        : Colors.white.withValues(alpha: 0.14),
                                   ),
                                 ),
-                                const SizedBox(height: 8),
-                                for (final slot in rounds[r])
-                                  Padding(
-                                    padding: const EdgeInsets.only(
-                                        bottom: baseGap, right: colGap),
-                                    child: SizedBox(
-                                      width: cardWidth,
-                                      height: cardHeight,
-                                      child: _buildSlotCard(slot),
-                                    ),
+                                child: Text(
+                                  displayColumns[c].title,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.8,
+                                    color: displayColumns[c].isCenter
+                                        ? const Color(0xFFFDE68A)
+                                        : const Color(0xFF6EE7B7),
                                   ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        // Gold Trophy Centerpiece above Final
+                        Positioned(
+                          left: centerColX,
+                          top: headerOffset + 4,
+                          width: cardWidth,
+                          height: trophySectionHeight - 10,
+                          child: _buildTrophyCenterpiece(finalSlot),
+                        ),
+                        // Match Cards
+                        for (final slot in allPaintedSlots)
+                          if (slotRects[slot.id] != null)
+                            Positioned(
+                              left: slotRects[slot.id]!.left,
+                              top: slotRects[slot.id]!.top,
+                              width: slotRects[slot.id]!.width,
+                              height: slotRects[slot.id]!.height,
+                              child: _buildSlotCard(slot),
+                            ),
+                        // Optional 3rd Place below Final in center column
+                        if (thirdPlaceSlot != null)
+                          Positioned(
+                            left: centerColX,
+                            top: centerFinalTop + centerCardsH + 22,
+                            width: cardWidth,
+                            child: Column(
+                              children: [
+                                const Text(
+                                  'THIRD-PLACE PLAYOFF',
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.7,
+                                    color: Color(0xFFFDE68A),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                SizedBox(
+                                  width: cardWidth,
+                                  height: cardHeight,
+                                  child: _buildSlotCard(thirdPlaceSlot),
+                                ),
                               ],
                             ),
                           ),
                       ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          if (thirdPlaceSlot != null) ...[
-            const SizedBox(height: 12),
-            const Text(
-              'THIRD-PLACE PLAYOFF',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.6,
-                color: GlassTokens.inkSecondary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: 260,
-              child: _buildSlotCard(thirdPlaceSlot),
-            ),
-          ],
         ],
       ),
+    );
+  }
+
+  Widget _buildTrophyCenterpiece(TournamentBracketSlot? finalSlot) {
+    final winnerId = finalSlot?.winnerId;
+    final winnerTeam = (winnerId != null && winnerId.isNotEmpty)
+        ? widget.db.teams.where((t) => t.id == winnerId).firstOrNull
+        : null;
+
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFFDE68A), Color(0xFFF59E0B)],
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFFFBBF24).withValues(alpha: 0.45),
+                blurRadius: 18,
+                spreadRadius: 2,
+              ),
+            ],
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.65),
+              width: 1.5,
+            ),
+          ),
+          child: const Icon(
+            Icons.emoji_events,
+            color: Color(0xFF451A03),
+            size: 30,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2.5),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFBBF24).withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: const Color(0xFFFBBF24).withValues(alpha: 0.45),
+            ),
+          ),
+          child: Text(
+            winnerTeam != null
+                ? 'CHAMPION: ${winnerTeam.name.toUpperCase()}'
+                : 'ROAD TO THE FINAL',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.8,
+              color: Color(0xFFFDE68A),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -1403,84 +1662,76 @@ class _RoadToFinalBracketState extends State<RoadToFinalBracket> {
   }
 }
 
+class _BracketColumnData {
+  final String title;
+  final List<TournamentBracketSlot> slots;
+  final bool isCenter;
+
+  _BracketColumnData({
+    required this.title,
+    required this.slots,
+    required this.isCenter,
+  });
+}
+
 class _BracketConnectorPainter extends CustomPainter {
-  final List<List<TournamentBracketSlot>> rounds;
-  final double cardWidth;
-  final double cardHeight;
-  final double colGap;
-  final double baseGap;
-  final double headerOffset;
+  final Map<String, Rect> slotRects;
+  final List<TournamentBracketSlot> slots;
 
   _BracketConnectorPainter({
-    required this.rounds,
-    required this.cardWidth,
-    required this.cardHeight,
-    required this.colGap,
-    required this.baseGap,
-    required this.headerOffset,
+    required this.slotRects,
+    required this.slots,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final posMap = <String, Offset>{};
-    for (int r = 0; r < rounds.length; r++) {
-      for (int m = 0; m < rounds[r].length; m++) {
-        final slot = rounds[r][m];
-        final x = r * (cardWidth + colGap);
-        final y = headerOffset + m * (cardHeight + baseGap) + cardHeight / 2;
-        posMap[slot.id] = Offset(x, y);
-      }
-    }
-
     final winPaint = Paint()
-      ..color = NeoGlassTheme.neonEmerald.withValues(alpha: 0.65)
-      ..strokeWidth = 2.0
+      ..color = const Color(0xFF34D399).withValues(alpha: 0.78)
+      ..strokeWidth = 2.2
       ..style = PaintingStyle.stroke;
 
     final loserPaint = Paint()
-      ..color = const Color(0xFFD97706).withValues(alpha: 0.70)
-      ..strokeWidth = 1.8
+      ..color = const Color(0xFFFBBF24).withValues(alpha: 0.80)
+      ..strokeWidth = 2.0
       ..style = PaintingStyle.stroke;
 
-    for (int r = 0; r < rounds.length; r++) {
-      for (int m = 0; m < rounds[r].length; m++) {
-        final dst = rounds[r][m];
-        final dstLeft = posMap[dst.id];
-        if (dstLeft == null) continue;
+    for (final dst in slots) {
+      final dstRect = slotRects[dst.id];
+      if (dstRect == null) continue;
 
-        final sources = [dst.sourceA, dst.sourceB];
-        for (int sIdx = 0; sIdx < sources.length; sIdx++) {
-          final src = sources[sIdx]?.trim() ?? '';
-          if (src.isEmpty) continue;
-          final isLoser = src.startsWith('Loser');
-          String? refId;
-          if (src.startsWith('Winner of ')) {
-            refId = src.substring('Winner of '.length).trim();
-          } else if (src.startsWith('Winner ')) {
-            refId = src.substring('Winner '.length).trim();
-          } else if (src.startsWith('Loser of ')) {
-            refId = src.substring('Loser of '.length).trim();
-          } else if (src.startsWith('Loser ')) {
-            refId = src.substring('Loser '.length).trim();
-          }
-          if (refId == null) continue;
-          final srcPos = posMap[refId];
-          if (srcPos == null) continue;
-
-          final startX = srcPos.dx + cardWidth;
-          final startY = srcPos.dy;
-          final endX = dstLeft.dx;
-          final endY = dstLeft.dy + (sIdx == 0 ? -18 : 18);
-          final midX = (startX + endX) / 2;
-
-          final path = Path()
-            ..moveTo(startX, startY)
-            ..lineTo(midX, startY)
-            ..lineTo(midX, endY)
-            ..lineTo(endX, endY);
-
-          canvas.drawPath(path, isLoser ? loserPaint : winPaint);
+      final sources = [dst.sourceA, dst.sourceB];
+      for (int sIdx = 0; sIdx < sources.length; sIdx++) {
+        final src = sources[sIdx]?.trim() ?? '';
+        if (src.isEmpty) continue;
+        final isLoser = src.startsWith('Loser');
+        String? refId;
+        if (src.startsWith('Winner of ')) {
+          refId = src.substring('Winner of '.length).trim();
+        } else if (src.startsWith('Winner ')) {
+          refId = src.substring('Winner '.length).trim();
+        } else if (src.startsWith('Loser of ')) {
+          refId = src.substring('Loser of '.length).trim();
+        } else if (src.startsWith('Loser ')) {
+          refId = src.substring('Loser '.length).trim();
         }
+        if (refId == null) continue;
+        final srcRect = slotRects[refId];
+        if (srcRect == null) continue;
+
+        final bool srcIsLeft = srcRect.center.dx <= dstRect.center.dx;
+        final double startX = srcIsLeft ? srcRect.right : srcRect.left;
+        final double startY = srcRect.center.dy;
+        final double endX = srcIsLeft ? dstRect.left : dstRect.right;
+        final double endY = dstRect.center.dy + (sIdx == 0 ? -16 : 16);
+        final double midX = (startX + endX) / 2;
+
+        final path = Path()
+          ..moveTo(startX, startY)
+          ..lineTo(midX, startY)
+          ..lineTo(midX, endY)
+          ..lineTo(endX, endY);
+
+        canvas.drawPath(path, isLoser ? loserPaint : winPaint);
       }
     }
   }
