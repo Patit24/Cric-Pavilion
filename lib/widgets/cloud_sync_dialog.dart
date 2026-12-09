@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../services/firestore_database_service.dart';
 import '../services/mock_database.dart';
 import '../services/server_sync_service.dart';
 import '../services/database_persistence_service.dart';
@@ -37,17 +38,43 @@ class _CloudSyncDialogState extends State<CloudSyncDialog> {
       _syncMessage = null;
     });
 
-    final success = await ServerSyncService.syncWithServer(db);
+    bool success = false;
+    String statusMsg = '';
 
+    if (FirestoreDatabaseService.isFirebaseAvailable) {
+      if (db.currentUser != null) {
+        final ownedTourns = db.tournaments
+            .where((t) => db.isTournamentCreator(t.id))
+            .toList();
+        bool allOk = true;
+        for (final t in ownedTourns) {
+          final ok = await FirestoreDatabaseService.syncTournamentNow(db, t.id);
+          if (!ok) allOk = false;
+        }
+        await FirestoreDatabaseService.reconnect(db);
+        success = allOk && !FirestoreDatabaseService.hasConnectionError;
+        statusMsg = success
+            ? 'Cloud Firestore synced! ${db.matches.length} matches active across all devices.'
+            : FirestoreDatabaseService.lastSyncStatus;
+      } else {
+        await FirestoreDatabaseService.reconnect(db);
+        success = !FirestoreDatabaseService.hasConnectionError;
+        statusMsg = success
+            ? 'Pulled latest Cloud Firestore data! ${db.matches.length} matches loaded.'
+            : FirestoreDatabaseService.lastSyncStatus;
+      }
+    } else {
+      success = await ServerSyncService.syncWithServer(db);
+      statusMsg = success
+          ? 'Sync successful! ${db.matches.length} matches synchronized across devices.'
+          : ServerSyncService.lastSyncStatus;
+    }
+
+    if (!mounted) return;
     setState(() {
       _isSyncing = false;
-      if (success) {
-        _isError = false;
-        _syncMessage = 'Sync successful! ${db.matches.length} matches synchronized across devices.';
-      } else {
-        _isError = true;
-        _syncMessage = ServerSyncService.lastSyncStatus;
-      }
+      _isError = !success;
+      _syncMessage = statusMsg;
     });
   }
 
@@ -108,8 +135,12 @@ class _CloudSyncDialogState extends State<CloudSyncDialog> {
   @override
   Widget build(BuildContext context) {
     final db = Provider.of<MockDatabase>(context);
-    final baseUrl = ServerSyncService.getBaseUrl();
-    final lastTime = ServerSyncService.lastSyncTime;
+    final baseUrl = FirestoreDatabaseService.isFirebaseAvailable
+        ? 'Cloud Firestore (Live)'
+        : ServerSyncService.getBaseUrl();
+    final lastTime = FirestoreDatabaseService.isFirebaseAvailable
+        ? FirestoreDatabaseService.lastCloudSyncTime
+        : ServerSyncService.lastSyncTime;
     final timeStr = lastTime != null
         ? DateFormat('hh:mm:ss a, MMM d').format(lastTime)
         : 'Never (Tap Sync to connect)';
@@ -247,7 +278,7 @@ class _CloudSyncDialogState extends State<CloudSyncDialog> {
                           child: Text(
                             _syncMessage!,
                             style: TextStyle(
-                              color: _isError ? Colors.redAccent : Colors.white,
+                              color: _isError ? Colors.redAccent : const Color(0xFF065F46),
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                             ),
