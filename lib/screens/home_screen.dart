@@ -122,7 +122,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: const Color(0xFFBBF7D0)),
                 ),
-                child: const Icon(Icons.cloud_sync_rounded, color: Color(0xFF009270), size: 19),
+                child: const Center(
+                  child: _HeaderVectorIcon(
+                    kind: _HeaderIconKind.sync,
+                    color: Color(0xFF009270),
+                    size: 19,
+                  ),
+                ),
               ),
             ),
           ),
@@ -150,7 +156,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.flash_on_rounded, color: Colors.white, size: 15),
+                  _HeaderVectorIcon(kind: _HeaderIconKind.bolt, color: Colors.white, size: 15),
                   SizedBox(width: 5),
                   Text(
                     'Quick Match',
@@ -180,7 +186,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: const Color(0xFFE2E8F0)),
                 ),
-                child: const Icon(Icons.receipt_long_rounded, color: Color(0xFF475569), size: 18),
+                child: const Center(
+                  child: _HeaderVectorIcon(
+                    kind: _HeaderIconKind.audit,
+                    color: Color(0xFF475569),
+                    size: 18,
+                  ),
+                ),
               ),
             ),
           ),
@@ -2316,5 +2328,106 @@ class _HomeScreenState extends State<HomeScreen> {
     if (d.extrasType == ExtrasType.legBye) return '${d.totalRuns}Lb';
     return '${d.runsBatter}';
   }
+}
+
+enum _HeaderIconKind { sync, bolt, audit }
+
+class _HeaderVectorIcon extends StatelessWidget {
+  final _HeaderIconKind kind;
+  final Color color;
+  final double size;
+
+  const _HeaderVectorIcon({
+    required this.kind,
+    required this.color,
+    required this.size,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _HeaderIconPainter(kind: kind, color: color),
+      ),
+    );
+  }
+}
+
+class _HeaderIconPainter extends CustomPainter {
+  final _HeaderIconKind kind;
+  final Color color;
+
+  const _HeaderIconPainter({required this.kind, required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    switch (kind) {
+      case _HeaderIconKind.sync:
+        final stroke = Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w * 0.1
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round;
+        // Cloud outline with sync arc
+        final rect = Rect.fromLTWH(w * 0.14, h * 0.22, w * 0.72, h * 0.56);
+        canvas.drawArc(rect, -2.7, 2.3, false, stroke);
+        canvas.drawArc(rect, 0.44, 2.3, false, stroke);
+        // Top-right arrowhead
+        final p1 = Path()
+          ..moveTo(w * 0.68, h * 0.16)
+          ..lineTo(w * 0.84, h * 0.30)
+          ..lineTo(w * 0.66, h * 0.36);
+        canvas.drawPath(p1, stroke);
+        // Bottom-left arrowhead
+        final p2 = Path()
+          ..moveTo(w * 0.32, h * 0.84)
+          ..lineTo(w * 0.16, h * 0.70)
+          ..lineTo(w * 0.34, h * 0.64);
+        canvas.drawPath(p2, stroke);
+        break;
+
+      case _HeaderIconKind.bolt:
+        final fill = Paint()
+          ..color = color
+          ..style = PaintingStyle.fill;
+        final bolt = Path()
+          ..moveTo(w * 0.56, h * 0.08)
+          ..lineTo(w * 0.22, h * 0.54)
+          ..lineTo(w * 0.48, h * 0.54)
+          ..lineTo(w * 0.40, h * 0.92)
+          ..lineTo(w * 0.78, h * 0.44)
+          ..lineTo(w * 0.52, h * 0.44)
+          ..close();
+        canvas.drawPath(bolt, fill);
+        break;
+
+      case _HeaderIconKind.audit:
+        final stroke = Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w * 0.095
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round;
+        final doc = RRect.fromRectAndRadius(
+          Rect.fromLTWH(w * 0.20, h * 0.12, w * 0.60, h * 0.76),
+          Radius.circular(w * 0.12),
+        );
+        canvas.drawRRect(doc, stroke);
+        canvas.drawLine(Offset(w * 0.34, h * 0.35), Offset(w * 0.66, h * 0.35), stroke);
+        canvas.drawLine(Offset(w * 0.34, h * 0.52), Offset(w * 0.66, h * 0.52), stroke);
+        canvas.drawLine(Offset(w * 0.34, h * 0.69), Offset(w * 0.54, h * 0.69), stroke);
+        break;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _HeaderIconPainter oldDelegate) =>
+      oldDelegate.kind != kind || oldDelegate.color != color;
 }
 

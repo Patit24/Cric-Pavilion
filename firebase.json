@@ -20,11 +20,20 @@
         ]
       },
       {
-        "source": "**/*.@(wasm|otf|ttf|png|jpg|svg)",
+        "source": "**/*.@(wasm|png|jpg|svg)",
         "headers": [
           {
             "key": "Cache-Control",
             "value": "public, max-age=31536000, immutable"
+          }
+        ]
+      },
+      {
+        "source": "**/*.@(otf|ttf)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
           }
         ]
       },
