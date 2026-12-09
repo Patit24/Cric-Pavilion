@@ -540,16 +540,13 @@ class FirestoreDatabaseService {
     try {
       bool changed = false;
 
-      // Fetch all 8 collections concurrently in a single parallel batch
+      // Fetch only the 4 core collections on startup; players, deliveries, and
+      // scorecards stream once via _setupRealtimeListeners to avoid 2x reads.
       final results = await Future.wait([
         _firestore!.collection(colTournaments).get(),
         _firestore!.collection(colTeams).get(),
-        _firestore!.collection(colPlayers).get(),
         _firestore!.collection(colMatches).get(),
         _firestore!.collection(colInnings).get(),
-        _firestore!.collection(colDeliveries).get(),
-        _firestore!.collection(colBattingScorecards).get(),
-        _firestore!.collection(colBowlingScorecards).get(),
       ]);
 
       final tournSnap = results[0];
@@ -585,20 +582,7 @@ class FirestoreDatabaseService {
         }
       }
 
-      final playerSnap = results[2];
-      for (final doc in playerSnap.docs) {
-        _cloudDocIds.add('$colPlayers::${doc.id}');
-        final p = DatabasePersistenceService.playerFromMap(doc.data());
-        final idx = db.players.indexWhere((existing) => existing.id == p.id);
-        if (idx == -1) {
-          db.players.add(p);
-          changed = true;
-        } else {
-          db.players[idx] = p;
-        }
-      }
-
-      final matchSnap = results[3];
+      final matchSnap = results[2];
       final cloudMatchIds = <String>{};
       for (final doc in matchSnap.docs) {
         cloudMatchIds.add(doc.id);
@@ -632,7 +616,7 @@ class FirestoreDatabaseService {
         }
       }
 
-      final inningsSnap = results[4];
+      final inningsSnap = results[3];
       for (final doc in inningsSnap.docs) {
         _cloudDocIds.add('$colInnings::${doc.id}');
         final inn = DatabasePersistenceService.inningsFromMap(doc.data());
@@ -642,42 +626,6 @@ class FirestoreDatabaseService {
           changed = true;
         } else {
           db.inningsList[idx] = inn;
-        }
-      }
-
-      final delivSnap = results[5];
-      final existingDelIds = db.deliveries.map((d) => d.id).toSet();
-      for (final doc in delivSnap.docs) {
-        final d = DatabasePersistenceService.deliveryFromMap(doc.data());
-        if (!existingDelIds.contains(d.id)) {
-          db.deliveries.add(d);
-          existingDelIds.add(d.id);
-          changed = true;
-        }
-      }
-      db.deliveries.sort((a, b) => a.deliverySequence.compareTo(b.deliverySequence));
-
-      final batSnap = results[6];
-      for (final doc in batSnap.docs) {
-        final b = DatabasePersistenceService.battingScorecardFromMap(doc.data());
-        final idx = db.battingScorecards.indexWhere((existing) => existing.id == b.id);
-        if (idx == -1) {
-          db.battingScorecards.add(b);
-          changed = true;
-        } else {
-          db.battingScorecards[idx] = b;
-        }
-      }
-
-      final bowlSnap = results[7];
-      for (final doc in bowlSnap.docs) {
-        final bw = DatabasePersistenceService.bowlingScorecardFromMap(doc.data());
-        final idx = db.bowlingScorecards.indexWhere((existing) => existing.id == bw.id);
-        if (idx == -1) {
-          db.bowlingScorecards.add(bw);
-          changed = true;
-        } else {
-          db.bowlingScorecards[idx] = bw;
         }
       }
 
@@ -1080,53 +1028,15 @@ class FirestoreDatabaseService {
     }
   }
 
-  /// Asynchronous debounced push of state to Cloud Firestore
+  /// No-op: all mutations now push atomically to Firestore (`pushMatch`,
+  /// `pushTournament`, `pushTeam`, `pushLiveScoringEvent`, `deleteMatchDoc`, etc.).
+  /// Keeping a bulk dump on every `notifyListeners()` caused thousands of redundant
+  /// Firestore writes per session.
   static void pushStateInBackground(MockDatabase db) {
     if (!isFirebaseAvailable || isApplyingCloudUpdate) return;
     if (db.currentUser != null) {
       _lastActiveUser = db.currentUser;
     }
-
-    _debouncePushTimer?.cancel();
-    _debouncePushTimer = Timer(const Duration(milliseconds: 300), () async {
-      try {
-        final isAuth = await ensureFirebaseAuthForUser(db.currentUser);
-        if (!isAuth) return;
-
-        for (final m in db.matches) {
-          await pushMatch(m);
-        }
-        for (final inn in db.inningsList) {
-          await pushInnings(inn);
-        }
-        for (final b in db.battingScorecards) {
-          await pushBattingScorecard(b);
-        }
-        for (final bw in db.bowlingScorecards) {
-          await pushBowlingScorecard(bw);
-        }
-        for (final d in db.deliveries) {
-          await pushDelivery(d);
-        }
-        for (final t in db.tournaments) {
-          await pushTournament(t);
-        }
-        for (final tm in db.teams) {
-          await pushTeam(tm);
-        }
-        for (final p in db.players) {
-          await pushPlayer(p);
-        }
-        for (final delTeamId in db.deletedTeamIds.toList()) {
-          await _firestore!.collection(colTeams).doc(delTeamId).delete();
-        }
-        for (final delMatchId in db.deletedMatchIds.toList()) {
-          await _firestore!.collection(colMatches).doc(delMatchId).delete();
-        }
-      } catch (e) {
-        debugPrint('[FirestoreDatabaseService] pushStateInBackground error: $e');
-      }
-    });
   }
 
   static Future<void> deleteTeamDoc(String teamId, {UserAccount? user}) async {
