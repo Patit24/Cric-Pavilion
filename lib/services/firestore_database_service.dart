@@ -234,7 +234,7 @@ class FirestoreDatabaseService {
 
     // 1. Matches Realtime Stream
     final matchSub = _firestore!.collection(colMatches).snapshots().listen((snapshot) {
-      if (snapshot.docChanges.isEmpty) return;
+      if (snapshot.docChanges.isEmpty || snapshot.metadata.hasPendingWrites) return;
       isApplyingCloudUpdate = true;
       try {
         bool changed = false;
@@ -265,7 +265,7 @@ class FirestoreDatabaseService {
           lastCloudSyncTime = DateTime.now();
           cloudSyncCount++;
           db.notifyListeners();
-          DatabasePersistenceService.saveDatabase(db);
+          DatabasePersistenceService.scheduleSaveDatabase(db);
         }
       } catch (e) {
         debugPrint('[FirestoreDatabaseService] matches listener error: $e');
@@ -318,7 +318,7 @@ class FirestoreDatabaseService {
         if (changed) {
           lastCloudSyncTime = DateTime.now();
           db.notifyListeners();
-          DatabasePersistenceService.saveDatabase(db);
+          DatabasePersistenceService.scheduleSaveDatabase(db);
         }
       } catch (e) {
         debugPrint('[FirestoreDatabaseService] innings listener error: $e');
@@ -330,45 +330,9 @@ class FirestoreDatabaseService {
     });
     _subscriptions.add(inningsSub);
 
-    // 3. Deliveries Realtime Stream (Ball-by-Ball)
-    final deliverySub = _firestore!.collection(colDeliveries).snapshots().listen((snapshot) {
-      if (snapshot.docChanges.isEmpty) return;
-      isApplyingCloudUpdate = true;
-      try {
-        bool changed = false;
-        final existingIds = db.deliveries.map((d) => d.id).toSet();
-        for (final change in snapshot.docChanges) {
-          final data = change.doc.data();
-          if (data == null) continue;
-          final del = DatabasePersistenceService.deliveryFromMap(data);
-          if (!existingIds.contains(del.id)) {
-            db.deliveries.add(del);
-            existingIds.add(del.id);
-            changed = true;
-          } else {
-            final idx = db.deliveries.indexWhere((d) => d.id == del.id);
-            if (idx != -1 && db.deliveries[idx].isUndone != del.isUndone) {
-              db.deliveries[idx] = del;
-              changed = true;
-            }
-          }
-        }
-        if (changed) {
-          // Keep deliveries sorted by sequence
-          db.deliveries.sort((a, b) => a.deliverySequence.compareTo(b.deliverySequence));
-          lastCloudSyncTime = DateTime.now();
-          db.notifyListeners();
-          DatabasePersistenceService.saveDatabase(db);
-        }
-      } catch (e) {
-        debugPrint('[FirestoreDatabaseService] deliveries listener error: $e');
-      } finally {
-        isApplyingCloudUpdate = false;
-      }
-    }, onError: (err) {
-      debugPrint('[FirestoreDatabaseService] deliveries stream error: $err');
-    });
-    _subscriptions.add(deliverySub);
+    // 3. Deliveries are subscribed per-match on demand via
+    // subscribeToMatchDeliveries(db, matchId) when ScorerScreen or
+    // MatchDetailScreen opens, avoiding downloading all historical balls.
 
     // 4. Batting Scorecards Stream
     final batSub = _firestore!.collection(colBattingScorecards).snapshots().listen((snapshot) {
@@ -400,7 +364,7 @@ class FirestoreDatabaseService {
         if (changed) {
           lastCloudSyncTime = DateTime.now();
           db.notifyListeners();
-          DatabasePersistenceService.saveDatabase(db);
+          DatabasePersistenceService.scheduleSaveDatabase(db);
         }
       } catch (e) {
         debugPrint('[FirestoreDatabaseService] batting scorecards listener error: $e');
@@ -442,7 +406,7 @@ class FirestoreDatabaseService {
         if (changed) {
           lastCloudSyncTime = DateTime.now();
           db.notifyListeners();
-          DatabasePersistenceService.saveDatabase(db);
+          DatabasePersistenceService.scheduleSaveDatabase(db);
         }
       } catch (e) {
         debugPrint('[FirestoreDatabaseService] bowling scorecards listener error: $e');
@@ -475,7 +439,7 @@ class FirestoreDatabaseService {
         }
         if (changed) {
           db.notifyListeners();
-          DatabasePersistenceService.saveDatabase(db);
+          DatabasePersistenceService.scheduleSaveDatabase(db);
         }
       } catch (e) {
         debugPrint('[FirestoreDatabaseService] tournaments listener error: $e');
@@ -515,7 +479,7 @@ class FirestoreDatabaseService {
         }
         if (changed) {
           db.notifyListeners();
-          DatabasePersistenceService.saveDatabase(db);
+          DatabasePersistenceService.scheduleSaveDatabase(db);
         }
       } catch (e) {
         debugPrint('[FirestoreDatabaseService] teams listener error: $e');
@@ -548,7 +512,7 @@ class FirestoreDatabaseService {
         }
         if (changed) {
           db.notifyListeners();
-          DatabasePersistenceService.saveDatabase(db);
+          DatabasePersistenceService.scheduleSaveDatabase(db);
         }
       } catch (e) {
         debugPrint('[FirestoreDatabaseService] players listener error: $e');
@@ -817,56 +781,68 @@ class FirestoreDatabaseService {
   }
 
   /// Pushes single Innings to Firestore
-  static Future<void> pushInnings(Innings innings) async {
+  static Future<void> pushInnings(Innings innings) {
     markLocalInningsWrite(innings);
-    if (!isFirebaseAvailable || _firestore == null) return;
-    try {
-      final isAuth = await ensureFirebaseAuthForUser(null);
-      if (!isAuth) return;
-      final payload = _sanitizePayload(DatabasePersistenceService.inningsToMap(innings), collection: colInnings);
-      await _firestore!.collection(colInnings).doc(innings.id).set(payload, SetOptions(merge: true));
-    } catch (e) {
-      debugPrint('[FirestoreDatabaseService] pushInnings error: $e');
-    }
+    if (!isFirebaseAvailable || _firestore == null) return Future.value();
+    final id = innings.id;
+    final payload = _sanitizePayload(DatabasePersistenceService.inningsToMap(innings), collection: colInnings);
+    return _enqueueWrite(() async {
+      try {
+        final isAuth = await ensureFirebaseAuthForUser(null);
+        if (!isAuth) return;
+        await _firestore!.collection(colInnings).doc(id).set(payload, SetOptions(merge: true));
+      } catch (e) {
+        debugPrint('[FirestoreDatabaseService] pushInnings error: $e');
+      }
+    });
   }
 
   /// Pushes single Delivery (ball-by-ball) to Firestore
-  static Future<void> pushDelivery(Delivery delivery) async {
-    if (!isFirebaseAvailable || _firestore == null) return;
-    try {
-      final isAuth = await ensureFirebaseAuthForUser(null);
-      if (!isAuth) return;
-      final payload = _sanitizePayload(DatabasePersistenceService.deliveryToMap(delivery), collection: colDeliveries);
-      await _firestore!.collection(colDeliveries).doc(delivery.id).set(payload, SetOptions(merge: true));
-    } catch (e) {
-      debugPrint('[FirestoreDatabaseService] pushDelivery error: $e');
-    }
+  static Future<void> pushDelivery(Delivery delivery) {
+    if (!isFirebaseAvailable || _firestore == null) return Future.value();
+    final id = delivery.id;
+    final payload = _sanitizePayload(DatabasePersistenceService.deliveryToMap(delivery), collection: colDeliveries);
+    return _enqueueWrite(() async {
+      try {
+        final isAuth = await ensureFirebaseAuthForUser(null);
+        if (!isAuth) return;
+        await _firestore!.collection(colDeliveries).doc(id).set(payload, SetOptions(merge: true));
+      } catch (e) {
+        debugPrint('[FirestoreDatabaseService] pushDelivery error: $e');
+      }
+    });
   }
 
   /// Pushes single BattingScorecard to Firestore
-  static Future<void> pushBattingScorecard(BattingScorecard card) async {
-    if (!isFirebaseAvailable || _firestore == null) return;
-    try {
-      final isAuth = await ensureFirebaseAuthForUser(null);
-      if (!isAuth) return;
-      final payload = _sanitizePayload(DatabasePersistenceService.battingScorecardToMap(card));
-      await _firestore!.collection(colBattingScorecards).doc(card.id).set(payload, SetOptions(merge: true));
-    } catch (e) {
-      debugPrint('[FirestoreDatabaseService] pushBattingScorecard error: $e');
-    }
+  static Future<void> pushBattingScorecard(BattingScorecard card) {
+    if (!isFirebaseAvailable || _firestore == null) return Future.value();
+    final id = card.id;
+    final payload = _sanitizePayload(DatabasePersistenceService.battingScorecardToMap(card));
+    return _enqueueWrite(() async {
+      try {
+        final isAuth = await ensureFirebaseAuthForUser(null);
+        if (!isAuth) return;
+        await _firestore!.collection(colBattingScorecards).doc(id).set(payload, SetOptions(merge: true));
+      } catch (e) {
+        debugPrint('[FirestoreDatabaseService] pushBattingScorecard error: $e');
+      }
+    });
   }
 
   /// Pushes single BowlingScorecard to Firestore
-  static Future<void> pushBowlingScorecard(BowlingScorecard card) async {
-    if (!isFirebaseAvailable || _firestore == null) return;
-    try {
-      final isAuth = await ensureFirebaseAuthForUser(null);
-      if (!isAuth) return;
-      final payload = _sanitizePayload(DatabasePersistenceService.bowlingScorecardToMap(card));
-      await _firestore!.collection(colBowlingScorecards).doc(card.id).set(payload, SetOptions(merge: true));
-    } catch (e) {
-      debugPrint('[FirestoreDatabaseService] pushBowlingScorecard error: $e');
-    }
+  static Future<void> pushBowlingScorecard(BowlingScorecard card) {
+    if (!isFirebaseAvailable || _firestore == null) return Future.value();
+    final id = card.id;
+    final payload = _sanitizePayload(DatabasePersistenceService.bowlingScorecardToMap(card));
+    return _enqueueWrite(() async {
+      try {
+        final isAuth = await ensureFirebaseAuthForUser(null);
+        if (!isAuth) return;
+        await _firestore!.collection(colBowlingScorecards).doc(id).set(payload, SetOptions(merge: true));
+      } catch (e) {
+        debugPrint('[FirestoreDatabaseService] pushBowlingScorecard error: $e');
+      }
+    });
   }
 
   /// Pushes single Tournament to Firestore
@@ -1024,6 +1000,74 @@ class FirestoreDatabaseService {
     }
   }
 
+  static StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _matchDeliverySub;
+  static String? _subscribedDeliveryMatchId;
+
+  /// Subscribes to ball-by-ball deliveries for a single [matchId].
+  static void subscribeToMatchDeliveries(MockDatabase db, String matchId) {
+    if (!isFirebaseAvailable || _firestore == null || matchId.isEmpty) return;
+    if (_subscribedDeliveryMatchId == matchId && _matchDeliverySub != null) return;
+    _matchDeliverySub?.cancel();
+    _subscribedDeliveryMatchId = matchId;
+    _matchDeliverySub = _firestore!
+        .collection(colDeliveries)
+        .where('matchId', isEqualTo: matchId)
+        .snapshots()
+        .listen((snapshot) {
+      if (snapshot.docChanges.isEmpty || snapshot.metadata.hasPendingWrites) return;
+      isApplyingCloudUpdate = true;
+      try {
+        bool changed = false;
+        final existingIds = db.deliveries.map((d) => d.id).toSet();
+        for (final change in snapshot.docChanges) {
+          final data = change.doc.data();
+          if (data == null) continue;
+          final del = DatabasePersistenceService.deliveryFromMap(data);
+          if (!existingIds.contains(del.id)) {
+            db.deliveries.add(del);
+            existingIds.add(del.id);
+            changed = true;
+          } else {
+            final idx = db.deliveries.indexWhere((d) => d.id == del.id);
+            if (idx != -1 && db.deliveries[idx].isUndone != del.isUndone) {
+              db.deliveries[idx] = del;
+              changed = true;
+            }
+          }
+        }
+        if (changed) {
+          db.deliveries.sort((a, b) => a.deliverySequence.compareTo(b.deliverySequence));
+          lastCloudSyncTime = DateTime.now();
+          db.notifyListeners();
+          DatabasePersistenceService.scheduleSaveDatabase(db);
+        }
+      } catch (e) {
+        debugPrint('[FirestoreDatabaseService] match deliveries listener error: $e');
+      } finally {
+        isApplyingCloudUpdate = false;
+      }
+    }, onError: (err) {
+      debugPrint('[FirestoreDatabaseService] match deliveries stream error: $err');
+    });
+  }
+
+  /// Unsubscribes from the active per-match deliveries stream.
+  static void unsubscribeFromMatchDeliveries() {
+    _matchDeliverySub?.cancel();
+    _matchDeliverySub = null;
+    _subscribedDeliveryMatchId = null;
+  }
+
+  static Future<void> _writeQueue = Future<void>.value();
+
+  /// Serializes Firestore writes in strict FIFO order so rapid ball-by-ball
+  /// scoring never commits out of order.
+  static Future<void> _enqueueWrite(Future<void> Function() task) {
+    final next = _writeQueue.then((_) => task(), onError: (_) => task());
+    _writeQueue = next.catchError((_) {});
+    return next;
+  }
+
   /// Immediate push for ball recording (delivery, innings, scorecards, match)
   static Future<void> pushLiveScoringEvent({
     required MatchModel match,
@@ -1032,45 +1076,79 @@ class FirestoreDatabaseService {
     required List<BattingScorecard> batCards,
     required List<BowlingScorecard> bowlCards,
     UserAccount? activeUser,
-  }) async {
+  }) {
     markLocalInningsWrite(innings);
-    if (!isFirebaseAvailable || _firestore == null) return;
-    try {
-      final isAuth = await ensureFirebaseAuthForUser(activeUser);
-      if (!isAuth) return;
+    if (!isFirebaseAvailable || _firestore == null) return Future.value();
 
-      final batch = _firestore!.batch();
+    // Snapshot payloads synchronously at call time so rapid consecutive taps
+    // cannot mutate the map before the batch commits.
+    final deliveryId = delivery.id;
+    final deliveryPayload = _sanitizePayload(
+      DatabasePersistenceService.deliveryToMap(delivery),
+      collection: colDeliveries,
+    );
+    final inningsId = innings.id;
+    final inningsPayload = _sanitizePayload(
+      DatabasePersistenceService.inningsToMap(innings),
+      collection: colInnings,
+    );
+    final matchId = match.id;
+    final matchPayload = _sanitizePayload(
+      DatabasePersistenceService.matchToMap(match),
+      collection: colMatches,
+    );
+    final batPayloads = [
+      for (final b in batCards)
+        (id: b.id, data: _sanitizePayload(DatabasePersistenceService.battingScorecardToMap(b))),
+    ];
+    final bowlPayloads = [
+      for (final bw in bowlCards)
+        (id: bw.id, data: _sanitizePayload(DatabasePersistenceService.bowlingScorecardToMap(bw))),
+    ];
 
-      // 1. Delivery doc
-      final delRef = _firestore!.collection(colDeliveries).doc(delivery.id);
-      batch.set(delRef, _sanitizePayload(DatabasePersistenceService.deliveryToMap(delivery), collection: colDeliveries), SetOptions(merge: true));
+    return _enqueueWrite(() async {
+      try {
+        final isAuth = await ensureFirebaseAuthForUser(activeUser);
+        if (!isAuth) return;
 
-      // 2. Innings doc
-      final innRef = _firestore!.collection(colInnings).doc(innings.id);
-      batch.set(innRef, _sanitizePayload(DatabasePersistenceService.inningsToMap(innings), collection: colInnings), SetOptions(merge: true));
+        final batch = _firestore!.batch();
+        batch.set(
+          _firestore!.collection(colDeliveries).doc(deliveryId),
+          deliveryPayload,
+          SetOptions(merge: true),
+        );
+        batch.set(
+          _firestore!.collection(colInnings).doc(inningsId),
+          inningsPayload,
+          SetOptions(merge: true),
+        );
+        batch.set(
+          _firestore!.collection(colMatches).doc(matchId),
+          matchPayload,
+          SetOptions(merge: true),
+        );
+        for (final b in batPayloads) {
+          batch.set(
+            _firestore!.collection(colBattingScorecards).doc(b.id),
+            b.data,
+            SetOptions(merge: true),
+          );
+        }
+        for (final bw in bowlPayloads) {
+          batch.set(
+            _firestore!.collection(colBowlingScorecards).doc(bw.id),
+            bw.data,
+            SetOptions(merge: true),
+          );
+        }
 
-      // 3. Match doc
-      final matchRef = _firestore!.collection(colMatches).doc(match.id);
-      batch.set(matchRef, _sanitizePayload(DatabasePersistenceService.matchToMap(match), collection: colMatches), SetOptions(merge: true));
-
-      // 4. Batting Scorecards
-      for (final b in batCards) {
-        final bRef = _firestore!.collection(colBattingScorecards).doc(b.id);
-        batch.set(bRef, _sanitizePayload(DatabasePersistenceService.battingScorecardToMap(b)), SetOptions(merge: true));
+        await batch.commit();
+        lastCloudSyncTime = DateTime.now();
+        cloudSyncCount++;
+      } catch (e) {
+        debugPrint('[FirestoreDatabaseService] pushLiveScoringEvent error: $e');
       }
-
-      // 5. Bowling Scorecards
-      for (final bw in bowlCards) {
-        final bwRef = _firestore!.collection(colBowlingScorecards).doc(bw.id);
-        batch.set(bwRef, _sanitizePayload(DatabasePersistenceService.bowlingScorecardToMap(bw)), SetOptions(merge: true));
-      }
-
-      await batch.commit();
-      lastCloudSyncTime = DateTime.now();
-      cloudSyncCount++;
-    } catch (e) {
-      debugPrint('[FirestoreDatabaseService] pushLiveScoringEvent error: $e');
-    }
+    });
   }
 
   /// No-op: all mutations now push atomically to Firestore (`pushMatch`,

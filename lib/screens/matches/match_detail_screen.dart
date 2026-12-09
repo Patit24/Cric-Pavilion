@@ -45,12 +45,15 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
     _tabController = TabController(length: 8, vsync: this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<MockDatabase>().recordMatchView(widget.matchId);
+      final db = context.read<MockDatabase>();
+      db.recordMatchView(widget.matchId);
+      FirestoreDatabaseService.subscribeToMatchDeliveries(db, widget.matchId);
     });
   }
 
   @override
   void dispose() {
+    FirestoreDatabaseService.unsubscribeFromMatchDeliveries();
     _tabController.dispose();
     super.dispose();
   }

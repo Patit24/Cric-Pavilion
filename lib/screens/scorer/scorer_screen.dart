@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../models/models.dart';
 import '../../services/mock_database.dart';
+import '../../services/firestore_database_service.dart';
 import '../../services/cricket_rules_engine.dart';
 import '../../theme/neo_glass_theme.dart';
 import 'crease_hud_widget.dart';
@@ -40,6 +41,19 @@ class _ScorerScreenState extends State<ScorerScreen> {
   void initState() {
     super.initState();
     selectedMatchId = widget.initialMatchId ?? 'match_1';
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      FirestoreDatabaseService.subscribeToMatchDeliveries(
+        context.read<MockDatabase>(),
+        selectedMatchId,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    FirestoreDatabaseService.unsubscribeFromMatchDeliveries();
+    super.dispose();
   }
 
   @override

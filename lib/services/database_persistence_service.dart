@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -50,6 +51,18 @@ class DatabasePersistenceService {
         debugPrint('DatabasePersistenceService saveCurrentUserSession error: $e');
       }
     }
+  }
+
+  static Timer? _saveDebounceTimer;
+
+  /// Debounced local cache persistence so rapid ball-by-ball scoring or
+  /// Firestore snapshots never block the UI thread on every single event.
+  static void scheduleSaveDatabase(MockDatabase db) {
+    if (!isPersistenceEnabled) return;
+    _saveDebounceTimer?.cancel();
+    _saveDebounceTimer = Timer(const Duration(milliseconds: 1500), () {
+      saveDatabase(db);
+    });
   }
 
   /// Saves the complete state of MockDatabase to permanent storage.
