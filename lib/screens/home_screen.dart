@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -2168,6 +2169,23 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  static final Map<String, Uint8List> _base64ImageCache = {};
+
+  Uint8List? _decodeCachedBase64(String dataUrl) {
+    final cached = _base64ImageCache[dataUrl];
+    if (cached != null) return cached;
+    try {
+      final bytes = base64Decode(dataUrl.split(',').last);
+      if (_base64ImageCache.length > 120) {
+        _base64ImageCache.clear();
+      }
+      _base64ImageCache[dataUrl] = bytes;
+      return bytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Widget _buildUpcomingTournamentCard(BuildContext context, MockDatabase db, Tournament tourn) {
     final registeredTeams = db.teams.where((t) => t.tournamentId == tourn.id).toList();
     final fixturesCount = db.matches.where((m) => m.tournamentId == tourn.id).length;
@@ -2189,20 +2207,41 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           );
       if (logo.startsWith('data:image')) {
-        try {
-          final bytes = base64Decode(logo.split(',').last);
+        final bytes = _decodeCachedBase64(logo);
+        if (bytes != null) {
           return ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: Image.memory(bytes, width: 48, height: 48, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback()),
+            child: Image.memory(
+              bytes,
+              width: 48,
+              height: 48,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                if (wasSynchronouslyLoaded || frame != null) return child;
+                return fallback();
+              },
+              errorBuilder: (_, __, ___) => fallback(),
+            ),
           );
-        } catch (_) {
-          return fallback();
         }
+        return fallback();
       }
       if (logo.isNotEmpty) {
         return ClipRRect(
           borderRadius: BorderRadius.circular(12),
-          child: Image.network(logo, width: 48, height: 48, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback()),
+          child: Image.network(
+            logo,
+            width: 48,
+            height: 48,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+              if (wasSynchronouslyLoaded || frame != null) return child;
+              return fallback();
+            },
+            errorBuilder: (_, __, ___) => fallback(),
+          ),
         );
       }
       return fallback();

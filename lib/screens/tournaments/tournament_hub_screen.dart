@@ -316,15 +316,36 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
 
     final logo = tourn.logoUrl.trim();
     if (logo.startsWith('data:image')) {
-      try {
-        final bytes = base64Decode(logo.split(',').last);
-        return Image.memory(bytes, width: 48, height: 48, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback());
-      } catch (_) {
-        return fallback();
+      final bytes = _decodeCachedBase64(logo);
+      if (bytes != null) {
+        return Image.memory(
+          bytes,
+          width: 48,
+          height: 48,
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+            if (wasSynchronouslyLoaded || frame != null) return child;
+            return fallback();
+          },
+          errorBuilder: (_, __, ___) => fallback(),
+        );
       }
+      return fallback();
     }
     if (logo.isNotEmpty) {
-      return Image.network(logo, width: 48, height: 48, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback());
+      return Image.network(
+        logo,
+        width: 48,
+        height: 48,
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+          if (wasSynchronouslyLoaded || frame != null) return child;
+          return fallback();
+        },
+        errorBuilder: (_, __, ___) => fallback(),
+      );
     }
     return fallback();
   }
