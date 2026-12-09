@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../models/models.dart';
+import '../../services/firestore_database_service.dart';
 import '../../services/google_auth_service.dart';
 import '../../services/mock_database.dart';
 import '../../services/qualification_engine.dart';
@@ -1920,6 +1921,28 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                         cfg.fixturesPublished ? 'Hide from Public' : 'Publish Fixtures',
                         style: const TextStyle(fontSize: 11.5),
                       ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final ok = await FirestoreDatabaseService.syncTournamentNow(
+                          db,
+                          tourn.id,
+                        );
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            backgroundColor:
+                                ok ? NeoGlassTheme.neonEmerald : Colors.redAccent,
+                            content: Text(
+                              ok
+                                  ? 'Synced tournament groups, fixtures & Road to Final to Cloud!'
+                                  : 'Cloud sync failed — please sign in and try again.',
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.cloud_upload_outlined, size: 15),
+                      label: const Text('Sync Cloud', style: TextStyle(fontSize: 11.5)),
                     ),
                   ],
                 ),

@@ -733,10 +733,78 @@ class FirestoreDatabaseService {
           await pushInnings(inn);
         }
       }
+      // Sync pending local deletions to Cloud Firestore so other devices don't keep stale docs
+      for (final delMatchId in db.deletedMatchIds.toList()) {
+        if (_cloudDocIds.contains('$colMatches::$delMatchId')) {
+          await deleteMatchDoc(delMatchId, user: db.currentUser);
+          _cloudDocIds.remove('$colMatches::$delMatchId');
+        }
+      }
+      for (final delTeamId in db.deletedTeamIds.toList()) {
+        if (_cloudDocIds.contains('$colTeams::$delTeamId')) {
+          await deleteTeamDoc(delTeamId, user: db.currentUser);
+          _cloudDocIds.remove('$colTeams::$delTeamId');
+        }
+      }
       // Note: deliveries & scorecards are pushed atomically during live scoring;
       // avoid bulk-pushing deliveries on app init to prevent unnecessary write costs.
     } catch (e) {
       debugPrint('[FirestoreDatabaseService] pushMissingLocalRecords notice: $e');
+    }
+  }
+
+  /// Force-syncs a single tournament's structure, teams, and matches to Firestore
+  /// and removes any orphaned cloud matches/teams that were deleted locally.
+  static Future<bool> syncTournamentNow(MockDatabase db, String tournamentId) async {
+    if (!isFirebaseAvailable || _firestore == null) return false;
+    final isAuth = await ensureFirebaseAuthForUser(db.currentUser);
+    if (!isAuth || _auth?.currentUser?.isAnonymous == true) return false;
+
+    try {
+      final tourn = db.tournaments.where((t) => t.id == tournamentId).firstOrNull;
+      if (tourn != null) {
+        await pushTournament(tourn);
+      }
+
+      final localTeams = db.teams.where((t) => t.tournamentId == tournamentId).toList();
+      final localTeamIds = localTeams.map((t) => t.id).toSet();
+      for (final tm in localTeams) {
+        await pushTeam(tm);
+      }
+
+      final localMatches = db.matches.where((m) => m.tournamentId == tournamentId).toList();
+      final localMatchIds = localMatches.map((m) => m.id).toSet();
+      for (final m in localMatches) {
+        await pushMatch(m);
+        for (final inn in db.inningsList.where((i) => i.matchId == m.id)) {
+          await pushInnings(inn);
+        }
+      }
+
+      // Remove stale cloud matches/teams for this tournament that no longer exist locally
+      final cloudMatches = await _firestore!
+          .collection(colMatches)
+          .where('tournamentId', isEqualTo: tournamentId)
+          .get();
+      for (final doc in cloudMatches.docs) {
+        if (!localMatchIds.contains(doc.id)) {
+          await doc.reference.delete();
+        }
+      }
+
+      final cloudTeams = await _firestore!
+          .collection(colTeams)
+          .where('tournamentId', isEqualTo: tournamentId)
+          .get();
+      for (final doc in cloudTeams.docs) {
+        if (!localTeamIds.contains(doc.id)) {
+          await doc.reference.delete();
+        }
+      }
+      return true;
+    } catch (e) {
+      debugPrint('[FirestoreDatabaseService] syncTournamentNow error: $e');
+      return false;
     }
   }
 
