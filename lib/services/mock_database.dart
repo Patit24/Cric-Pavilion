@@ -8679,6 +8679,7 @@ class MockDatabase extends ChangeNotifier {
     final bool isWin = trimmed.startsWith('Winner of ');
     final bool isLose = trimmed.startsWith('Loser of ');
     if (!isWin && !isLose) return trimmed;
+    final prefix = isWin ? 'Winner' : 'Loser';
     final ref = trimmed
         .substring(isWin ? 'Winner of '.length : 'Loser of '.length)
         .trim();
@@ -8687,8 +8688,12 @@ class MockDatabase extends ChangeNotifier {
             m.id == ref ||
             m.stage.trim().toLowerCase() == ref.toLowerCase())
         .firstOrNull;
-    if (refMatch == null) return trimmed;
-    final prefix = isWin ? 'Winner' : 'Loser';
+    if (refMatch == null) {
+      if (ref.startsWith('match_') || ref.contains('_')) {
+        return '$prefix of Previous Match';
+      }
+      return trimmed;
+    }
     final scopeMatches = matches
         .where((m) =>
             m.tournamentId == refMatch.tournamentId &&
@@ -8698,11 +8703,6 @@ class MockDatabase extends ChangeNotifier {
         .toList();
     final idx = scopeMatches.indexWhere((m) => m.id == refMatch.id);
     final matchLabel = idx >= 0 ? 'Match ${idx + 1}' : refMatch.stage;
-    final tA = getTeam(refMatch.teamAId)?.shortName;
-    final tB = getTeam(refMatch.teamBId)?.shortName;
-    if (tA != null && tB != null) {
-      return '$prefix of $matchLabel ($tA vs $tB)';
-    }
     return '$prefix of $matchLabel';
   }
 
