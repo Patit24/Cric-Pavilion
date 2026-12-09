@@ -754,21 +754,30 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
               ],
             ),
           ),
-        // Sub-filter pills
+        // Unified Segmented Control for Match Status
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _buildFilterPill('All (${allTournMatches.length})', 'all'),
-                const SizedBox(width: 8),
-                _buildFilterPill('Live (${allTournMatches.where((m) => m.status == MatchStatus.live).length})', 'live'),
-                const SizedBox(width: 8),
-                _buildFilterPill('Upcoming (${allTournMatches.where((m) => m.status == MatchStatus.scheduled || m.status == MatchStatus.toss).length})', 'upcoming'),
-                const SizedBox(width: 8),
-                _buildFilterPill('Past (${allTournMatches.where((m) => m.status == MatchStatus.completed).length})', 'past'),
-              ],
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildFilterPill('All (${allTournMatches.length})', 'all'),
+                  const SizedBox(width: 4),
+                  _buildFilterPill('Live (${allTournMatches.where((m) => m.status == MatchStatus.live).length})', 'live'),
+                  const SizedBox(width: 4),
+                  _buildFilterPill('Upcoming (${allTournMatches.where((m) => m.status == MatchStatus.scheduled || m.status == MatchStatus.toss).length})', 'upcoming'),
+                  const SizedBox(width: 4),
+                  _buildFilterPill('Past (${allTournMatches.where((m) => m.status == MatchStatus.completed).length})', 'past'),
+                ],
+              ),
             ),
           ),
         ),
@@ -877,19 +886,30 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     final isSelected = _matchFilter == value;
     return GestureDetector(
       onTap: () => setState(() => _matchFilter = value),
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        curve: const Cubic(0.23, 1, 0.32, 1),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF0F172A) : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: isSelected ? const Color(0xFF0F172A) : const Color(0xFFE2E8F0)),
+          color: isSelected ? const Color(0xFF0F172A) : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: const Color(0xFF0F172A).withValues(alpha: 0.12),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
         ),
         child: Text(
           label,
           style: TextStyle(
             color: isSelected ? Colors.white : const Color(0xFF475569),
             fontSize: 12,
-            fontWeight: FontWeight.w700,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ),
@@ -899,14 +919,63 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
   String _friendlyMatchSource(MockDatabase db, String src) =>
       db.formatMatchSourceLabel(src);
 
+  Widget _buildMatchTeamAvatar(Team team) {
+    if (team.logoUrl.trim().isNotEmpty) {
+      return Container(
+        width: 30,
+        height: 30,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+          image: DecorationImage(
+            image: NetworkImage(team.logoUrl),
+            fit: BoxFit.cover,
+          ),
+        ),
+      );
+    }
+    final upper = team.name.toUpperCase();
+    final String mono = upper.startsWith('WINNER')
+        ? 'W'
+        : (upper.startsWith('LOSER') ? 'L' : team.shortName.characters.take(2).toString());
+    final bool isWin = upper.startsWith('WINNER');
+    final Color tint = isWin
+        ? const Color(0xFF059669)
+        : (upper.startsWith('LOSER') ? const Color(0xFFD97706) : const Color(0xFF475569));
+    return Container(
+      width: 30,
+      height: 30,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: tint.withValues(alpha: 0.10),
+        border: Border.all(color: tint.withValues(alpha: 0.28)),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        mono,
+        style: TextStyle(
+          color: tint,
+          fontSize: 11,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+    );
+  }
+
   Widget _buildMatchCard(BuildContext context, MockDatabase db, MatchModel m, bool canScore) {
     final teamA = db.resolveTeamOrSource(m.teamAId, m.sourceA);
     final teamB = db.resolveTeamOrSource(m.teamBId, m.sourceB);
+    final bool teamsResolved =
+        db.getTeam(m.teamAId) != null && db.getTeam(m.teamBId) != null;
     final inn1 = db.inningsList.where((i) => i.matchId == m.id && i.inningsNumber == 1).firstOrNull;
     final inn2 = db.inningsList.where((i) => i.matchId == m.id && i.inningsNumber == 2).firstOrNull;
 
     final isLive = m.status == MatchStatus.live;
     final isCompleted = m.status == MatchStatus.completed;
+    final bool showInn1Score = inn1 != null &&
+        (isLive || isCompleted || inn1.totalRuns > 0 || inn1.legalBalls > 0);
+    final bool showInn2Score = inn2 != null &&
+        (isLive || isCompleted || inn2.totalRuns > 0 || inn2.legalBalls > 0);
 
     final String statusText;
     final String timingText = dateFormat.format(m.dateTime);
@@ -924,29 +993,30 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
       statusText = 'Scheduled: $timingText';
     }
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isLive ? const Color(0xFF10B981) : const Color(0xFFE2E8F0),
-          width: isLive ? 1.6 : 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: isLive
-                ? const Color(0xFF10B981).withValues(alpha: 0.10)
-                : const Color(0xFF0F172A).withValues(alpha: 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+    return _TactilePressCard(
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isLive ? const Color(0xFF10B981) : const Color(0xFFE2E8F0),
+            width: isLive ? 1.5 : 1,
           ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+          boxShadow: [
+            BoxShadow(
+              color: isLive
+                  ? const Color(0xFF10B981).withValues(alpha: 0.10)
+                  : const Color(0xFF0F172A).withValues(alpha: 0.035),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
             // Stage & Status row
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1012,16 +1082,20 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
             // Team A Row
             Row(
               children: [
-                CircleAvatar(radius: 14, backgroundImage: NetworkImage(teamA.logoUrl)),
+                _buildMatchTeamAvatar(teamA),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     teamA.name,
-                    style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 14, fontWeight: FontWeight.w800),
+                    style: TextStyle(
+                      color: teamsResolved ? GlassTokens.inkPrimary : const Color(0xFF334155),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                if (inn1 != null)
+                if (showInn1Score)
                   Text(
                     '${inn1.totalRuns}/${inn1.wickets} (${inn1.oversStr})',
                     style: const TextStyle(
@@ -1038,16 +1112,20 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
             // Team B Row
             Row(
               children: [
-                CircleAvatar(radius: 14, backgroundImage: NetworkImage(teamB.logoUrl)),
+                _buildMatchTeamAvatar(teamB),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     teamB.name,
-                    style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 14, fontWeight: FontWeight.w800),
+                    style: TextStyle(
+                      color: teamsResolved ? GlassTokens.inkPrimary : const Color(0xFF334155),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                if (inn2 != null)
+                if (showInn2Score)
                   Text(
                     '${inn2.totalRuns}/${inn2.wickets} (${inn2.oversStr})',
                     style: const TextStyle(
@@ -1090,50 +1168,76 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                 // Ball-by-ball Scorer button for authorized user, or Join Scoring for others
                 if (canScore) ...[
                   Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        if (!db.areTeamsReadyForScoring(m.teamAId, m.teamBId)) {
-                          showDialog(
-                            context: context,
-                            builder: (ctx) => FillTeamSquadDialog(
-                              match: m,
-                              db: db,
-                              onSquadsSaved: () => setState(() {}),
+                    child: !teamsResolved
+                        ? Container(
+                            padding: const EdgeInsets.symmetric(vertical: 9),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: const Color(0xFFE2E8F0)),
                             ),
-                          );
-                        } else {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (ctx) => ScorerScreen(initialMatchId: m.id),
+                            child: const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.hourglass_empty_rounded,
+                                    size: 13, color: Color(0xFF64748B)),
+                                SizedBox(width: 6),
+                                Text(
+                                  'Awaiting Source Match',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                              ],
                             ),
-                          );
-                        }
-                      },
-                      icon: Icon(
-                        !db.areTeamsReadyForScoring(m.teamAId, m.teamBId)
-                            ? Icons.phonelink_lock
-                            : Icons.radio_button_checked,
-                        size: 14,
-                      ),
-                      label: Text(
-                        !db.areTeamsReadyForScoring(m.teamAId, m.teamBId)
-                            ? 'Fill Players to Score'
-                            : (isLive ? '🔴 Live Scorer Console' : '🪙 Coin Toss & Start'),
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: !db.areTeamsReadyForScoring(m.teamAId, m.teamBId)
-                            ? Colors.amber.shade800
-                            : const Color(0xFF009270),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                    ),
+                          )
+                        : ElevatedButton.icon(
+                            onPressed: () {
+                              if (!db.areTeamsReadyForScoring(m.teamAId, m.teamBId)) {
+                                showDialog(
+                                  context: context,
+                                  builder: (ctx) => FillTeamSquadDialog(
+                                    match: m,
+                                    db: db,
+                                    onSquadsSaved: () => setState(() {}),
+                                  ),
+                                );
+                              } else {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (ctx) => ScorerScreen(initialMatchId: m.id),
+                                  ),
+                                );
+                              }
+                            },
+                            icon: Icon(
+                              !db.areTeamsReadyForScoring(m.teamAId, m.teamBId)
+                                  ? Icons.phonelink_lock
+                                  : Icons.radio_button_checked,
+                              size: 14,
+                            ),
+                            label: Text(
+                              !db.areTeamsReadyForScoring(m.teamAId, m.teamBId)
+                                  ? 'Fill Players to Score'
+                                  : (isLive ? 'Live Scorer Console' : 'Coin Toss & Start'),
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              elevation: 0,
+                              backgroundColor: !db.areTeamsReadyForScoring(m.teamAId, m.teamBId)
+                                  ? const Color(0xFFD97706)
+                                  : const Color(0xFF009270),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 9),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                          ),
                   ),
                   const SizedBox(width: 8),
-                ] else if (!isCompleted) ...[
+                ] else if (!isCompleted && teamsResolved) ...[
                   Expanded(
                     child: ElevatedButton.icon(
                       onPressed: () {
@@ -1183,6 +1287,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -5597,6 +5702,34 @@ class _QualificationScenariosSectionState extends State<_QualificationScenariosS
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Tactile press wrapper following Emil Kowalski's 160ms ease-out scale feedback.
+class _TactilePressCard extends StatefulWidget {
+  final Widget child;
+  const _TactilePressCard({required this.child});
+
+  @override
+  State<_TactilePressCard> createState() => _TactilePressCardState();
+}
+
+class _TactilePressCardState extends State<_TactilePressCard> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: (_) => setState(() => _pressed = true),
+      onPointerUp: (_) => setState(() => _pressed = false),
+      onPointerCancel: (_) => setState(() => _pressed = false),
+      child: AnimatedScale(
+        scale: _pressed ? 0.985 : 1.0,
+        duration: const Duration(milliseconds: 160),
+        curve: const Cubic(0.23, 1, 0.32, 1),
+        child: widget.child,
       ),
     );
   }
