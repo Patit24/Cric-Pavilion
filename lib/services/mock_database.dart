@@ -5296,6 +5296,15 @@ class MockDatabase extends ChangeNotifier {
       );
     }
 
+    FirestoreDatabaseService.pushTournament(newTourn);
+    for (final tm in createdTeams) {
+      FirestoreDatabaseService.pushTeam(tm);
+    }
+    final createdTeamIdSet = createdTeams.map((t) => t.id).toSet();
+    for (final pl in players.where((p) => createdTeamIdSet.contains(p.teamId))) {
+      FirestoreDatabaseService.pushPlayer(pl);
+    }
+    persistState();
     notifyListeners();
     return newTourn;
   }
@@ -5761,6 +5770,10 @@ class MockDatabase extends ChangeNotifier {
       details: 'Created direct match: $matchName between ${teamA.name} and ${teamB.name}',
       performedBy: currentUser?.fullName ?? 'Organizer',
     );
+    FirestoreDatabaseService.pushMatch(newMatch);
+    FirestoreDatabaseService.pushInnings(inn1);
+    FirestoreDatabaseService.pushInnings(inn2);
+    persistState();
     notifyListeners();
     return newMatch;
   }
@@ -7575,6 +7588,10 @@ class MockDatabase extends ChangeNotifier {
       ),
     );
 
+    FirestoreDatabaseService.pushMatch(newMatch);
+    FirestoreDatabaseService.pushInnings(inn1);
+    FirestoreDatabaseService.pushInnings(inn2);
+    persistState();
     notifyListeners();
     return newMatch;
   }
@@ -7893,7 +7910,9 @@ class MockDatabase extends ChangeNotifier {
         createdBy: old.createdBy,
         createdByUserId: old.createdByUserId,
         createdByEmail: old.createdByEmail,
+        structureConfig: old.structureConfig,
       );
+      _syncTournamentToFirestore(tournamentId);
 
       // If overs updated, update any scheduled matches for this tournament
       if (overs != null && overs > 0) {
@@ -8802,6 +8821,13 @@ class MockDatabase extends ChangeNotifier {
     return true;
   }
 
+  void _syncTournamentToFirestore(String tournamentId) {
+    final t = tournaments.where((x) => x.id == tournamentId).firstOrNull;
+    if (t != null) {
+      FirestoreDatabaseService.pushTournament(t);
+    }
+  }
+
   /// Adds [teamId] to [groupId] (removing it from any other group first),
   /// expanding [group.maxTeams] if needed so manual assignment never blocks.
   bool assignTeamToGroup({
@@ -8823,6 +8849,7 @@ class MockDatabase extends ChangeNotifier {
     }
     notifyListeners();
     persistState();
+    _syncTournamentToFirestore(tournamentId);
     return true;
   }
 
@@ -8851,6 +8878,7 @@ class MockDatabase extends ChangeNotifier {
     target.teamIds.add(teamId);
     notifyListeners();
     persistState();
+    _syncTournamentToFirestore(tournamentId);
     return true;
   }
 
@@ -9015,6 +9043,7 @@ class MockDatabase extends ChangeNotifier {
     cfg.fixturesPublished = publish;
     notifyListeners();
     persistState();
+    _syncTournamentToFirestore(tournamentId);
     logAudit(
       category: 'tournament',
       action: publish ? 'Fixtures Published' : 'Fixtures Unpublished',
@@ -9374,6 +9403,7 @@ class MockDatabase extends ChangeNotifier {
     cfg.numberOfGroups = cfg.groups.length;
     notifyListeners();
     persistState();
+    _syncTournamentToFirestore(tournamentId);
     logAudit(
       category: 'tournament',
       action: 'Manual Group Created',
@@ -9425,6 +9455,7 @@ class MockDatabase extends ChangeNotifier {
 
     notifyListeners();
     persistState();
+    _syncTournamentToFirestore(tournamentId);
     return true;
   }
 
@@ -9447,6 +9478,7 @@ class MockDatabase extends ChangeNotifier {
       );
       notifyListeners();
       persistState();
+      _syncTournamentToFirestore(tournamentId);
     }
     return removed;
   }
@@ -9472,6 +9504,7 @@ class MockDatabase extends ChangeNotifier {
     group.teamIds.insert(newIndex, item);
     notifyListeners();
     persistState();
+    _syncTournamentToFirestore(tournamentId);
     return true;
   }
 
@@ -9753,6 +9786,7 @@ class MockDatabase extends ChangeNotifier {
     tourn.structureConfig!.manualRoundNames.add(clean);
     notifyListeners();
     persistState();
+    _syncTournamentToFirestore(tournamentId);
     return true;
   }
 
@@ -9774,6 +9808,7 @@ class MockDatabase extends ChangeNotifier {
     }
     notifyListeners();
     persistState();
+    _syncTournamentToFirestore(tournamentId);
     return true;
   }
 
@@ -9847,6 +9882,7 @@ class MockDatabase extends ChangeNotifier {
     resolveManualBracketReferences(tournamentId);
     notifyListeners();
     persistState();
+    _syncTournamentToFirestore(tournamentId);
     return slot;
   }
 
@@ -9883,6 +9919,7 @@ class MockDatabase extends ChangeNotifier {
     resolveManualBracketReferences(tournamentId);
     notifyListeners();
     persistState();
+    _syncTournamentToFirestore(tournamentId);
     return true;
   }
 
@@ -9903,6 +9940,7 @@ class MockDatabase extends ChangeNotifier {
     cfg.bracketSlots.removeWhere((s) => s.id == slotId);
     notifyListeners();
     persistState();
+    _syncTournamentToFirestore(tournamentId);
     return true;
   }
 
@@ -9916,6 +9954,7 @@ class MockDatabase extends ChangeNotifier {
     cfg.bracketPublished = publish;
     notifyListeners();
     persistState();
+    _syncTournamentToFirestore(tournamentId);
     return true;
   }
 

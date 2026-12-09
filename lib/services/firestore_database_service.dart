@@ -46,6 +46,9 @@ class FirestoreDatabaseService {
   static const String colPlayers = 'players';
   static const String colUsers = 'users';
 
+  /// Tracks document IDs already present in Firestore to avoid redundant re-writes on app launch.
+  static final Set<String> _cloudDocIds = {};
+
   /// Initializes real-time Firestore listeners and performs initial sync.
   static Future<void> init(MockDatabase db) async {
     if (!isFirebaseAvailable || isInitialized) return;
@@ -551,6 +554,7 @@ class FirestoreDatabaseService {
 
       final tournSnap = results[0];
       for (final doc in tournSnap.docs) {
+        _cloudDocIds.add('$colTournaments::${doc.id}');
         final t = DatabasePersistenceService.tournamentFromMap(doc.data());
         final idx = db.tournaments.indexWhere((existing) => existing.id == t.id);
         if (idx == -1) {
@@ -563,6 +567,7 @@ class FirestoreDatabaseService {
 
       final teamSnap = results[1];
       for (final doc in teamSnap.docs) {
+        _cloudDocIds.add('$colTeams::${doc.id}');
         final tm = DatabasePersistenceService.teamFromMap(doc.data());
         if (db.deletedTeamIds.contains(tm.id)) continue;
         final idx = db.teams.indexWhere((existing) => existing.id == tm.id);
@@ -576,6 +581,7 @@ class FirestoreDatabaseService {
 
       final playerSnap = results[2];
       for (final doc in playerSnap.docs) {
+        _cloudDocIds.add('$colPlayers::${doc.id}');
         final p = DatabasePersistenceService.playerFromMap(doc.data());
         final idx = db.players.indexWhere((existing) => existing.id == p.id);
         if (idx == -1) {
@@ -588,6 +594,7 @@ class FirestoreDatabaseService {
 
       final matchSnap = results[3];
       for (final doc in matchSnap.docs) {
+        _cloudDocIds.add('$colMatches::${doc.id}');
         final m = DatabasePersistenceService.matchFromMap(doc.data());
         if (db.deletedMatchIds.contains(m.id)) continue;
         final idx = db.matches.indexWhere((existing) => existing.id == m.id);
@@ -601,6 +608,7 @@ class FirestoreDatabaseService {
 
       final inningsSnap = results[4];
       for (final doc in inningsSnap.docs) {
+        _cloudDocIds.add('$colInnings::${doc.id}');
         final inn = DatabasePersistenceService.inningsFromMap(doc.data());
         final idx = db.inningsList.indexWhere((existing) => existing.id == inn.id);
         if (idx == -1) {
@@ -673,38 +681,34 @@ class FirestoreDatabaseService {
     if (_auth?.currentUser?.isAnonymous == true) return;
 
     try {
-      // Push Tournaments
+      // Push only local records not already present in Firestore
       for (final t in db.tournaments) {
-        await pushTournament(t);
+        if (!_cloudDocIds.contains('$colTournaments::${t.id}')) {
+          await pushTournament(t);
+        }
       }
-      // Push Teams
       for (final tm in db.teams) {
-        await pushTeam(tm);
+        if (!_cloudDocIds.contains('$colTeams::${tm.id}')) {
+          await pushTeam(tm);
+        }
       }
-      // Push Players
       for (final p in db.players) {
-        await pushPlayer(p);
+        if (!_cloudDocIds.contains('$colPlayers::${p.id}')) {
+          await pushPlayer(p);
+        }
       }
-      // Push Matches
       for (final m in db.matches) {
-        await pushMatch(m);
+        if (!_cloudDocIds.contains('$colMatches::${m.id}')) {
+          await pushMatch(m);
+        }
       }
-      // Push Innings
       for (final inn in db.inningsList) {
-        await pushInnings(inn);
+        if (!_cloudDocIds.contains('$colInnings::${inn.id}')) {
+          await pushInnings(inn);
+        }
       }
-      // Push Batting Scorecards
-      for (final b in db.battingScorecards) {
-        await pushBattingScorecard(b);
-      }
-      // Push Bowling Scorecards
-      for (final bw in db.bowlingScorecards) {
-        await pushBowlingScorecard(bw);
-      }
-      // Push Deliveries
-      for (final d in db.deliveries) {
-        await pushDelivery(d);
-      }
+      // Note: deliveries & scorecards are pushed atomically during live scoring;
+      // avoid bulk-pushing deliveries on app init to prevent unnecessary write costs.
     } catch (e) {
       debugPrint('[FirestoreDatabaseService] pushMissingLocalRecords notice: $e');
     }
