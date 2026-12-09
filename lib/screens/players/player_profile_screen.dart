@@ -189,18 +189,19 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
                                     runSpacing: 4,
                                     crossAxisAlignment: WrapCrossAlignment.center,
                                     children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFFEF3C7),
-                                          borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.4)),
+                                      if (currentTeam != null)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFFEF3C7),
+                                            borderRadius: BorderRadius.circular(8),
+                                            border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.4)),
+                                          ),
+                                          child: Text(
+                                            currentTeam.name,
+                                            style: const TextStyle(color: Color(0xFF92400E), fontSize: 11, fontWeight: FontWeight.w800),
+                                          ),
                                         ),
-                                        child: Text(
-                                          currentTeam?.name ?? 'Free Agent',
-                                          style: const TextStyle(color: Color(0xFF92400E), fontSize: 11, fontWeight: FontWeight.w800),
-                                        ),
-                                      ),
                                       if (player.mobileNumber.isNotEmpty)
                                         Text(
                                           '📱 •••• ${player.mobileNumber.length >= 4 ? player.mobileNumber.substring(player.mobileNumber.length - 4) : player.mobileNumber}',
