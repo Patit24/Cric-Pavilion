@@ -1811,7 +1811,10 @@ class _ScorerScreenState extends State<ScorerScreen> {
     final recentDeliveries = db.deliveries
         .where((d) => d.inningsId == currentInnings.id && !d.isUndone)
         .toList();
-    final lastBalls = recentDeliveries.reversed.take(6).toList().reversed.toList();
+    final currentOverNumber = currentInnings.legalBalls ~/ 6;
+    final lastBalls = recentDeliveries
+        .where((d) => d.overNumber == currentOverNumber)
+        .toList();
     final latestDelivery = recentDeliveries.isNotEmpty ? recentDeliveries.last : null;
 
     return Container(
@@ -2263,25 +2266,13 @@ class _ScorerScreenState extends State<ScorerScreen> {
 
           // THIS OVER BALL-BY-BALL STRIP
           Builder(builder: (context) {
-            final innDeliveries = db.deliveries
-                .where((d) => d.inningsId == currentInnings.id && !d.isUndone)
+            final currentOverNumber = currentInnings.legalBalls ~/ 6;
+            final currentOverBalls = db.deliveries
+                .where((d) =>
+                    d.inningsId == currentInnings.id &&
+                    !d.isUndone &&
+                    d.overNumber == currentOverNumber)
                 .toList();
-            int legalCount = 0;
-            final currentOverBallsReversed = <Delivery>[];
-            final ballsInCurrentOver = (currentInnings.legalBalls % 6 == 0 && currentInnings.legalBalls > 0)
-                ? 6
-                : (currentInnings.legalBalls % 6);
-            for (final d in innDeliveries.reversed) {
-              final isLegal = d.extrasType != ExtrasType.wide && d.extrasType != ExtrasType.noBall;
-              currentOverBallsReversed.add(d);
-              if (isLegal) {
-                legalCount++;
-                if (legalCount >= ballsInCurrentOver && ballsInCurrentOver > 0) break;
-              }
-            }
-            final currentOverBalls = (ballsInCurrentOver == 0 && currentInnings.legalBalls == 0)
-                ? innDeliveries
-                : currentOverBallsReversed.reversed.toList();
 
             return Container(
               margin: const EdgeInsets.only(bottom: 10),
