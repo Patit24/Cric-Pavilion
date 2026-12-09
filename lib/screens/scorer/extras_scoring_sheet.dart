@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../models/models.dart';
-import '../../theme/neo_glass_theme.dart';
 
 /// Interactive modal sheet allowing the scorer to record No-Balls with batsman runs,
 /// Wide balls with additional runs, Byes, and Leg-Byes with exact run attribution.
@@ -60,9 +59,27 @@ class _ExtrasScoringSheetState extends State<ExtrasScoringSheet> {
   int _additionalRanRuns = 0; // Extra runs ran for Wide (0, 1, 2, 3, 4)
   int _byeRuns = 1; // 1, 2, 3, 4 for Bye / Leg-Bye
 
+  Color _accentFor(ExtrasType type) {
+    switch (type) {
+      case ExtrasType.noBall:
+        return const Color(0xFFDC2626);
+      case ExtrasType.wide:
+        return const Color(0xFFD97706);
+      case ExtrasType.bye:
+        return const Color(0xFF2563EB);
+      case ExtrasType.legBye:
+        return const Color(0xFF009270);
+      default:
+        return const Color(0xFF009270);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final strikerName = widget.striker?.fullName.isNotEmpty == true ? widget.striker!.fullName : 'Striker';
+    final strikerName = widget.striker?.fullName.isNotEmpty == true
+        ? widget.striker!.fullName
+        : 'Striker';
+    final accent = _accentFor(_selectedType);
 
     int totalRuns = 0;
     int calculatedExtrasRuns = 0;
@@ -75,7 +92,7 @@ class _ExtrasScoringSheetState extends State<ExtrasScoringSheet> {
         calculatedBatRuns = _batRuns;
         totalRuns = 1 + _batRuns;
         breakdownText = _batRuns > 0
-            ? '1 NB (Extra) + $_batRuns Off Bat ($strikerName) = $totalRuns Runs Total • Free Hit Awarded'
+            ? '1 NB (Extra) + $_batRuns Off Bat ($strikerName) = $totalRuns Runs • Free Hit Awarded'
             : '1 NB (Extra) • Free Hit Awarded • 0 Runs off bat';
         break;
       case ExtrasType.wide:
@@ -90,13 +107,15 @@ class _ExtrasScoringSheetState extends State<ExtrasScoringSheet> {
         calculatedExtrasRuns = _byeRuns;
         calculatedBatRuns = 0;
         totalRuns = _byeRuns;
-        breakdownText = '$_byeRuns Bye(s) • Legal Delivery • Not charged to bowler';
+        breakdownText =
+            '$_byeRuns Bye(s) • Legal Delivery • Not charged to bowler';
         break;
       case ExtrasType.legBye:
         calculatedExtrasRuns = _byeRuns;
         calculatedBatRuns = 0;
         totalRuns = _byeRuns;
-        breakdownText = '$_byeRuns Leg-Bye(s) • Legal Delivery • Not charged to bowler';
+        breakdownText =
+            '$_byeRuns Leg-Bye(s) • Legal Delivery • Not charged to bowler';
         break;
       case ExtrasType.penalty:
         calculatedExtrasRuns = 5;
@@ -108,259 +127,358 @@ class _ExtrasScoringSheetState extends State<ExtrasScoringSheet> {
         break;
     }
 
-    return Container(
-      padding: EdgeInsets.only(
-        top: 18,
-        left: 18,
-        right: 18,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      decoration: const BoxDecoration(
-        color: Color(0xFFF5F8FC),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(top: BorderSide(color: GlassTokens.mintGreen, width: 1.5)),
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Handle Bar
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: GlassTokens.glassHairline,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: Container(
+          padding: EdgeInsets.only(
+            top: 12,
+            left: 18,
+            right: 18,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+          ),
+          decoration: const BoxDecoration(
+            color: Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border(top: BorderSide(color: Color(0xFF009270), width: 2)),
+            boxShadow: [
+              BoxShadow(
+                color: Color(0x1F0F172A),
+                blurRadius: 24,
+                offset: Offset(0, -6),
               ),
-            ),
-            const SizedBox(height: 12),
-
-            // Header Title
-            Row(
+            ],
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.amber.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(10),
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFCBD5E1),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
-                  child: const Icon(Icons.flash_on, color: Colors.amber, size: 20),
                 ),
-                const SizedBox(width: 10),
-                const Expanded(
+                const SizedBox(height: 14),
+
+                // Header
+                Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF3C7),
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(color: const Color(0xFFFDE68A)),
+                      ),
+                      child: const Icon(
+                        Icons.flash_on_rounded,
+                        color: Color(0xFFD97706),
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Record Extras & Runs',
+                            style: TextStyle(
+                              color: Color(0xFF0F172A),
+                              fontWeight: FontWeight.w900,
+                              fontSize: 15,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Select extra type and any runs scored off the delivery',
+                            style: TextStyle(
+                              color: Color(0xFF64748B),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => Navigator.of(context).pop(),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: const Icon(
+                          Icons.close_rounded,
+                          color: Color(0xFF475569),
+                          size: 18,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // Segmented Extra Type Selector
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE2E8F0).withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    children: [
+                      _buildTypeTab(
+                        ExtrasType.noBall,
+                        'No-Ball (NB)',
+                        const Color(0xFFDC2626),
+                      ),
+                      const SizedBox(width: 4),
+                      _buildTypeTab(
+                        ExtrasType.wide,
+                        'Wide (WD)',
+                        const Color(0xFFD97706),
+                      ),
+                      const SizedBox(width: 4),
+                      _buildTypeTab(
+                        ExtrasType.bye,
+                        'Bye (B)',
+                        const Color(0xFF2563EB),
+                      ),
+                      const SizedBox(width: 4),
+                      _buildTypeTab(
+                        ExtrasType.legBye,
+                        'Leg-Bye (LB)',
+                        const Color(0xFF009270),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // Runs Selection Card
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: accent.withValues(alpha: 0.28)),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x080F172A),
+                        blurRadius: 10,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'RECORD EXTRAS & BATSMAN RUNS',
-                        style: TextStyle(color: GlassTokens.inkPrimary, fontWeight: FontWeight.w900, fontSize: 13.5, letterSpacing: 0.8),
+                      Row(
+                        children: [
+                          Container(
+                            width: 24,
+                            height: 24,
+                            decoration: BoxDecoration(
+                              color: accent.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(7),
+                            ),
+                            child: Icon(
+                              _selectedType == ExtrasType.noBall
+                                  ? Icons.sports_cricket_rounded
+                                  : (_selectedType == ExtrasType.wide
+                                      ? Icons.swap_horiz_rounded
+                                      : Icons.directions_run_rounded),
+                              color: accent,
+                              size: 14,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _selectedType == ExtrasType.noBall
+                                  ? 'Runs Scored off Bat by $strikerName'
+                                  : (_selectedType == ExtrasType.wide
+                                      ? 'Additional Runs Ran / Boundary'
+                                      : '${_selectedType == ExtrasType.bye ? "Byes" : "Leg-Byes"} Runs Ran'),
+                              style: const TextStyle(
+                                color: Color(0xFF0F172A),
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      Text(
-                        'Select extra type and any runs scored off the delivery',
-                        style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 10.5),
-                      ),
+                      const SizedBox(height: 12),
+                      if (_selectedType == ExtrasType.noBall)
+                        Row(
+                          children: [
+                            _buildRunChip('0', 'No Run', _batRuns == 0,
+                                () => setState(() => _batRuns = 0)),
+                            const SizedBox(width: 6),
+                            _buildRunChip('1', '1 Run', _batRuns == 1,
+                                () => setState(() => _batRuns = 1)),
+                            const SizedBox(width: 6),
+                            _buildRunChip('2', '2 Runs', _batRuns == 2,
+                                () => setState(() => _batRuns = 2)),
+                            const SizedBox(width: 6),
+                            _buildRunChip('3', '3 Runs', _batRuns == 3,
+                                () => setState(() => _batRuns = 3)),
+                            const SizedBox(width: 6),
+                            _buildRunChip('4', 'Four', _batRuns == 4,
+                                () => setState(() => _batRuns = 4),
+                                highlightColor: const Color(0xFF2563EB)),
+                            const SizedBox(width: 6),
+                            _buildRunChip('6', 'Six', _batRuns == 6,
+                                () => setState(() => _batRuns = 6),
+                                highlightColor: const Color(0xFF7C3AED)),
+                          ],
+                        )
+                      else if (_selectedType == ExtrasType.wide)
+                        Row(
+                          children: [
+                            _buildRunChip('+0', '1 Wd', _additionalRanRuns == 0,
+                                () => setState(() => _additionalRanRuns = 0)),
+                            const SizedBox(width: 6),
+                            _buildRunChip('+1', '2 Wd', _additionalRanRuns == 1,
+                                () => setState(() => _additionalRanRuns = 1)),
+                            const SizedBox(width: 6),
+                            _buildRunChip('+2', '3 Wd', _additionalRanRuns == 2,
+                                () => setState(() => _additionalRanRuns = 2)),
+                            const SizedBox(width: 6),
+                            _buildRunChip('+3', '4 Wd', _additionalRanRuns == 3,
+                                () => setState(() => _additionalRanRuns = 3)),
+                            const SizedBox(width: 6),
+                            _buildRunChip('+4', '5 Wd', _additionalRanRuns == 4,
+                                () => setState(() => _additionalRanRuns = 4),
+                                highlightColor: const Color(0xFF2563EB)),
+                          ],
+                        )
+                      else
+                        Row(
+                          children: [
+                            _buildRunChip('1', '1 Run', _byeRuns == 1,
+                                () => setState(() => _byeRuns = 1)),
+                            const SizedBox(width: 8),
+                            _buildRunChip('2', '2 Runs', _byeRuns == 2,
+                                () => setState(() => _byeRuns = 2)),
+                            const SizedBox(width: 8),
+                            _buildRunChip('3', '3 Runs', _byeRuns == 3,
+                                () => setState(() => _byeRuns = 3)),
+                            const SizedBox(width: 8),
+                            _buildRunChip('4', 'Four', _byeRuns == 4,
+                                () => setState(() => _byeRuns = 4),
+                                highlightColor: const Color(0xFF2563EB)),
+                          ],
+                        ),
                     ],
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.close, color: GlassTokens.inkSecondary, size: 20),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
+                const SizedBox(height: 12),
 
-            // Extra Type Selector Tabs
-            Row(
-              children: [
-                _buildTypeTab(ExtrasType.noBall, 'No-Ball (NB)', Colors.redAccent),
-                const SizedBox(width: 6),
-                _buildTypeTab(ExtrasType.wide, 'Wide (WD)', Colors.amber),
-                const SizedBox(width: 6),
-                _buildTypeTab(ExtrasType.bye, 'Bye (B)', Colors.blueAccent),
-                const SizedBox(width: 6),
-                _buildTypeTab(ExtrasType.legBye, 'Leg-Bye (LB)', const Color(0xFF00F5A0)),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            // Sub-Selection based on type
-            if (_selectedType == ExtrasType.noBall) ...[
-              // No-Ball Options
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: GlassTokens.bgLightBlue,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.redAccent.withValues(alpha: 0.4)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.sports_cricket, color: Colors.redAccent, size: 16),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Runs Scored off Bat by $strikerName:',
-                          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        _buildRunChip(0, '0 (No Run)', _batRuns == 0, () => setState(() => _batRuns = 0)),
-                        const SizedBox(width: 6),
-                        _buildRunChip(1, '1 Run', _batRuns == 1, () => setState(() => _batRuns = 1)),
-                        const SizedBox(width: 6),
-                        _buildRunChip(2, '2 Runs', _batRuns == 2, () => setState(() => _batRuns = 2)),
-                        const SizedBox(width: 6),
-                        _buildRunChip(3, '3 Runs', _batRuns == 3, () => setState(() => _batRuns = 3)),
-                        const SizedBox(width: 6),
-                        _buildRunChip(4, '4 (Four ⚡)', _batRuns == 4, () => setState(() => _batRuns = 4)),
-                        const SizedBox(width: 6),
-                        _buildRunChip(6, '6 (Six 🚀)', _batRuns == 6, () => setState(() => _batRuns = 6)),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ] else if (_selectedType == ExtrasType.wide) ...[
-              // Wide Ball Options
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: GlassTokens.bgLightBlue,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Row(
-                      children: [
-                        Icon(Icons.arrow_forward, color: Colors.amber, size: 16),
-                        SizedBox(width: 6),
-                        Text(
-                          'Additional Runs Ran / Fumble to Boundary:',
-                          style: TextStyle(color: GlassTokens.inkPrimary, fontSize: 12, fontWeight: FontWeight.bold),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        _buildRunChip(0, '+0 (1 Wd Total)', _additionalRanRuns == 0, () => setState(() => _additionalRanRuns = 0)),
-                        const SizedBox(width: 6),
-                        _buildRunChip(1, '+1 (2 Wd Total)', _additionalRanRuns == 1, () => setState(() => _additionalRanRuns = 1)),
-                        const SizedBox(width: 6),
-                        _buildRunChip(2, '+2 (3 Wd Total)', _additionalRanRuns == 2, () => setState(() => _additionalRanRuns = 2)),
-                        const SizedBox(width: 6),
-                        _buildRunChip(3, '+3 (4 Wd Total)', _additionalRanRuns == 3, () => setState(() => _additionalRanRuns = 3)),
-                        const SizedBox(width: 6),
-                        _buildRunChip(4, '+4 (5 Wd Boundary)', _additionalRanRuns == 4, () => setState(() => _additionalRanRuns = 4)),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ] else if (_selectedType == ExtrasType.bye || _selectedType == ExtrasType.legBye) ...[
-              // Byes & Leg-Byes Options
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: GlassTokens.bgLightBlue,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF00F5A0).withValues(alpha: 0.4)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.directions_run, color: Color(0xFF00F5A0), size: 16),
-                        const SizedBox(width: 6),
-                        Text(
-                          '${_selectedType == ExtrasType.bye ? "Byes" : "Leg-Byes"} Runs Ran:',
-                          style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12, fontWeight: FontWeight.bold),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        _buildRunChip(1, '1 Run', _byeRuns == 1, () => setState(() => _byeRuns = 1)),
-                        const SizedBox(width: 8),
-                        _buildRunChip(2, '2 Runs', _byeRuns == 2, () => setState(() => _byeRuns = 2)),
-                        const SizedBox(width: 8),
-                        _buildRunChip(3, '3 Runs', _byeRuns == 3, () => setState(() => _byeRuns = 3)),
-                        const SizedBox(width: 8),
-                        _buildRunChip(4, '4 (Boundary ⚡)', _byeRuns == 4, () => setState(() => _byeRuns = 4)),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            const SizedBox(height: 14),
-
-            // Live Calculation Breakdown Banner
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: GlassTokens.bgIcyWhite,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFF00F5A0).withValues(alpha: 0.4)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                // Live Calculation Breakdown Banner
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECFDF5),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFA7F3D0)),
+                  ),
+                  child: Row(
                     children: [
-                      const Text('TOTAL BALL SCORE:', style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 11, fontWeight: FontWeight.bold)),
-                      Text(
-                        '+$totalRuns RUNS',
-                        style: const TextStyle(color: Color(0xFF00F5A0), fontSize: 16, fontWeight: FontWeight.w900),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'TOTAL BALL SCORE',
+                              style: TextStyle(
+                                color: Color(0xFF065F46),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              breakdownText,
+                              style: const TextStyle(
+                                color: Color(0xFF047857),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFF6EE7B7)),
+                        ),
+                        child: Text(
+                          '+$totalRuns RUNS',
+                          style: const TextStyle(
+                            color: Color(0xFF009270),
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    breakdownText,
-                    style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 11),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
+                ),
+                const SizedBox(height: 14),
 
-            // Confirm Button
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(context);
-                widget.onConfirmExtras(
-                  extrasType: _selectedType,
-                  extrasRuns: calculatedExtrasRuns,
-                  runsBatter: calculatedBatRuns,
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF00F5A0),
-                foregroundColor: Colors.black,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              child: Text(
-                'Record Extras Delivery (+$totalRuns Runs) ⚡',
-                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
-              ),
+                // Confirm Button
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    widget.onConfirmExtras(
+                      extrasType: _selectedType,
+                      extrasRuns: calculatedExtrasRuns,
+                      runsBatter: calculatedBatRuns,
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF009270),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: Text(
+                    'Record Extras Delivery (+$totalRuns Runs)',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13.5,
+                      letterSpacing: 0.1,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -370,24 +488,36 @@ class _ExtrasScoringSheetState extends State<ExtrasScoringSheet> {
     final isSelected = _selectedType == type;
     return Expanded(
       child: InkWell(
-        onTap: () => setState(() {
-          _selectedType = type;
-        }),
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+        onTap: () => setState(() => _selectedType = type),
+        borderRadius: BorderRadius.circular(10),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
           decoration: BoxDecoration(
-            color: isSelected ? color.withValues(alpha: 0.25) : GlassTokens.bgLightBlue,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isSelected ? color : GlassTokens.glassHairline, width: isSelected ? 1.5 : 1),
+            color: isSelected ? Colors.white : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isSelected ? color.withValues(alpha: 0.65) : Colors.transparent,
+              width: 1.3,
+            ),
+            boxShadow: isSelected
+                ? const [
+                    BoxShadow(
+                      color: Color(0x120F172A),
+                      blurRadius: 6,
+                      offset: Offset(0, 2),
+                    ),
+                  ]
+                : null,
           ),
           alignment: Alignment.center,
           child: Text(
             label,
             style: TextStyle(
-              color: isSelected ? color : GlassTokens.inkSecondary,
-              fontSize: 10.5,
-              fontWeight: isSelected ? FontWeight.w900 : FontWeight.bold,
+              color: isSelected ? color : const Color(0xFF475569),
+              fontSize: 11,
+              fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
             ),
             overflow: TextOverflow.ellipsis,
           ),
@@ -396,27 +526,64 @@ class _ExtrasScoringSheetState extends State<ExtrasScoringSheet> {
     );
   }
 
-  Widget _buildRunChip(int run, String label, bool isSelected, VoidCallback onTap) {
+  Widget _buildRunChip(
+    String primary,
+    String subtitle,
+    bool isSelected,
+    VoidCallback onTap, {
+    Color highlightColor = const Color(0xFF009270),
+  }) {
     return Expanded(
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10),
+        borderRadius: BorderRadius.circular(12),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF00F5A0) : Colors.white,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isSelected ? const Color(0xFF00F5A0) : GlassTokens.glassHairline),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: TextStyle(
-              color: isSelected ? Colors.black : Colors.white,
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
+            color: isSelected ? highlightColor : const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isSelected ? highlightColor : const Color(0xFFE2E8F0),
+              width: isSelected ? 1.5 : 1,
             ),
-            textAlign: TextAlign.center,
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: highlightColor.withValues(alpha: 0.25),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                primary,
+                style: TextStyle(
+                  color: isSelected ? Colors.white : const Color(0xFF0F172A),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  color: isSelected
+                      ? Colors.white.withValues(alpha: 0.9)
+                      : const Color(0xFF64748B),
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w700,
+                ),
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+              ),
+            ],
           ),
         ),
       ),
