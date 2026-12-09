@@ -204,6 +204,11 @@ class _WebAdminPortalScreenState extends State<WebAdminPortalScreen>
                     'Teams', '${db.teams.length}', const Color(0xFF7C3AED)),
                 _kpiChip('Players', '${db.players.length}',
                     const Color(0xFF475569)),
+                _kpiChip(
+                  'Total Views',
+                  '${db.matches.fold<int>(0, (sum, m) => sum + m.viewCount)}',
+                  const Color(0xFF0EA5E9),
+                ),
               ],
             ),
           ),
@@ -454,7 +459,8 @@ class _WebAdminPortalScreenState extends State<WebAdminPortalScreen>
                         style: const TextStyle(fontSize: 11.5)),
                     Text('Groups: ${groups.length}',
                         style: const TextStyle(fontSize: 11.5)),
-                    Text('Matches: ${tMatches.length}',
+                    Text(
+                        'Matches: ${tMatches.length} • Total Views: ${db.getTournamentTotalViews(t.id)}',
                         style: const TextStyle(fontSize: 11.5)),
                     Text(
                         'Published: Fixtures=${t.structureConfig?.fixturesPublished ?? true}, Bracket=${t.structureConfig?.bracketPublished ?? true}',
@@ -554,7 +560,7 @@ class _WebAdminPortalScreenState extends State<WebAdminPortalScreen>
                   spacing: 16,
                   runSpacing: 6,
                   children: [
-                    Text('Match ID: ${m.id}',
+                    Text('Match ID: ${m.id} • Views: ${m.viewCount}',
                         style: const TextStyle(fontSize: 11)),
                     Text('Venue: ${m.venue}',
                         style: const TextStyle(fontSize: 11)),

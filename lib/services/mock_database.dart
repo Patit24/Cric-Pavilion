@@ -10239,6 +10239,26 @@ class MockDatabase extends ChangeNotifier {
     notifyListeners();
     return true;
   }
+
+  void recordMatchView(String matchId) {
+    final idx = matches.indexWhere((m) => m.id == matchId);
+    if (idx == -1) return;
+    final m = matches[idx];
+    m.viewCount++;
+    FirestoreDatabaseService.pushMatch(m);
+    persistState();
+    notifyListeners();
+  }
+
+  int getTournamentTotalViews(String tournamentId) {
+    var total = 0;
+    for (final m in matches) {
+      if (m.tournamentId == tournamentId) {
+        total += m.viewCount;
+      }
+    }
+    return total;
+  }
 }
 
 enum QualificationStatus {

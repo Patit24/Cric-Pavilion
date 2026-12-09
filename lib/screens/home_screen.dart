@@ -680,24 +680,55 @@ class _HomeScreenState extends State<HomeScreen> {
           // Horizontal Tournament Filter Chips
           if (activeTournaments.isNotEmpty) ...[
             const SizedBox(height: 8),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _buildTournamentChip(
-                    id: 'all',
-                    name: 'All Tournaments',
-                    matchCount: db.matches.length,
-                    hasLive: db.matches.any((m) => m.status == MatchStatus.live),
-                    isSelected: _selectedTournamentId == 'all' && query.isEmpty,
-                    onTap: () {
-                      setState(() {
-                        _selectedTournamentId = 'all';
-                        _tournamentSearchController.clear();
-                      });
-                    },
-                  ),
-                  ...activeTournaments.map((tourn) {
+            Builder(
+              builder: (context) {
+                final sortedTournaments = List.of(activeTournaments)
+                  ..sort((a, b) {
+                    final aHasLive = db.matches.any(
+                      (m) => m.tournamentId == a.id && m.status == MatchStatus.live,
+                    );
+                    final bHasLive = db.matches.any(
+                      (m) => m.tournamentId == b.id && m.status == MatchStatus.live,
+                    );
+                    if (aHasLive != bHasLive) return aHasLive ? -1 : 1;
+                    final aViews = db.getTournamentTotalViews(a.id);
+                    final bViews = db.getTournamentTotalViews(b.id);
+                    if (aViews != bViews) return bViews.compareTo(aViews);
+                    final aMatches =
+                        db.matches.where((m) => m.tournamentId == a.id).length;
+                    final bMatches =
+                        db.matches.where((m) => m.tournamentId == b.id).length;
+                    return bMatches.compareTo(aMatches);
+                  });
+                final topTournaments = sortedTournaments.take(5).toList();
+                if (_selectedTournamentId != 'all' &&
+                    !topTournaments.any((t) => t.id == _selectedTournamentId)) {
+                  final selectedIdx = sortedTournaments
+                      .indexWhere((t) => t.id == _selectedTournamentId);
+                  if (selectedIdx != -1) {
+                    topTournaments.add(sortedTournaments[selectedIdx]);
+                  }
+                }
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _buildTournamentChip(
+                        id: 'all',
+                        name: 'All Tournaments',
+                        matchCount: db.matches.length,
+                        hasLive:
+                            db.matches.any((m) => m.status == MatchStatus.live),
+                        isSelected:
+                            _selectedTournamentId == 'all' && query.isEmpty,
+                        onTap: () {
+                          setState(() {
+                            _selectedTournamentId = 'all';
+                            _tournamentSearchController.clear();
+                          });
+                        },
+                      ),
+                      ...topTournaments.map((tourn) {
                     final tourMatches = db.matches.where((m) => m.tournamentId == tourn.id).toList();
                     final hasLive = tourMatches.any((m) => m.status == MatchStatus.live);
                     final isSelected = _selectedTournamentId == tourn.id;
@@ -719,6 +750,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   }),
                 ],
               ),
+            );
+              },
             ),
           ],
         ],

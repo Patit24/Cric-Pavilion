@@ -624,6 +624,7 @@ class DatabasePersistenceService {
         'loserEliminatedInGroup': m.loserEliminatedInGroup,
         'sourceA': m.sourceA,
         'sourceB': m.sourceB,
+        'viewCount': m.viewCount,
       };
 
   static MatchModel _matchFromMap(Map<String, dynamic> m) {
@@ -664,6 +665,7 @@ class DatabasePersistenceService {
       loserEliminatedInGroup: m['loserEliminatedInGroup'] as bool? ?? false,
       sourceA: m['sourceA'] as String? ?? '',
       sourceB: m['sourceB'] as String? ?? '',
+      viewCount: m['viewCount'] as int? ?? 0,
     );
   }
 

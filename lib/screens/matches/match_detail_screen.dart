@@ -43,6 +43,10 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 8, vsync: this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<MockDatabase>().recordMatchView(widget.matchId);
+    });
   }
 
   @override

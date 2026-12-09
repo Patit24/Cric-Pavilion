@@ -1113,6 +1113,7 @@ class MatchModel {
   bool loserEliminatedInGroup;
   String sourceA;
   String sourceB;
+  int viewCount;
 
   bool get isStandalone =>
       tournamentId.isEmpty || tournamentId == 'standalone' || tournamentId == 'direct';
@@ -1151,6 +1152,7 @@ class MatchModel {
     this.loserEliminatedInGroup = false,
     this.sourceA = '',
     this.sourceB = '',
+    this.viewCount = 0,
   })  : playingXIA = playingXIA ?? [],
         playingXIB = playingXIB ?? [];
 }
