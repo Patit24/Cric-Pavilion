@@ -4356,13 +4356,28 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
         : defaultPool[1].id;
     String sourceA = existingMatch?.sourceA ?? '';
     String sourceB = existingMatch?.sourceB ?? '';
-    if (sourceA.isEmpty && existingPoolMatches.isNotEmpty) {
-      sourceA = 'Winner of ${existingPoolMatches.first.id}';
+    final hasValidRefA = existingPoolMatches.any(
+      (m) => 'Winner of ${m.id}' == sourceA || 'Loser of ${m.id}' == sourceA,
+    );
+    if ((sourceA.isEmpty || (modeA == 'ref' && !hasValidRefA)) &&
+        existingPoolMatches.isNotEmpty) {
+      final prefixA = sourceA.startsWith('Loser of ') ? 'Loser' : 'Winner';
+      sourceA = '$prefixA of ${existingPoolMatches.first.id}';
     }
-    if (sourceB.isEmpty && existingPoolMatches.isNotEmpty) {
-      sourceB = existingPoolMatches.length >= 2
-          ? 'Winner of ${existingPoolMatches[1].id}'
-          : 'Loser of ${existingPoolMatches.first.id}';
+    final hasValidRefB = existingPoolMatches.any(
+      (m) => 'Winner of ${m.id}' == sourceB || 'Loser of ${m.id}' == sourceB,
+    );
+    if ((sourceB.isEmpty || (modeB == 'ref' && !hasValidRefB)) &&
+        existingPoolMatches.isNotEmpty) {
+      final fallbackMatch = existingPoolMatches.length >= 2
+          ? existingPoolMatches[1]
+          : existingPoolMatches.first;
+      final prefixB = sourceB.startsWith('Winner of ')
+          ? 'Winner'
+          : (sourceB.startsWith('Loser of ')
+              ? 'Loser'
+              : (existingPoolMatches.length >= 2 ? 'Winner' : 'Loser'));
+      sourceB = '$prefixB of ${fallbackMatch.id}';
     }
 
     final stageController = TextEditingController(
@@ -4444,7 +4459,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                       isDense: true,
                       dropdownColor: Colors.white,
                       style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12.5),
-                      decoration: const InputDecoration(labelText: 'Participant A (Previous Match)', labelStyle: TextStyle(color: GlassTokens.inkSecondary)),
+                      decoration: const InputDecoration(labelText: 'Team 1 (Winner / Loser of Match)', labelStyle: TextStyle(color: GlassTokens.inkSecondary)),
                       items: existingPoolMatches.asMap().entries.expand((e) {
                         final idx = e.key + 1;
                         final pm = e.value;
@@ -4504,7 +4519,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                       isDense: true,
                       dropdownColor: Colors.white,
                       style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12.5),
-                      decoration: const InputDecoration(labelText: 'Participant B (Previous Match)', labelStyle: TextStyle(color: GlassTokens.inkSecondary)),
+                      decoration: const InputDecoration(labelText: 'Team 2 (Winner / Loser of Match)', labelStyle: TextStyle(color: GlassTokens.inkSecondary)),
                       items: existingPoolMatches.asMap().entries.expand((e) {
                         final idx = e.key + 1;
                         final pm = e.value;

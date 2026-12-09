@@ -8690,7 +8690,7 @@ class MockDatabase extends ChangeNotifier {
         .firstOrNull;
     if (refMatch == null) {
       if (ref.startsWith('match_') || ref.contains('_')) {
-        return '$prefix of Previous Match';
+        return '$prefix of Unlinked Match (Tap Edit)';
       }
       return trimmed;
     }
@@ -8703,6 +8703,11 @@ class MockDatabase extends ChangeNotifier {
         .toList();
     final idx = scopeMatches.indexWhere((m) => m.id == refMatch.id);
     final matchLabel = idx >= 0 ? 'Match ${idx + 1}' : refMatch.stage;
+    final tA = getTeam(refMatch.teamAId)?.shortName;
+    final tB = getTeam(refMatch.teamBId)?.shortName;
+    if (tA != null && tB != null) {
+      return '$prefix of $matchLabel ($tA vs $tB)';
+    }
     return '$prefix of $matchLabel';
   }
 
