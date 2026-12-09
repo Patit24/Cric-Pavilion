@@ -3571,6 +3571,15 @@ class MockDatabase extends ChangeNotifier {
       FirestoreDatabaseService.pushMatch(match);
     }
 
+    FirestoreDatabaseService.pushDelivery(last);
+    FirestoreDatabaseService.pushInnings(inn);
+    if (strikerCard != null) {
+      FirestoreDatabaseService.pushBattingScorecard(strikerCard);
+    }
+    if (bowlerCard != null) {
+      FirestoreDatabaseService.pushBowlingScorecard(bowlerCard);
+    }
+
     notifyListeners();
     persistState();
   }

@@ -296,17 +296,14 @@ class FirestoreDatabaseService {
             changed = true;
           } else {
             final localInn = db.inningsList[idx];
-            final activeLegalBalls = db.deliveries
-                .where((d) => d.inningsId == inn.id && !d.isUndone && d.isLegal)
-                .length;
-            if (inn.legalBalls < localInn.legalBalls &&
-                activeLegalBalls >= localInn.legalBalls) {
-              // Ignore stale out-of-order snapshot that would roll back legalBalls
+            final recent = _recentLocalInningsWrites[inn.id];
+            if (recent != null &&
+                DateTime.now().difference(recent.pushedAt) <
+                    const Duration(seconds: 5) &&
+                inn.legalBalls < localInn.legalBalls &&
+                inn.legalBalls != recent.legalBalls) {
+              // Ignore stale out-of-order snapshot from an earlier ball
               continue;
-            }
-            if (activeLegalBalls > inn.legalBalls) {
-              inn.legalBalls = activeLegalBalls;
-              inn.oversStr = '${activeLegalBalls ~/ 6}.${activeLegalBalls % 6}';
             }
             db.inningsList[idx] = inn;
             changed = true;
@@ -786,8 +783,15 @@ class FirestoreDatabaseService {
     }
   }
 
+  static final Map<String, ({int legalBalls, DateTime pushedAt})>
+      _recentLocalInningsWrites = {};
+
   /// Pushes single Innings to Firestore
   static Future<void> pushInnings(Innings innings) async {
+    _recentLocalInningsWrites[innings.id] = (
+      legalBalls: innings.legalBalls,
+      pushedAt: DateTime.now(),
+    );
     if (!isFirebaseAvailable || _firestore == null) return;
     try {
       final isAuth = await ensureFirebaseAuthForUser(null);
