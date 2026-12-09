@@ -1082,4 +1082,25 @@ class FirestoreDatabaseService {
       debugPrint('[FirestoreDatabaseService] deleteMatchDoc error: $e');
     }
   }
+
+  static Future<void> deleteTournamentDoc(String tournamentId, {UserAccount? user}) async {
+    if (!isFirebaseAvailable || _firestore == null) return;
+    try {
+      final isAuth = await ensureFirebaseAuthForUser(user ?? _lastActiveUser);
+      if (!isAuth) {
+        debugPrint('[FirestoreDatabaseService] deleteTournamentDoc skipped: not authenticated');
+        return;
+      }
+      await _firestore!.collection(colTournaments).doc(tournamentId).delete();
+      final byField = await _firestore!
+          .collection(colTournaments)
+          .where('id', isEqualTo: tournamentId)
+          .get();
+      for (final doc in byField.docs) {
+        await doc.reference.delete();
+      }
+    } catch (e) {
+      debugPrint('[FirestoreDatabaseService] deleteTournamentDoc error: $e');
+    }
+  }
 }

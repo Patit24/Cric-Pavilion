@@ -10156,6 +10156,89 @@ class MockDatabase extends ChangeNotifier {
       _ensureMatchScheduledForSlot(tourn, cfg.bracketSlots, s.id);
     }
   }
+
+  // ---------------------------------------------------------------------------
+  // WEB ADMIN PORTAL ACTIONS
+  // ---------------------------------------------------------------------------
+
+  bool adminDeleteMatch(String matchId) {
+    final idx = matches.indexWhere((m) => m.id == matchId);
+    if (idx == -1) return false;
+    final m = matches[idx];
+    deletedMatchIds.add(matchId);
+    matches.removeAt(idx);
+    inningsList.removeWhere((i) => i.matchId == matchId);
+    deliveries.removeWhere((d) => d.matchId == matchId);
+    battingScorecards.removeWhere((b) => b.matchId == matchId);
+    bowlingScorecards.removeWhere((bw) => bw.matchId == matchId);
+    scoringRooms.removeWhere((r) => r.matchId == matchId);
+
+    if (m.bracketSlotId.isNotEmpty) {
+      final tourn = tournaments.where((t) => t.id == m.tournamentId).firstOrNull;
+      final slots = tourn?.structureConfig?.bracketSlots ?? [];
+      for (final s in slots.where((s) => s.matchId == matchId)) {
+        s.matchId = null;
+      }
+      if (tourn != null) _syncTournamentToFirestore(tourn.id);
+    }
+
+    FirestoreDatabaseService.deleteMatchDoc(matchId, user: currentUser);
+    persistState();
+    notifyListeners();
+    return true;
+  }
+
+  bool adminDeleteTournament(String tournamentId) {
+    final idx = tournaments.indexWhere((t) => t.id == tournamentId);
+    if (idx == -1) return false;
+
+    final tournMatchIds = matches
+        .where((m) => m.tournamentId == tournamentId)
+        .map((m) => m.id)
+        .toList();
+    for (final mid in tournMatchIds) {
+      deletedMatchIds.add(mid);
+      inningsList.removeWhere((i) => i.matchId == mid);
+      deliveries.removeWhere((d) => d.matchId == mid);
+      battingScorecards.removeWhere((b) => b.matchId == mid);
+      bowlingScorecards.removeWhere((bw) => bw.matchId == mid);
+      scoringRooms.removeWhere((r) => r.matchId == mid);
+      FirestoreDatabaseService.deleteMatchDoc(mid, user: currentUser);
+    }
+    matches.removeWhere((m) => m.tournamentId == tournamentId);
+
+    final tournTeamIds = teams
+        .where((tm) => tm.tournamentId == tournamentId)
+        .map((tm) => tm.id)
+        .toList();
+    for (final tid in tournTeamIds) {
+      deletedTeamIds.add(tid);
+      FirestoreDatabaseService.deleteTeamDoc(tid, user: currentUser);
+    }
+    teams.removeWhere((tm) => tm.tournamentId == tournamentId);
+
+    auctions.removeWhere((a) => a.tournamentId == tournamentId);
+    tournaments.removeAt(idx);
+    createdTournamentIds.remove(tournamentId);
+    authenticatedTournamentIds.remove(tournamentId);
+
+    FirestoreDatabaseService.deleteTournamentDoc(tournamentId, user: currentUser);
+    persistState();
+    notifyListeners();
+    return true;
+  }
+
+  bool adminDeleteAuction(String auctionId) {
+    final idx = auctions.indexWhere((a) => a.id == auctionId);
+    if (idx == -1) return false;
+    auctions.removeAt(idx);
+    auctionRooms.removeWhere((r) => r.auctionId == auctionId);
+    createdAuctionIds.remove(auctionId);
+    authenticatedAuctionAdminIds.remove(auctionId);
+    persistState();
+    notifyListeners();
+    return true;
+  }
 }
 
 enum QualificationStatus {

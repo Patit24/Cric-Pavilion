@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:provider/provider.dart';
@@ -23,6 +24,7 @@ import 'widgets/account_auth_pill.dart';
 import 'widgets/privacy_policy_dialog.dart';
 import 'widgets/cricbeat_logo.dart';
 import 'screens/architecture/system_architecture_screen.dart';
+import 'screens/admin/web_admin_portal_screen.dart';
 import 'screens/my_creations_screen.dart';
 
 void main() {
@@ -118,6 +120,22 @@ class CricPavilionApp extends StatelessWidget {
     return null;
   }
 
+  static bool isWebAdminRoute(String? routeName) {
+    if (!kIsWeb) return false;
+    if (routeName != null && routeName.isNotEmpty) {
+      final uri = Uri.tryParse(routeName);
+      if (uri != null) {
+        final segs = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+        if (segs.isNotEmpty && segs.first == 'admin') return true;
+        if (uri.queryParameters['admin'] == '1') return true;
+      }
+    }
+    final baseSegs = Uri.base.pathSegments.where((s) => s.isNotEmpty).toList();
+    if (baseSegs.isNotEmpty && baseSegs.first == 'admin') return true;
+    if (Uri.base.queryParameters['admin'] == '1') return true;
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -125,6 +143,12 @@ class CricPavilionApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: NeoGlassTheme.themeData,
       onGenerateRoute: (settings) {
+        if (isWebAdminRoute(settings.name)) {
+          return MaterialPageRoute(
+            settings: settings,
+            builder: (_) => const WebAdminPortalScreen(),
+          );
+        }
         final matchId = extractPublicMatchId(settings.name);
         if (matchId != null && matchId.isNotEmpty) {
           return MaterialPageRoute(

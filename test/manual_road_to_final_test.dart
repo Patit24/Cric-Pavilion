@@ -667,5 +667,50 @@ void main() {
       expect(finalStatuses[teams[1].id]?.status, DynamicQualificationStatus.eliminated);
       expect(finalStatuses[teams[3].id]?.status, DynamicQualificationStatus.eliminated);
     });
+
+    test('Web Admin Portal methods delete matches, tournaments (with teams & matches), and auctions', () {
+      final db = MockDatabase();
+      final tourn = db.createTournament(
+        name: 'Admin Delete Cup',
+        shortName: 'ADC',
+        location: 'Eden',
+        overs: 10,
+        roomId: 'ADC-2026',
+        passcode: '1234',
+        totalTeams: 2,
+        customTeamsWithPlayers: _buildTeams(2),
+        structureConfig: TournamentStructureConfig(
+          format: TournamentCompetitionFormat.custom,
+          totalTeams: 2,
+          numberOfGroups: 0,
+        ),
+      );
+      final teams = db.teams.where((t) => t.tournamentId == tourn.id).toList();
+      final m = db.scheduleMatchForTournament(
+        tournamentId: tourn.id,
+        teamAId: teams[0].id,
+        teamBId: teams[1].id,
+        venue: 'Ground',
+        dateTime: DateTime(2026, 12, 10),
+        overs: 10,
+      );
+
+      expect(db.adminDeleteMatch(m.id), isTrue);
+      expect(db.matches.any((x) => x.id == m.id), isFalse);
+      expect(db.deletedMatchIds.contains(m.id), isTrue);
+
+      final m2 = db.scheduleMatchForTournament(
+        tournamentId: tourn.id,
+        teamAId: teams[0].id,
+        teamBId: teams[1].id,
+        venue: 'Ground',
+        dateTime: DateTime(2026, 12, 10),
+        overs: 10,
+      );
+      expect(db.adminDeleteTournament(tourn.id), isTrue);
+      expect(db.tournaments.any((t) => t.id == tourn.id), isFalse);
+      expect(db.teams.any((tm) => tm.tournamentId == tourn.id), isFalse);
+      expect(db.matches.any((x) => x.id == m2.id), isFalse);
+    });
   });
 }
