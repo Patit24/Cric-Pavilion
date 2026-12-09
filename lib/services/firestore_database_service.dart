@@ -282,7 +282,7 @@ class FirestoreDatabaseService {
 
     // 2. Innings Realtime Stream
     final inningsSub = _firestore!.collection(colInnings).snapshots().listen((snapshot) {
-      if (snapshot.docChanges.isEmpty) return;
+      if (snapshot.docChanges.isEmpty || snapshot.metadata.hasPendingWrites) return;
       isApplyingCloudUpdate = true;
       try {
         bool changed = false;
@@ -295,6 +295,19 @@ class FirestoreDatabaseService {
             db.inningsList.add(inn);
             changed = true;
           } else {
+            final localInn = db.inningsList[idx];
+            final activeLegalBalls = db.deliveries
+                .where((d) => d.inningsId == inn.id && !d.isUndone && d.isLegal)
+                .length;
+            if (inn.legalBalls < localInn.legalBalls &&
+                activeLegalBalls >= localInn.legalBalls) {
+              // Ignore stale out-of-order snapshot that would roll back legalBalls
+              continue;
+            }
+            if (activeLegalBalls > inn.legalBalls) {
+              inn.legalBalls = activeLegalBalls;
+              inn.oversStr = '${activeLegalBalls ~/ 6}.${activeLegalBalls % 6}';
+            }
             db.inningsList[idx] = inn;
             changed = true;
           }

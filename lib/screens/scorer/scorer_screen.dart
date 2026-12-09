@@ -2314,7 +2314,7 @@ class _ScorerScreenState extends State<ScorerScreen> {
                             Color textColor;
 
                             if (isWicket) {
-                              ballText = 'W';
+                              ballText = isWide ? 'Wd+W' : (isNb ? 'Nb+W' : 'W');
                               badgeColor = const Color(0xFFDC2626);
                               borderColor = const Color(0xFFDC2626);
                               textColor = Colors.white;
