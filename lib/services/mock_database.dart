@@ -3056,6 +3056,7 @@ class MockDatabase extends ChangeNotifier {
   void setBowler(String inningsId, String bowlerId) {
     final inn = inningsList.firstWhere((i) => i.id == inningsId);
     inn.currentBowlerId = bowlerId;
+    FirestoreDatabaseService.pushInnings(inn);
     notifyListeners();
     persistState();
   }
@@ -3063,6 +3064,7 @@ class MockDatabase extends ChangeNotifier {
   void setStriker(String inningsId, String strikerId) {
     final inn = inningsList.firstWhere((i) => i.id == inningsId);
     inn.currentStrikerId = strikerId;
+    FirestoreDatabaseService.pushInnings(inn);
     notifyListeners();
     persistState();
   }
@@ -3070,6 +3072,7 @@ class MockDatabase extends ChangeNotifier {
   void setNonStriker(String inningsId, String nonStrikerId) {
     final inn = inningsList.firstWhere((i) => i.id == inningsId);
     inn.currentNonStrikerId = nonStrikerId;
+    FirestoreDatabaseService.pushInnings(inn);
     notifyListeners();
     persistState();
   }
@@ -3084,6 +3087,7 @@ class MockDatabase extends ChangeNotifier {
     inn.currentStrikerId = strikerId;
     inn.currentNonStrikerId = nonStrikerId;
     inn.currentBowlerId = bowlerId;
+    FirestoreDatabaseService.pushInnings(inn);
     notifyListeners();
   }
 

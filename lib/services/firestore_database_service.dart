@@ -297,13 +297,19 @@ class FirestoreDatabaseService {
           } else {
             final localInn = db.inningsList[idx];
             final recent = _recentLocalInningsWrites[inn.id];
-            if (recent != null &&
+            final isRecentLocal = recent != null &&
                 DateTime.now().difference(recent.pushedAt) <
-                    const Duration(seconds: 5) &&
-                inn.legalBalls < localInn.legalBalls &&
-                inn.legalBalls != recent.legalBalls) {
-              // Ignore stale out-of-order snapshot from an earlier ball
-              continue;
+                    const Duration(seconds: 8);
+            if (isRecentLocal) {
+              if (inn.legalBalls < localInn.legalBalls &&
+                  inn.legalBalls != recent.legalBalls) {
+                continue;
+              }
+              if (inn.legalBalls == localInn.legalBalls &&
+                  inn.currentBowlerId != recent.bowlerId &&
+                  localInn.currentBowlerId == recent.bowlerId) {
+                continue;
+              }
             }
             db.inningsList[idx] = inn;
             changed = true;
@@ -366,7 +372,7 @@ class FirestoreDatabaseService {
 
     // 4. Batting Scorecards Stream
     final batSub = _firestore!.collection(colBattingScorecards).snapshots().listen((snapshot) {
-      if (snapshot.docChanges.isEmpty) return;
+      if (snapshot.docChanges.isEmpty || snapshot.metadata.hasPendingWrites) return;
       isApplyingCloudUpdate = true;
       try {
         bool changed = false;
@@ -379,6 +385,14 @@ class FirestoreDatabaseService {
             db.battingScorecards.add(b);
             changed = true;
           } else {
+            final localB = db.battingScorecards[idx];
+            final recent = _recentLocalInningsWrites[b.inningsId];
+            if (recent != null &&
+                DateTime.now().difference(recent.pushedAt) <
+                    const Duration(seconds: 8) &&
+                b.balls < localB.balls) {
+              continue;
+            }
             db.battingScorecards[idx] = b;
             changed = true;
           }
@@ -400,7 +414,7 @@ class FirestoreDatabaseService {
 
     // 5. Bowling Scorecards Stream
     final bowlSub = _firestore!.collection(colBowlingScorecards).snapshots().listen((snapshot) {
-      if (snapshot.docChanges.isEmpty) return;
+      if (snapshot.docChanges.isEmpty || snapshot.metadata.hasPendingWrites) return;
       isApplyingCloudUpdate = true;
       try {
         bool changed = false;
@@ -413,6 +427,14 @@ class FirestoreDatabaseService {
             db.bowlingScorecards.add(bw);
             changed = true;
           } else {
+            final localBw = db.bowlingScorecards[idx];
+            final recent = _recentLocalInningsWrites[bw.inningsId];
+            if (recent != null &&
+                DateTime.now().difference(recent.pushedAt) <
+                    const Duration(seconds: 8) &&
+                bw.legalBalls < localBw.legalBalls) {
+              continue;
+            }
             db.bowlingScorecards[idx] = bw;
             changed = true;
           }
@@ -783,15 +805,20 @@ class FirestoreDatabaseService {
     }
   }
 
-  static final Map<String, ({int legalBalls, DateTime pushedAt})>
+  static final Map<String, ({int legalBalls, String? bowlerId, DateTime pushedAt})>
       _recentLocalInningsWrites = {};
+
+  static void markLocalInningsWrite(Innings innings) {
+    _recentLocalInningsWrites[innings.id] = (
+      legalBalls: innings.legalBalls,
+      bowlerId: innings.currentBowlerId,
+      pushedAt: DateTime.now(),
+    );
+  }
 
   /// Pushes single Innings to Firestore
   static Future<void> pushInnings(Innings innings) async {
-    _recentLocalInningsWrites[innings.id] = (
-      legalBalls: innings.legalBalls,
-      pushedAt: DateTime.now(),
-    );
+    markLocalInningsWrite(innings);
     if (!isFirebaseAvailable || _firestore == null) return;
     try {
       final isAuth = await ensureFirebaseAuthForUser(null);
@@ -1006,6 +1033,7 @@ class FirestoreDatabaseService {
     required List<BowlingScorecard> bowlCards,
     UserAccount? activeUser,
   }) async {
+    markLocalInningsWrite(innings);
     if (!isFirebaseAvailable || _firestore == null) return;
     try {
       final isAuth = await ensureFirebaseAuthForUser(activeUser);

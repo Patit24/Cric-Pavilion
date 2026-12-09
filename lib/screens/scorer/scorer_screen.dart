@@ -3075,7 +3075,18 @@ class _ScorerScreenState extends State<ScorerScreen> {
       });
       return;
     }
-    if (_isAwaitingBowlerSelection || liveInn.currentBowlerId == null) {
+    final prevOverBowlerId = CricketRulesEngine.getPreviousOverBowlerId(
+      deliveries: db.deliveries,
+      inningsId: liveInn.id,
+      legalBalls: liveInn.legalBalls,
+    );
+    final needsNewBowler = liveInn.currentBowlerId == null ||
+        (liveInn.legalBalls > 0 &&
+            liveInn.legalBalls % 6 == 0 &&
+            prevOverBowlerId != null &&
+            prevOverBowlerId == liveInn.currentBowlerId &&
+            bowlingPlayers.length > 1);
+    if (_isAwaitingBowlerSelection || needsNewBowler) {
       if (!_isAwaitingBowlerSelection) {
         _isAwaitingBowlerSelection = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -3085,11 +3096,7 @@ class _ScorerScreenState extends State<ScorerScreen> {
               db,
               liveInn,
               bowlingPlayers,
-              CricketRulesEngine.getPreviousOverBowlerId(
-                deliveries: db.deliveries,
-                inningsId: liveInn.id,
-                legalBalls: liveInn.legalBalls,
-              ),
+              prevOverBowlerId,
             );
           }
         });
