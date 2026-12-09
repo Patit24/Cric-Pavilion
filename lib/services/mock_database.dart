@@ -9470,12 +9470,20 @@ class MockDatabase extends ChangeNotifier {
     cfg.groups.removeWhere((g) => g.id == groupId);
     cfg.numberOfGroups = cfg.groups.length;
     if (removed) {
-      matches.removeWhere(
-        (m) =>
-            m.tournamentId == tournamentId &&
-            m.groupId == groupId &&
-            m.status == MatchStatus.scheduled,
-      );
+      final removedMatchIds = matches
+          .where((m) =>
+              m.tournamentId == tournamentId &&
+              m.groupId == groupId &&
+              m.status == MatchStatus.scheduled)
+          .map((m) => m.id)
+          .toList();
+      if (removedMatchIds.isNotEmpty) {
+        deletedMatchIds.addAll(removedMatchIds);
+        matches.removeWhere((m) => removedMatchIds.contains(m.id));
+        for (final mid in removedMatchIds) {
+          FirestoreDatabaseService.deleteMatchDoc(mid, user: currentUser);
+        }
+      }
       notifyListeners();
       persistState();
       _syncTournamentToFirestore(tournamentId);

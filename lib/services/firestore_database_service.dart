@@ -553,7 +553,9 @@ class FirestoreDatabaseService {
       ]);
 
       final tournSnap = results[0];
+      final cloudTournIds = <String>{};
       for (final doc in tournSnap.docs) {
+        cloudTournIds.add(doc.id);
         _cloudDocIds.add('$colTournaments::${doc.id}');
         final t = DatabasePersistenceService.tournamentFromMap(doc.data());
         final idx = db.tournaments.indexWhere((existing) => existing.id == t.id);
@@ -562,11 +564,14 @@ class FirestoreDatabaseService {
           changed = true;
         } else {
           db.tournaments[idx] = t;
+          changed = true;
         }
       }
 
       final teamSnap = results[1];
+      final cloudTeamIds = <String>{};
       for (final doc in teamSnap.docs) {
+        cloudTeamIds.add(doc.id);
         _cloudDocIds.add('$colTeams::${doc.id}');
         final tm = DatabasePersistenceService.teamFromMap(doc.data());
         if (db.deletedTeamIds.contains(tm.id)) continue;
@@ -576,6 +581,7 @@ class FirestoreDatabaseService {
           changed = true;
         } else {
           db.teams[idx] = tm;
+          changed = true;
         }
       }
 
@@ -593,7 +599,9 @@ class FirestoreDatabaseService {
       }
 
       final matchSnap = results[3];
+      final cloudMatchIds = <String>{};
       for (final doc in matchSnap.docs) {
+        cloudMatchIds.add(doc.id);
         _cloudDocIds.add('$colMatches::${doc.id}');
         final m = DatabasePersistenceService.matchFromMap(doc.data());
         if (db.deletedMatchIds.contains(m.id)) continue;
@@ -603,6 +611,24 @@ class FirestoreDatabaseService {
           changed = true;
         } else {
           db.matches[idx] = m;
+          changed = true;
+        }
+      }
+
+      // For public/unauthenticated viewers (e.g. mobile browser viewing shared tournament),
+      // Cloud Firestore is authoritative: prune stale localStorage teams/matches/tournaments
+      // that were deleted on the host device.
+      if (db.currentUser == null) {
+        final beforeT = db.tournaments.length;
+        final beforeTm = db.teams.length;
+        final beforeM = db.matches.length;
+        db.tournaments.removeWhere((t) => !cloudTournIds.contains(t.id));
+        db.teams.removeWhere((tm) => !cloudTeamIds.contains(tm.id));
+        db.matches.removeWhere((m) => !cloudMatchIds.contains(m.id));
+        if (db.tournaments.length != beforeT ||
+            db.teams.length != beforeTm ||
+            db.matches.length != beforeM) {
+          changed = true;
         }
       }
 
