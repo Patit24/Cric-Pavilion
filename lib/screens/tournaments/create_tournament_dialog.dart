@@ -634,8 +634,8 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
 
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Create Linked Player Auction Draft', style: TextStyle(color: GlassTokens.inkPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
-            subtitle: const Text('Provision auction floor & team bidding consoles for this tournament', style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 10)),
+            title: const Text('Also Start a Player Auction', style: TextStyle(color: GlassTokens.inkPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
+            subtitle: const Text('Let teams bid and buy players before matches start', style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 10)),
             value: autoCreateAuction,
             activeColor: NeoGlassTheme.neonEmerald,
             onChanged: (val) => setState(() => autoCreateAuction = val),
@@ -671,7 +671,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
               const SizedBox(width: 6),
               const Expanded(
                 child: Text(
-                  'TOURNAMENT FORMAT & ROAD TO FINAL',
+                  'HOW THIS TOURNAMENT WORKS',
                   style: TextStyle(color: GlassTokens.inkPrimary, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.4),
                 ),
               ),
@@ -683,7 +683,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    '$totalQualifiers Qualifiers → $bracketSize-Team KO',
+                    '$totalQualifiers Teams Go to Finals',
                     style: const TextStyle(color: NeoGlassTheme.neonEmerald, fontSize: 9.5, fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -695,10 +695,10 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                _buildFormatPresetChip('8 Teams (2×4, Top 2)', 8, 2, 2),
-                _buildFormatPresetChip('16 Teams (4×4, Top 2)', 16, 4, 2),
-                _buildFormatPresetChip('32 Teams (8×4, Top 2)', 32, 8, 2),
-                _buildFormatPresetChip('16 Teams (2×8, Top 4)', 16, 2, 4),
+                _buildFormatPresetChip('8 Teams (2 Groups)', 8, 2, 2),
+                _buildFormatPresetChip('16 Teams (4 Groups)', 16, 4, 2),
+                _buildFormatPresetChip('32 Teams (8 Groups)', 32, 8, 2),
+                _buildFormatPresetChip('16 Teams (2 Big Groups)', 16, 2, 4),
               ],
             ),
           ),
@@ -706,26 +706,26 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
           DropdownButtonFormField<TournamentCompetitionFormat>(
             value: _competitionFormat,
             decoration: NeoGlassTheme.inputDecoration(
-              labelText: 'Competition Format',
-              hintText: 'Select competition format',
+              labelText: 'Tournament Type',
+              hintText: 'Choose how teams play',
             ),
             style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12),
             items: const [
               DropdownMenuItem(
                 value: TournamentCompetitionFormat.groupStageKnockout,
-                child: Text('Group Stage + Knockout'),
+                child: Text('Groups + Semi-Final & Final'),
               ),
               DropdownMenuItem(
                 value: TournamentCompetitionFormat.directKnockout,
-                child: Text('Direct Knockout'),
+                child: Text('Lose & Out (Direct Knockout)'),
               ),
               DropdownMenuItem(
                 value: TournamentCompetitionFormat.singleGroupLeague,
-                child: Text('Single Group League'),
+                child: Text('All Teams in 1 Table (League)'),
               ),
               DropdownMenuItem(
                 value: TournamentCompetitionFormat.custom,
-                child: Text('Custom Format'),
+                child: Text('Custom (Set My Own Rules)'),
               ),
             ],
             onChanged: (val) {
@@ -741,7 +741,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
               children: [
                 Expanded(
                   child: _buildCompactNumberPicker(
-                    label: 'Groups',
+                    label: 'Total Groups',
                     value: _numberOfGroups,
                     min: 1,
                     max: 16,
@@ -751,7 +751,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
                 const SizedBox(width: 8),
                 Expanded(
                   child: _buildCompactNumberPicker(
-                    label: 'Qualify / Group',
+                    label: 'Top Teams Pass',
                     value: _qualifyingPerGroup,
                     min: 1,
                     max: 8,
@@ -770,7 +770,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Teams/Group', style: TextStyle(color: GlassTokens.inkMuted, fontSize: 9)),
+                        const Text('Teams in Each Group', style: TextStyle(color: GlassTokens.inkMuted, fontSize: 9)),
                         Text('~$teamsPerGroup', style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
                       ],
                     ),
@@ -787,13 +787,13 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
                   child: DropdownButtonFormField<GroupRoundRobinType>(
                     value: _roundRobinType,
                     decoration: NeoGlassTheme.inputDecoration(
-                      labelText: 'Group Matches',
-                      hintText: 'Select round robin type',
+                      labelText: 'How Many Times Teams Play',
+                      hintText: 'Choose match count',
                     ),
                     style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 11),
                     items: const [
-                      DropdownMenuItem(value: GroupRoundRobinType.single, child: Text('Single Round Robin')),
-                      DropdownMenuItem(value: GroupRoundRobinType.double, child: Text('Double Round Robin')),
+                      DropdownMenuItem(value: GroupRoundRobinType.single, child: Text('Play Each Team Once')),
+                      DropdownMenuItem(value: GroupRoundRobinType.double, child: Text('Play Each Team Twice')),
                     ],
                     onChanged: (v) {
                       if (v != null) setState(() => _roundRobinType = v);
@@ -805,7 +805,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
                 child: CheckboxListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('3rd-Place Match', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: GlassTokens.inkPrimary)),
+                  title: const Text('Add 3rd-Place Match', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: GlassTokens.inkPrimary)),
                   value: _includeThirdPlaceMatch,
                   activeColor: NeoGlassTheme.neonEmerald,
                   onChanged: (v) => setState(() => _includeThirdPlaceMatch = v ?? false),
@@ -818,7 +818,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
             children: [
               Expanded(
                 child: _buildCompactNumberPicker(
-                  label: 'Win Pts',
+                  label: 'Points for Win',
                   value: _winPoints,
                   min: 1,
                   max: 10,
@@ -828,7 +828,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
               const SizedBox(width: 6),
               Expanded(
                 child: _buildCompactNumberPicker(
-                  label: 'Tie Pts',
+                  label: 'Points for Tie',
                   value: _tiePoints,
                   min: 0,
                   max: 5,
@@ -838,7 +838,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
               const SizedBox(width: 6),
               Expanded(
                 child: _buildCompactNumberPicker(
-                  label: 'NR Pts',
+                  label: 'No Result Pts',
                   value: _noResultPoints,
                   min: 0,
                   max: 5,
@@ -850,7 +850,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
           CheckboxListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
-            title: const Text('Use Head-to-Head tie-breaker after Points & NRR', style: TextStyle(fontSize: 10.5, color: GlassTokens.inkSecondary)),
+            title: const Text('If points & run rate are equal, check who won against each other', style: TextStyle(fontSize: 10.5, color: GlassTokens.inkSecondary)),
             value: _useHeadToHead,
             activeColor: NeoGlassTheme.neonEmerald,
             onChanged: (v) => setState(() => _useHeadToHead = v ?? true),
