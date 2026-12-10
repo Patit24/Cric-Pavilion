@@ -683,7 +683,15 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    '$totalQualifiers Teams Go to Finals',
+                    bracketSize == 2
+                        ? '2 Teams → Final'
+                        : bracketSize == 4
+                            ? '$totalQualifiers Teams → Semi-Finals'
+                            : bracketSize == 8
+                                ? '$totalQualifiers Teams → Quarter-Finals'
+                                : bracketSize == 16
+                                    ? '$totalQualifiers Teams → Round of 16'
+                                    : '$totalQualifiers Teams → Knockout',
                     style: const TextStyle(color: NeoGlassTheme.neonEmerald, fontSize: 9.5, fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -696,6 +704,8 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
             child: Row(
               children: [
                 _buildFormatPresetChip('8 Teams (2 Groups)', 8, 2, 2),
+                _buildFormatPresetChip('12 Teams (4 Groups • Top 1 → SF)', 12, 4, 1),
+                _buildFormatPresetChip('12 Teams (4 Groups • Top 2 → QF)', 12, 4, 2),
                 _buildFormatPresetChip('16 Teams (4 Groups)', 16, 4, 2),
                 _buildFormatPresetChip('32 Teams (8 Groups)', 32, 8, 2),
                 _buildFormatPresetChip('16 Teams (2 Big Groups)', 16, 2, 4),
