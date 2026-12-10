@@ -1186,8 +1186,61 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
             // Buttons
             Row(
               children: [
-                // Ball-by-ball Scorer button for authorized user, or Join Scoring for others
-                if (canScore) ...[
+                if (isCompleted) ...[
+                  Expanded(
+                    child: Tooltip(
+                      message: (m.playerOfTheMatchName ?? '').trim().isNotEmpty
+                          ? 'Man of the Match: ${m.playerOfTheMatchName}'
+                          : 'Match Completed',
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                        decoration: BoxDecoration(
+                          color: (m.playerOfTheMatchName ?? '').trim().isNotEmpty
+                              ? const Color(0xFFFEF3C7)
+                              : const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: (m.playerOfTheMatchName ?? '').trim().isNotEmpty
+                                ? const Color(0xFFF59E0B).withValues(alpha: 0.45)
+                                : const Color(0xFFE2E8F0),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              (m.playerOfTheMatchName ?? '').trim().isNotEmpty
+                                  ? Icons.emoji_events_rounded
+                                  : Icons.check_circle_outline_rounded,
+                              size: 14,
+                              color: (m.playerOfTheMatchName ?? '').trim().isNotEmpty
+                                  ? const Color(0xFFD97706)
+                                  : const Color(0xFF475569),
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                (m.playerOfTheMatchName ?? '').trim().isNotEmpty
+                                    ? 'MOM: ${m.playerOfTheMatchName}'
+                                    : 'Match Completed',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: (m.playerOfTheMatchName ?? '').trim().isNotEmpty
+                                      ? const Color(0xFF92400E)
+                                      : const Color(0xFF475569),
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ] else if (canScore) ...[
                   Expanded(
                     child: !teamsResolved
                         ? Container(
@@ -1258,7 +1311,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                           ),
                   ),
                   const SizedBox(width: 8),
-                ] else if (!isCompleted && teamsResolved) ...[
+                ] else if (teamsResolved) ...[
                   Expanded(
                     child: ElevatedButton.icon(
                       onPressed: () {
