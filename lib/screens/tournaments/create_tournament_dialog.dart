@@ -46,8 +46,8 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
   TournamentCompetitionFormat _competitionFormat = TournamentCompetitionFormat.custom;
   int _numberOfGroups = 2;
   int _qualifyingPerGroup = 2;
-  GroupRoundRobinType _roundRobinType = GroupRoundRobinType.single;
-  bool _includeThirdPlaceMatch = false;
+  final GroupRoundRobinType _roundRobinType = GroupRoundRobinType.single;
+  final bool _includeThirdPlaceMatch = false;
   int _winPoints = 2;
   int _tiePoints = 1;
   int _noResultPoints = 1;
@@ -866,40 +866,6 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
             ),
           ],
           const SizedBox(height: 8),
-          Row(
-            children: [
-              if (_competitionFormat != TournamentCompetitionFormat.directKnockout)
-                Expanded(
-                  child: DropdownButtonFormField<GroupRoundRobinType>(
-                    value: _roundRobinType,
-                    decoration: NeoGlassTheme.inputDecoration(
-                      labelText: 'How Many Times Teams Play',
-                      hintText: 'Choose match count',
-                    ),
-                    style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 11),
-                    items: const [
-                      DropdownMenuItem(value: GroupRoundRobinType.single, child: Text('Play Each Team Once')),
-                      DropdownMenuItem(value: GroupRoundRobinType.double, child: Text('Play Each Team Twice')),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _roundRobinType = v);
-                    },
-                  ),
-                ),
-              if (_competitionFormat != TournamentCompetitionFormat.directKnockout) const SizedBox(width: 8),
-              Expanded(
-                child: CheckboxListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Add 3rd-Place Match', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: GlassTokens.inkPrimary)),
-                  value: _includeThirdPlaceMatch,
-                  activeColor: NeoGlassTheme.neonEmerald,
-                  onChanged: (v) => setState(() => _includeThirdPlaceMatch = v ?? false),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
           Row(
             children: [
               Expanded(
