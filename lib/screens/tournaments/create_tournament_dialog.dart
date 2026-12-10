@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../models/models.dart';
 import '../../services/mock_database.dart';
 import '../../services/tournament_bracket_engine.dart';
@@ -960,35 +961,12 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
     required int max,
     required ValueChanged<int> onChanged,
   }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: GlassTokens.glassHairline),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: const TextStyle(color: GlassTokens.inkMuted, fontSize: 9)),
-                Text('$value', style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
-              ],
-            ),
-          ),
-          InkWell(
-            onTap: value > min ? () => onChanged(value - 1) : null,
-            child: const Icon(Icons.remove_circle_outline, size: 16, color: GlassTokens.inkSecondary),
-          ),
-          const SizedBox(width: 2),
-          InkWell(
-            onTap: value < max ? () => onChanged(value + 1) : null,
-            child: const Icon(Icons.add_circle_outline, size: 16, color: NeoGlassTheme.neonEmerald),
-          ),
-        ],
-      ),
+    return _InlineNumberPickerField(
+      label: label,
+      value: value,
+      min: min,
+      max: max,
+      onChanged: onChanged,
     );
   }
 
@@ -2245,6 +2223,158 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
         content: Text(
           '🏆 ${created.name} created! Room: ${created.roomId} • PIN: ${created.passcode}. Add teams, players & fixtures here.',
         ),
+      ),
+    );
+  }
+}
+
+class _InlineNumberPickerField extends StatefulWidget {
+  final String label;
+  final int value;
+  final int min;
+  final int max;
+  final ValueChanged<int> onChanged;
+
+  const _InlineNumberPickerField({
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+  });
+
+  @override
+  State<_InlineNumberPickerField> createState() =>
+      _InlineNumberPickerFieldState();
+}
+
+class _InlineNumberPickerFieldState extends State<_InlineNumberPickerField> {
+  late final TextEditingController _controller;
+  late final FocusNode _focusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: '${widget.value}');
+    _focusNode = FocusNode()..addListener(_handleFocusChange);
+  }
+
+  @override
+  void didUpdateWidget(covariant _InlineNumberPickerField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_focusNode.hasFocus && oldWidget.value != widget.value) {
+      _controller.text = '${widget.value}';
+    } else if (_focusNode.hasFocus &&
+        oldWidget.value != widget.value &&
+        int.tryParse(_controller.text.trim()) != widget.value) {
+      _controller.text = '${widget.value}';
+    }
+  }
+
+  void _handleFocusChange() {
+    if (!_focusNode.hasFocus) {
+      final parsed = int.tryParse(_controller.text.trim());
+      final clamped = (parsed ?? widget.value).clamp(widget.min, widget.max);
+      _controller.text = '$clamped';
+      if (clamped != widget.value) {
+        widget.onChanged(clamped);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _focusNode
+      ..removeListener(_handleFocusChange)
+      ..dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: _focusNode.hasFocus
+              ? NeoGlassTheme.neonEmerald
+              : GlassTokens.glassHairline,
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  widget.label,
+                  style: const TextStyle(
+                    color: GlassTokens.inkMuted,
+                    fontSize: 9,
+                  ),
+                ),
+                TextField(
+                  controller: _controller,
+                  focusNode: _focusNode,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  style: const TextStyle(
+                    color: GlassTokens.inkPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(vertical: 2),
+                    border: InputBorder.none,
+                  ),
+                  onChanged: (raw) {
+                    final parsed = int.tryParse(raw.trim());
+                    if (parsed != null &&
+                        parsed >= widget.min &&
+                        parsed <= widget.max) {
+                      widget.onChanged(parsed);
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+          InkWell(
+            onTap: widget.value > widget.min
+                ? () {
+                    final next = widget.value - 1;
+                    _controller.text = '$next';
+                    widget.onChanged(next);
+                  }
+                : null,
+            child: const Icon(
+              Icons.remove_circle_outline,
+              size: 16,
+              color: GlassTokens.inkSecondary,
+            ),
+          ),
+          const SizedBox(width: 2),
+          InkWell(
+            onTap: widget.value < widget.max
+                ? () {
+                    final next = widget.value + 1;
+                    _controller.text = '$next';
+                    widget.onChanged(next);
+                  }
+                : null,
+            child: const Icon(
+              Icons.add_circle_outline,
+              size: 16,
+              color: NeoGlassTheme.neonEmerald,
+            ),
+          ),
+        ],
       ),
     );
   }
