@@ -7431,7 +7431,10 @@ class MockDatabase extends ChangeNotifier {
     final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
     final rules = tourn?.structureConfig?.rules ?? TournamentQualificationRule();
     final tournMatches = matches
-        .where((m) => m.tournamentId == tournamentId && m.bracketSlotId.isEmpty)
+        .where((m) =>
+            !m.id.startsWith('so_') &&
+            m.tournamentId == tournamentId &&
+            m.bracketSlotId.isEmpty)
         .toList();
 
     return _computeStandingsForTeams(
@@ -7456,6 +7459,7 @@ class MockDatabase extends ChangeNotifier {
 
     final groupTeamSet = group.teamIds.toSet();
     final groupMatches = matches.where((m) {
+      if (m.id.startsWith('so_')) return false;
       if (m.tournamentId != tournamentId) return false;
       if (m.bracketSlotId.isNotEmpty) return false;
       if (m.groupId == groupId) return true;
@@ -7491,6 +7495,7 @@ class MockDatabase extends ChangeNotifier {
     final standings = getGroupStandings(tournamentId, groupId);
     final groupTeamSet = group.teamIds.toSet();
     final groupMatches = matches.where((m) {
+      if (m.id.startsWith('so_')) return false;
       if (m.tournamentId != tournamentId) return false;
       if (m.bracketSlotId.isNotEmpty) return false;
       if (m.groupId == groupId) return true;
@@ -7518,7 +7523,8 @@ class MockDatabase extends ChangeNotifier {
     final List<TournamentStanding> list = [];
     for (final t in targetTeams) {
       final teamMatches = relevantMatches
-          .where((m) => m.teamAId == t.id || m.teamBId == t.id)
+          .where((m) =>
+              !m.id.startsWith('so_') && (m.teamAId == t.id || m.teamBId == t.id))
           .toList();
       final completed =
           teamMatches.where((m) => m.status == MatchStatus.completed).toList();
