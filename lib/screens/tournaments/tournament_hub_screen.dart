@@ -17,6 +17,7 @@ import '../../widgets/road_to_final_bracket.dart';
 import '../../widgets/match_progression_builder.dart';
 import '../scorer/scorer_screen.dart';
 import '../scorer/fill_team_squad_dialog.dart';
+import '../scorer/tournament_playing_xi_sheet.dart';
 import '../matches/match_detail_screen.dart';
 import 'create_tournament_dialog.dart';
 
@@ -1012,7 +1013,9 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
       if (m.winnerId == 'tie' || m.winnerId == 'super_over') {
         statusText = m.winMargin ?? 'Match Tied';
       } else if (m.winMargin != null) {
-        statusText = '${db.getTeam(m.winnerId ?? "")?.name ?? "Winner"} won by ${m.winMargin}';
+        statusText = m.winMargin!.toLowerCase().contains('won')
+            ? m.winMargin!
+            : '${db.getTeam(m.winnerId ?? "")?.name ?? "Winner"} won by ${m.winMargin}';
       } else {
         statusText = 'Match Completed';
       }
@@ -1285,6 +1288,22 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                                     db: db,
                                     onSquadsSaved: () => setState(() {}),
                                   ),
+                                );
+                              } else if (!isLive &&
+                                  !m.isStandalone &&
+                                  (m.playingXIA.isEmpty || m.playingXIB.isEmpty)) {
+                                TournamentPlayingXiDialog.show(
+                                  context,
+                                  match: m,
+                                  db: db,
+                                  onStartMatch: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (ctx) => ScorerScreen(initialMatchId: m.id),
+                                      ),
+                                    );
+                                  },
                                 );
                               } else {
                                 Navigator.push(

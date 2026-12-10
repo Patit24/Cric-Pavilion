@@ -1099,6 +1099,8 @@ class MatchModel {
   List<String> playingXIB;
   String? captainAId;
   String? captainBId;
+  String? viceCaptainAId;
+  String? viceCaptainBId;
   String? keeperAId;
   String? keeperBId;
   String? playerOfTheMatchId;
@@ -1138,6 +1140,8 @@ class MatchModel {
     List<String>? playingXIB,
     this.captainAId,
     this.captainBId,
+    this.viceCaptainAId,
+    this.viceCaptainBId,
     this.keeperAId,
     this.keeperBId,
     this.playerOfTheMatchId,

@@ -3594,6 +3594,8 @@ class MockDatabase extends ChangeNotifier {
     required List<String> playingXIB,
     String? captainAId,
     String? captainBId,
+    String? viceCaptainAId,
+    String? viceCaptainBId,
     String? keeperAId,
     String? keeperBId,
   }) {
@@ -3602,15 +3604,116 @@ class MockDatabase extends ChangeNotifier {
     match.playingXIB = playingXIB;
     match.captainAId = captainAId;
     match.captainBId = captainBId;
+    match.viceCaptainAId = viceCaptainAId;
+    match.viceCaptainBId = viceCaptainBId;
     match.keeperAId = keeperAId;
     match.keeperBId = keeperBId;
+    FirestoreDatabaseService.pushMatch(match);
     logAudit(
       category: 'scoring',
       action: 'PLAYING_XI_CONFIRMED',
-      details: 'Playing XI & Captain/WK confirmed for ${match.stage}',
+      details: 'Playing XI & Captain/VC/WK confirmed for ${match.stage}',
       performedBy: 'Match Official',
     );
     notifyListeners();
+    persistState();
+  }
+
+  /// Returns true if either team in [match] has played or already has a Playing XI
+  /// in an earlier match of the same tournament.
+  bool hasPreviousPlayingXIForMatch(MatchModel match) {
+    if (match.isStandalone) return false;
+    final earlier = matches.where((m) =>
+        m.id != match.id &&
+        m.tournamentId == match.tournamentId &&
+        (m.playingXIA.isNotEmpty ||
+            m.playingXIB.isNotEmpty ||
+            m.status == MatchStatus.completed ||
+            m.status == MatchStatus.live));
+    return earlier.any((m) =>
+        m.teamAId == match.teamAId ||
+        m.teamBId == match.teamAId ||
+        m.teamAId == match.teamBId ||
+        m.teamBId == match.teamBId);
+  }
+
+  /// Resolves the recommended Playing XI (up to 11), C, VC, and WK for both teams
+  /// in [match] by reusing each team's most recent tournament match selection (or
+  /// the first 11 squad players if this is their first match).
+  ({
+    List<String> xiA,
+    List<String> xiB,
+    String? cA,
+    String? vcA,
+    String? wkA,
+    String? cB,
+    String? vcB,
+    String? wkB,
+  }) getRecommendedPlayingXIForMatch(MatchModel match) {
+    ({List<String> xi, String? c, String? vc, String? wk}) resolveForTeam(
+        String teamId) {
+      final squad = getTeamPlayers(teamId);
+      final squadIds = squad.map((p) => p.id).toSet();
+      final prevMatch = matches.reversed
+          .where((m) =>
+              m.id != match.id &&
+              m.tournamentId == match.tournamentId &&
+              ((m.teamAId == teamId && m.playingXIA.isNotEmpty) ||
+                  (m.teamBId == teamId && m.playingXIB.isNotEmpty)))
+          .firstOrNull;
+
+      List<String> xi = [];
+      String? c;
+      String? vc;
+      String? wk;
+      if (prevMatch != null) {
+        final isA = prevMatch.teamAId == teamId;
+        final raw = isA ? prevMatch.playingXIA : prevMatch.playingXIB;
+        xi = raw.where((id) => squadIds.contains(id)).take(11).toList();
+        c = isA ? prevMatch.captainAId : prevMatch.captainBId;
+        vc = isA ? prevMatch.viceCaptainAId : prevMatch.viceCaptainBId;
+        wk = isA ? prevMatch.keeperAId : prevMatch.keeperBId;
+      }
+      if (xi.isEmpty) {
+        xi = squad.take(11).map((p) => p.id).toList();
+      }
+      if (c != null && !xi.contains(c)) c = null;
+      if (vc != null && !xi.contains(vc)) vc = null;
+      if (wk != null && !xi.contains(wk)) wk = null;
+      c ??= xi.isNotEmpty ? xi.first : null;
+      vc ??= xi.length > 1 ? xi[1] : null;
+      wk ??= xi.isNotEmpty ? xi.first : null;
+      return (xi: xi, c: c, vc: vc, wk: wk);
+    }
+
+    final a = resolveForTeam(match.teamAId);
+    final b = resolveForTeam(match.teamBId);
+    return (
+      xiA: a.xi,
+      xiB: b.xi,
+      cA: a.c,
+      vcA: a.vc,
+      wkA: a.wk,
+      cB: b.c,
+      vcB: b.vc,
+      wkB: b.wk,
+    );
+  }
+
+  /// Copies each team's previous tournament Playing XI (with C, VC, WK) onto [match].
+  void applySamePlayingXIFromPrevious(MatchModel match) {
+    final rec = getRecommendedPlayingXIForMatch(match);
+    setupMatchPlayingXI(
+      matchId: match.id,
+      playingXIA: rec.xiA,
+      playingXIB: rec.xiB,
+      captainAId: rec.cA,
+      captainBId: rec.cB,
+      viceCaptainAId: rec.vcA,
+      viceCaptainBId: rec.vcB,
+      keeperAId: rec.wkA,
+      keeperBId: rec.wkB,
+    );
   }
 
   /// Impact Player / Squad Substitution:
@@ -5348,11 +5451,17 @@ class MockDatabase extends ChangeNotifier {
     // Must have at least 2 players each to score a match
     if (playersA.length < 2 || playersB.length < 2) return false;
 
-    // EVERY player in both teams must have a non-empty name and a non-empty mobile number
-    final hasIncompleteA = playersA.any((p) => p.fullName.trim().isEmpty || p.mobileNumber.trim().isEmpty);
-    final hasIncompleteB = playersB.any((p) => p.fullName.trim().isEmpty || p.mobileNumber.trim().isEmpty);
+    final validA = playersA
+        .where((p) => p.fullName.trim().isNotEmpty && p.mobileNumber.trim().isNotEmpty)
+        .length;
+    final validB = playersB
+        .where((p) => p.fullName.trim().isNotEmpty && p.mobileNumber.trim().isNotEmpty)
+        .length;
 
-    return !hasIncompleteA && !hasIncompleteB;
+    // Ready if at least 11 full-profile players exist in squad (Playing XI) OR all squad members (< 11) have name & mobile
+    final readyA = validA >= 11 || (validA == playersA.length && validA >= 2);
+    final readyB = validB >= 11 || (validB == playersB.length && validB >= 2);
+    return readyA && readyB;
   }
 
   /// Normalizes mobile numbers to standard format (10 digits for Indian standard)
