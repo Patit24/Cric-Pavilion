@@ -744,7 +744,83 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
               }
             },
           ),
-          if (_competitionFormat != TournamentCompetitionFormat.directKnockout &&
+          if (_competitionFormat == TournamentCompetitionFormat.custom) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildCompactNumberPicker(
+                    label: 'Total Teams',
+                    value: selectedTeamCount.clamp(2, 64),
+                    min: 2,
+                    max: 64,
+                    onChanged: (v) {
+                      setState(() {
+                        selectedTeamCount = v;
+                        teamsCountController.text = '$v';
+                        _initCustomTeams(v);
+                      });
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _buildCompactNumberPicker(
+                    label: 'Total Groups',
+                    value: _numberOfGroups,
+                    min: 1,
+                    max: 16,
+                    onChanged: (v) => setState(() => _numberOfGroups = v),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildCompactNumberPicker(
+                    label: 'Teams in Each Group',
+                    value: teamsPerGroup.clamp(1, 32),
+                    min: 1,
+                    max: 32,
+                    onChanged: (v) {
+                      setState(() {
+                        final newTotal = (_numberOfGroups * v).clamp(2, 64);
+                        selectedTeamCount = newTotal;
+                        teamsCountController.text = '$newTotal';
+                        _initCustomTeams(newTotal);
+                      });
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _buildCompactNumberPicker(
+                    label: 'Top Teams Pass',
+                    value: _qualifyingPerGroup,
+                    min: 1,
+                    max: 16,
+                    onChanged: (v) => setState(() => _qualifyingPerGroup = v),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFECFDF5),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFA7F3D0)),
+              ),
+              child: Text(
+                '$selectedTeamCount Teams total • $_numberOfGroups Group(s) (~$teamsPerGroup per group) • Top $_qualifyingPerGroup from each group pass ($totalQualifiers total)',
+                style: const TextStyle(color: Color(0xFF065F46), fontSize: 10.5, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ] else if (_competitionFormat != TournamentCompetitionFormat.directKnockout &&
               _competitionFormat != TournamentCompetitionFormat.singleGroupLeague) ...[
             const SizedBox(height: 8),
             Row(
