@@ -7704,6 +7704,33 @@ class MockDatabase extends ChangeNotifier {
         matches.where((m) => m.tournamentId == tournamentId).toList();
     if (tournMatches.isEmpty) return;
 
+    // Reconcile any completed Super Over back to its parent tied match
+    for (final so in tournMatches) {
+      final w = so.winnerId;
+      if (!so.id.startsWith('so_') ||
+          so.status != MatchStatus.completed ||
+          w == null ||
+          w.isEmpty ||
+          w == 'tie' ||
+          w == 'super_over' ||
+          w == 'no_result' ||
+          w == 'abandoned') {
+        continue;
+      }
+      final parent = tournMatches
+          .where((m) => !m.id.startsWith('so_') && so.id.startsWith('so_${m.id}_'))
+          .firstOrNull;
+      if (parent != null &&
+          (parent.winnerId == 'tie' ||
+              parent.winnerId == 'super_over' ||
+              parent.winnerId == null ||
+              parent.winnerId!.isEmpty)) {
+        parent.winnerId = w;
+        parent.winMargin = '${getTeam(w)?.name ?? "Winner"} won via Super Over';
+        FirestoreDatabaseService.pushMatch(parent);
+      }
+    }
+
     String? resolveRef(String src) {
       final trimmed = src.trim();
       if (trimmed.isEmpty) return null;
@@ -8336,9 +8363,12 @@ class MockDatabase extends ChangeNotifier {
       currentBowlerId: bowlPlayers.isNotEmpty ? bowlPlayers[0].id : null,
     );
 
-    matches.insert(0, soMatch);
+    matches.add(soMatch);
     inningsList.add(inn1);
     createdMatchIds.add(soId);
+    FirestoreDatabaseService.pushMatch(orig);
+    FirestoreDatabaseService.pushMatch(soMatch);
+    FirestoreDatabaseService.pushInnings(inn1);
     notifyListeners();
     persistState();
     logAudit(
@@ -8709,6 +8739,7 @@ class MockDatabase extends ChangeNotifier {
     }
     final scopeMatches = matches
         .where((m) =>
+            !m.id.startsWith('so_') &&
             m.tournamentId == refMatch.tournamentId &&
             (refMatch.groupId.isNotEmpty
                 ? m.groupId == refMatch.groupId
@@ -9261,6 +9292,30 @@ class MockDatabase extends ChangeNotifier {
   void progressKnockoutBracketOnMatchComplete(MatchModel match) {
     if (match.status != MatchStatus.completed) return;
     if (match.tournamentId.isEmpty) return;
+
+    // If a Super Over match completes, propagate its winner back to the tied parent match
+    if (match.id.startsWith('so_')) {
+      final w = match.winnerId;
+      if (w != null &&
+          w.isNotEmpty &&
+          w != 'tie' &&
+          w != 'super_over' &&
+          w != 'no_result' &&
+          w != 'abandoned') {
+        final parent = matches
+            .where((m) =>
+                !m.id.startsWith('so_') && match.id.startsWith('so_${m.id}_'))
+            .firstOrNull;
+        if (parent != null) {
+          parent.winnerId = w;
+          parent.winMargin =
+              '${getTeam(w)?.name ?? "Winner"} won via Super Over';
+          FirestoreDatabaseService.pushMatch(parent);
+          progressKnockoutBracketOnMatchComplete(parent);
+          return;
+        }
+      }
+    }
 
     // First resolve any per-group custom progression node linked to this match
     if (match.groupId.isNotEmpty || match.bracketSlotId.contains('::')) {

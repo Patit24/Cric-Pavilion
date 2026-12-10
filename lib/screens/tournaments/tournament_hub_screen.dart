@@ -49,6 +49,14 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     super.initState();
     _selectedTournamentId = widget.initialTournamentId;
     _tabController = TabController(length: 6, vsync: this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final db = context.read<MockDatabase>();
+      final id = _selectedTournamentId ?? db.tournaments.firstOrNull?.id;
+      if (id != null && id.isNotEmpty) {
+        db.resolveGroupFixtureReferences(id);
+      }
+    });
   }
 
   @override
