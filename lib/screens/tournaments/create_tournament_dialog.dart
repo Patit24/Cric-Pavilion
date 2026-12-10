@@ -1072,17 +1072,52 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
   // 100% EDITABLE TEAMS COUNT
   Widget _buildEditableTeamsCountField() {
     return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: const Color(0x33000000),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: NeoGlassTheme.glassBorder),
-        boxShadow: [
-          NeoGlassTheme.neoDarkShadow,
-          NeoGlassTheme.neoLightHighlight,
-        ],
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: GlassTokens.glassHairline),
       ),
       child: Row(
         children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Total Teams',
+                  style: TextStyle(color: GlassTokens.inkMuted, fontSize: 9.5),
+                ),
+                TextField(
+                  controller: teamsCountController,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  style: const TextStyle(
+                    color: GlassTokens.inkPrimary,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  decoration: const InputDecoration(
+                    border: InputBorder.none,
+                    isDense: true,
+                    hintText: 'e.g. 8',
+                    hintStyle: TextStyle(color: GlassTokens.inkMuted, fontSize: 12),
+                    contentPadding: EdgeInsets.symmetric(vertical: 2),
+                  ),
+                  onChanged: (val) {
+                    final parsed = int.tryParse(val.trim());
+                    if (parsed != null && parsed >= 2 && parsed <= 64) {
+                      setState(() {
+                        selectedTeamCount = parsed;
+                        _initCustomTeams(parsed);
+                      });
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.remove_circle_outline, color: GlassTokens.inkSecondary, size: 18),
             onPressed: () {
@@ -1095,29 +1130,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
               }
             },
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 32, minHeight: 36),
-          ),
-          Expanded(
-            child: TextField(
-              controller: teamsCountController,
-              keyboardType: TextInputType.number,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: NeoGlassTheme.neonAmber, fontSize: 13, fontWeight: FontWeight.bold),
-              decoration: const InputDecoration(
-                border: InputBorder.none,
-                isDense: true,
-                contentPadding: EdgeInsets.symmetric(vertical: 8),
-              ),
-              onChanged: (val) {
-                final parsed = int.tryParse(val.trim());
-                if (parsed != null && parsed >= 2 && parsed <= 24) {
-                  setState(() {
-                    selectedTeamCount = parsed;
-                    _initCustomTeams(parsed);
-                  });
-                }
-              },
-            ),
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 32),
           ),
           IconButton(
             icon: const Icon(Icons.add_circle_outline, color: NeoGlassTheme.neonEmerald, size: 18),
@@ -1131,7 +1144,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
               }
             },
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 32, minHeight: 36),
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 32),
           ),
         ],
       ),
