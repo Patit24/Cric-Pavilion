@@ -34,6 +34,7 @@ class FirestoreDatabaseService {
   static final List<StreamSubscription<dynamic>> _subscriptions = [];
   static Timer? _debouncePushTimer;
   static UserAccount? _lastActiveUser;
+  static MockDatabase? _activeDb;
 
   // Collection names in Firestore
   static const String colMatches = 'matches';
@@ -51,6 +52,7 @@ class FirestoreDatabaseService {
 
   /// Initializes real-time Firestore listeners and performs initial sync.
   static Future<void> init(MockDatabase db) async {
+    _activeDb = db;
     if (!isFirebaseAvailable || isInitialized) return;
 
     try {
@@ -575,7 +577,7 @@ class FirestoreDatabaseService {
         cloudTeamIds.add(doc.id);
         _cloudDocIds.add('$colTeams::${doc.id}');
         final tm = DatabasePersistenceService.teamFromMap(doc.data());
-        if (db.deletedTeamIds.contains(tm.id)) continue;
+        if (db.currentUser != null && db.deletedTeamIds.contains(tm.id)) continue;
         final idx = db.teams.indexWhere((existing) => existing.id == tm.id);
         if (idx == -1) {
           db.teams.add(tm);
@@ -592,7 +594,7 @@ class FirestoreDatabaseService {
         cloudMatchIds.add(doc.id);
         _cloudDocIds.add('$colMatches::${doc.id}');
         final m = DatabasePersistenceService.matchFromMap(doc.data());
-        if (db.deletedMatchIds.contains(m.id)) continue;
+        if (db.currentUser != null && db.deletedMatchIds.contains(m.id)) continue;
         final idx = db.matches.indexWhere((existing) => existing.id == m.id);
         if (idx == -1) {
           db.matches.add(m);
@@ -603,21 +605,31 @@ class FirestoreDatabaseService {
         }
       }
 
-      // For public/unauthenticated viewers (e.g. mobile browser viewing shared tournament),
-      // Cloud Firestore is authoritative: prune stale localStorage teams/matches/tournaments
-      // that were deleted on the host device.
-      if (db.currentUser == null) {
-        final beforeT = db.tournaments.length;
-        final beforeTm = db.teams.length;
-        final beforeM = db.matches.length;
-        db.tournaments.removeWhere((t) => !cloudTournIds.contains(t.id));
-        db.teams.removeWhere((tm) => !cloudTeamIds.contains(tm.id));
-        db.matches.removeWhere((m) => !cloudMatchIds.contains(m.id));
-        if (db.tournaments.length != beforeT ||
-            db.teams.length != beforeTm ||
-            db.matches.length != beforeM) {
-          changed = true;
-        }
+      // Cloud Firestore is the single source of truth across all devices:
+      // prune any localStorage tournaments/teams/matches that no longer exist in
+      // Firestore, unless they are explicitly queued in pendingOfflineSyncIds.
+      final beforeT = db.tournaments.length;
+      final beforeTm = db.teams.length;
+      final beforeM = db.matches.length;
+      db.tournaments.removeWhere(
+        (t) =>
+            !cloudTournIds.contains(t.id) &&
+            !db.pendingOfflineSyncIds.contains('$colTournaments::${t.id}'),
+      );
+      db.teams.removeWhere(
+        (tm) =>
+            !cloudTeamIds.contains(tm.id) &&
+            !db.pendingOfflineSyncIds.contains('$colTeams::${tm.id}'),
+      );
+      db.matches.removeWhere(
+        (m) =>
+            !cloudMatchIds.contains(m.id) &&
+            !db.pendingOfflineSyncIds.contains('$colMatches::${m.id}'),
+      );
+      if (db.tournaments.length != beforeT ||
+          db.teams.length != beforeTm ||
+          db.matches.length != beforeM) {
+        changed = true;
       }
 
       final inningsSnap = results[3];
@@ -662,29 +674,25 @@ class FirestoreDatabaseService {
     if (!isAuth) return;
 
     try {
-      // Push only local records not already present in Firestore
+      // Push ONLY records explicitly queued while offline/unauthenticated.
+      // Never resurrect arbitrary localStorage items that were deleted in Cloud Firestore.
       for (final t in db.tournaments) {
-        if (!_cloudDocIds.contains('$colTournaments::${t.id}')) {
+        if (db.pendingOfflineSyncIds.contains('$colTournaments::${t.id}')) {
           await pushTournament(t);
         }
       }
       for (final tm in db.teams) {
-        if (!_cloudDocIds.contains('$colTeams::${tm.id}')) {
+        if (db.pendingOfflineSyncIds.contains('$colTeams::${tm.id}')) {
           await pushTeam(tm);
         }
       }
-      for (final p in db.players) {
-        if (!_cloudDocIds.contains('$colPlayers::${p.id}')) {
-          await pushPlayer(p);
-        }
-      }
       for (final m in db.matches) {
-        if (!_cloudDocIds.contains('$colMatches::${m.id}')) {
+        if (db.pendingOfflineSyncIds.contains('$colMatches::${m.id}')) {
           await pushMatch(m);
         }
       }
       for (final inn in db.inningsList) {
-        if (!_cloudDocIds.contains('$colInnings::${inn.id}')) {
+        if (db.pendingOfflineSyncIds.contains('$colInnings::${inn.id}')) {
           await pushInnings(inn);
         }
       }
@@ -781,15 +789,27 @@ class FirestoreDatabaseService {
   // DIRECT OUTBOUND WRITES (ATOMIC & REALTIME)
   // =========================================================================
 
-  /// Pushes single Match to Firestore
+  /// Pushes single Match to Firestore (queues locally only if offline/auth fails)
   static Future<void> pushMatch(MatchModel match) async {
     if (!isFirebaseAvailable || _firestore == null) return;
+    final key = '$colMatches::${match.id}';
     try {
       final isAuth = await ensureFirebaseAuthForUser(null);
-      if (!isAuth) return;
+      if (!isAuth) {
+        if (_activeDb?.pendingOfflineSyncIds.add(key) == true) {
+          _activeDb?.persistState();
+        }
+        return;
+      }
       final payload = _sanitizePayload(DatabasePersistenceService.matchToMap(match), collection: colMatches);
       await _firestore!.collection(colMatches).doc(match.id).set(payload, SetOptions(merge: true));
+      if (_activeDb?.pendingOfflineSyncIds.remove(key) == true) {
+        _activeDb?.persistState();
+      }
     } catch (e) {
+      if (_activeDb?.pendingOfflineSyncIds.add(key) == true) {
+        _activeDb?.persistState();
+      }
       debugPrint('[FirestoreDatabaseService] pushMatch error: $e');
     }
   }
@@ -870,28 +890,52 @@ class FirestoreDatabaseService {
     });
   }
 
-  /// Pushes single Tournament to Firestore
+  /// Pushes single Tournament to Firestore (queues locally only if offline/auth fails)
   static Future<void> pushTournament(Tournament tournament) async {
     if (!isFirebaseAvailable || _firestore == null) return;
+    final key = '$colTournaments::${tournament.id}';
     try {
       final isAuth = await ensureFirebaseAuthForUser(null);
-      if (!isAuth) return;
+      if (!isAuth) {
+        if (_activeDb?.pendingOfflineSyncIds.add(key) == true) {
+          _activeDb?.persistState();
+        }
+        return;
+      }
       final payload = _sanitizePayload(DatabasePersistenceService.tournamentToMap(tournament), collection: colTournaments);
       await _firestore!.collection(colTournaments).doc(tournament.id).set(payload, SetOptions(merge: true));
+      if (_activeDb?.pendingOfflineSyncIds.remove(key) == true) {
+        _activeDb?.persistState();
+      }
     } catch (e) {
+      if (_activeDb?.pendingOfflineSyncIds.add(key) == true) {
+        _activeDb?.persistState();
+      }
       debugPrint('[FirestoreDatabaseService] pushTournament error: $e');
     }
   }
 
-  /// Pushes single Team to Firestore
+  /// Pushes single Team to Firestore (queues locally only if offline/auth fails)
   static Future<void> pushTeam(Team team) async {
     if (!isFirebaseAvailable || _firestore == null) return;
+    final key = '$colTeams::${team.id}';
     try {
       final isAuth = await ensureFirebaseAuthForUser(null);
-      if (!isAuth) return;
+      if (!isAuth) {
+        if (_activeDb?.pendingOfflineSyncIds.add(key) == true) {
+          _activeDb?.persistState();
+        }
+        return;
+      }
       final payload = _sanitizePayload(DatabasePersistenceService.teamToMap(team), collection: colTeams);
       await _firestore!.collection(colTeams).doc(team.id).set(payload, SetOptions(merge: true));
+      if (_activeDb?.pendingOfflineSyncIds.remove(key) == true) {
+        _activeDb?.persistState();
+      }
     } catch (e) {
+      if (_activeDb?.pendingOfflineSyncIds.add(key) == true) {
+        _activeDb?.persistState();
+      }
       debugPrint('[FirestoreDatabaseService] pushTeam error: $e');
     }
   }
@@ -1181,6 +1225,7 @@ class FirestoreDatabaseService {
   /// Keeping a bulk dump on every `notifyListeners()` caused thousands of redundant
   /// Firestore writes per session.
   static void pushStateInBackground(MockDatabase db) {
+    _activeDb = db;
     if (!isFirebaseAvailable || isApplyingCloudUpdate) return;
     if (db.currentUser != null) {
       _lastActiveUser = db.currentUser;

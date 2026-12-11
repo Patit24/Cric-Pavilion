@@ -14,6 +14,7 @@ class MockDatabase extends ChangeNotifier {
   bool _persistScheduled = false;
   final Set<String> deletedTeamIds = {};
   final Set<String> deletedMatchIds = {};
+  final Set<String> pendingOfflineSyncIds = {};
 
   void _scheduleAutoPersist() {
     if (_persistScheduled) return;

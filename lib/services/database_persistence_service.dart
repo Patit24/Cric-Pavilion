@@ -25,6 +25,7 @@ class DatabasePersistenceService {
   static const String _keyTeamInvitations = 'cricpavilion_db_team_invitations';
   static const String _keyDeletedTeamIds = 'cricpavilion_db_deleted_team_ids';
   static const String _keyDeletedMatchIds = 'cricpavilion_db_deleted_match_ids';
+  static const String _keyPendingOfflineSyncIds = 'cricpavilion_db_pending_offline_sync_ids';
 
   static bool isPersistenceEnabled = false;
   static bool isPersisting = false;
@@ -134,9 +135,10 @@ class DatabasePersistenceService {
       final invitesJson = jsonEncode(db.teamInvitations.map((inv) => _teamInvitationToMap(inv)).toList());
       await prefs.setString(_keyTeamInvitations, invitesJson);
 
-      // 12. Tombstones for deleted teams & matches
+      // 12. Tombstones & offline queue for pending syncs
       await prefs.setString(_keyDeletedTeamIds, jsonEncode(db.deletedTeamIds.toList()));
       await prefs.setString(_keyDeletedMatchIds, jsonEncode(db.deletedMatchIds.toList()));
+      await prefs.setString(_keyPendingOfflineSyncIds, jsonEncode(db.pendingOfflineSyncIds.toList()));
 
       // Mark that valid persisted data exists
       await prefs.setBool(_keyHasPersistedData, true);
@@ -270,6 +272,13 @@ class DatabasePersistenceService {
           ..clear()
           ..addAll(list.map((e) => e.toString()));
         db.matches.removeWhere((m) => db.deletedMatchIds.contains(m.id));
+      }
+      final pendingSyncStr = prefs.getString(_keyPendingOfflineSyncIds);
+      if (pendingSyncStr != null && pendingSyncStr.isNotEmpty) {
+        final List<dynamic> list = jsonDecode(pendingSyncStr);
+        db.pendingOfflineSyncIds
+          ..clear()
+          ..addAll(list.map((e) => e.toString()));
       }
 
       return true;
