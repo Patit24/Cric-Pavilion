@@ -646,6 +646,12 @@ class FirestoreDatabaseService {
 
   /// Pushes any locally created tournaments, teams, players, or matches to Firestore
   /// so that if a match was created while offline or before connection, it becomes visible to all devices.
+  /// Runs after a user logs in so any local creations or pending deletions
+  /// made while signed out (or offline) are immediately synchronized to Firestore.
+  static Future<void> syncPendingRecordsAfterLogin(MockDatabase db) async {
+    await _pushMissingLocalRecords(db);
+  }
+
   static Future<void> _pushMissingLocalRecords(MockDatabase db) async {
     if (!isFirebaseAvailable || _firestore == null) return;
 
@@ -654,9 +660,6 @@ class FirestoreDatabaseService {
 
     final isAuth = await ensureFirebaseAuthForUser(db.currentUser);
     if (!isAuth) return;
-
-    // Also skip if the current Firebase Auth session is anonymous (no real user logged in)
-    if (_auth?.currentUser?.isAnonymous == true) return;
 
     try {
       // Push only local records not already present in Firestore
@@ -686,17 +689,25 @@ class FirestoreDatabaseService {
         }
       }
       // Sync pending local deletions to Cloud Firestore so other devices don't keep stale docs
+      bool clearedDeletions = false;
       for (final delMatchId in db.deletedMatchIds.toList()) {
-        if (_cloudDocIds.contains('$colMatches::$delMatchId')) {
-          await deleteMatchDoc(delMatchId, user: db.currentUser);
+        final ok = await deleteMatchDoc(delMatchId, user: db.currentUser);
+        if (ok) {
           _cloudDocIds.remove('$colMatches::$delMatchId');
+          db.deletedMatchIds.remove(delMatchId);
+          clearedDeletions = true;
         }
       }
       for (final delTeamId in db.deletedTeamIds.toList()) {
-        if (_cloudDocIds.contains('$colTeams::$delTeamId')) {
-          await deleteTeamDoc(delTeamId, user: db.currentUser);
+        final ok = await deleteTeamDoc(delTeamId, user: db.currentUser);
+        if (ok) {
           _cloudDocIds.remove('$colTeams::$delTeamId');
+          db.deletedTeamIds.remove(delTeamId);
+          clearedDeletions = true;
         }
+      }
+      if (clearedDeletions) {
+        db.persistState();
       }
       // Note: deliveries & scorecards are pushed atomically during live scoring;
       // avoid bulk-pushing deliveries on app init to prevent unnecessary write costs.
@@ -709,8 +720,9 @@ class FirestoreDatabaseService {
   /// and removes any orphaned cloud matches/teams that were deleted locally.
   static Future<bool> syncTournamentNow(MockDatabase db, String tournamentId) async {
     if (!isFirebaseAvailable || _firestore == null) return false;
+    if (db.currentUser == null) return false;
     final isAuth = await ensureFirebaseAuthForUser(db.currentUser);
-    if (!isAuth || _auth?.currentUser?.isAnonymous == true) return false;
+    if (!isAuth) return false;
 
     try {
       final tourn = db.tournaments.where((t) => t.id == tournamentId).firstOrNull;
@@ -741,6 +753,8 @@ class FirestoreDatabaseService {
       for (final doc in cloudMatches.docs) {
         if (!localMatchIds.contains(doc.id)) {
           await doc.reference.delete();
+          _cloudDocIds.remove('$colMatches::${doc.id}');
+          db.deletedMatchIds.remove(doc.id);
         }
       }
 
@@ -751,8 +765,11 @@ class FirestoreDatabaseService {
       for (final doc in cloudTeams.docs) {
         if (!localTeamIds.contains(doc.id)) {
           await doc.reference.delete();
+          _cloudDocIds.remove('$colTeams::${doc.id}');
+          db.deletedTeamIds.remove(doc.id);
         }
       }
+      db.persistState();
       return true;
     } catch (e) {
       debugPrint('[FirestoreDatabaseService] syncTournamentNow error: $e');
@@ -1170,13 +1187,13 @@ class FirestoreDatabaseService {
     }
   }
 
-  static Future<void> deleteTeamDoc(String teamId, {UserAccount? user}) async {
-    if (!isFirebaseAvailable || _firestore == null) return;
+  static Future<bool> deleteTeamDoc(String teamId, {UserAccount? user}) async {
+    if (!isFirebaseAvailable || _firestore == null) return false;
     try {
       final isAuth = await ensureFirebaseAuthForUser(user ?? _lastActiveUser);
       if (!isAuth) {
         debugPrint('[FirestoreDatabaseService] deleteTeamDoc skipped: not authenticated');
-        return;
+        return false;
       }
       await _firestore!.collection(colTeams).doc(teamId).delete();
       final byField = await _firestore!
@@ -1186,18 +1203,20 @@ class FirestoreDatabaseService {
       for (final doc in byField.docs) {
         await doc.reference.delete();
       }
+      return true;
     } catch (e) {
       debugPrint('[FirestoreDatabaseService] deleteTeamDoc error: $e');
+      return false;
     }
   }
 
-  static Future<void> deleteMatchDoc(String matchId, {UserAccount? user}) async {
-    if (!isFirebaseAvailable || _firestore == null) return;
+  static Future<bool> deleteMatchDoc(String matchId, {UserAccount? user}) async {
+    if (!isFirebaseAvailable || _firestore == null) return false;
     try {
       final isAuth = await ensureFirebaseAuthForUser(user ?? _lastActiveUser);
       if (!isAuth) {
         debugPrint('[FirestoreDatabaseService] deleteMatchDoc skipped: not authenticated');
-        return;
+        return false;
       }
       await _firestore!.collection(colMatches).doc(matchId).delete();
       final byField = await _firestore!
@@ -1209,8 +1228,10 @@ class FirestoreDatabaseService {
       }
       await _firestore!.collection(colInnings).doc('inn_${matchId}_1').delete();
       await _firestore!.collection(colInnings).doc('inn_${matchId}_2').delete();
+      return true;
     } catch (e) {
       debugPrint('[FirestoreDatabaseService] deleteMatchDoc error: $e');
+      return false;
     }
   }
 

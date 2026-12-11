@@ -544,8 +544,8 @@ class MockDatabase extends ChangeNotifier {
       performedBy: user.fullName,
     );
 
-    // Bridge with Firebase Auth for Firestore security rules write permission
-    FirestoreDatabaseService.ensureFirebaseAuthForUser(user);
+    // Bridge with Firebase Auth and flush any pending local creations/deletions to Firestore
+    FirestoreDatabaseService.syncPendingRecordsAfterLogin(this);
     DatabasePersistenceService.saveCurrentUserSession(this);
 
     notifyListeners();
@@ -7977,7 +7977,11 @@ class MockDatabase extends ChangeNotifier {
 
     notifyListeners();
     persistState();
-    FirestoreDatabaseService.deleteMatchDoc(matchId, user: currentUser);
+    FirestoreDatabaseService.deleteMatchDoc(matchId, user: currentUser).then((ok) {
+      if (ok && deletedMatchIds.remove(matchId)) {
+        persistState();
+      }
+    });
     logAudit(
       category: 'MATCH',
       action: 'SCHEDULED_MATCH_DELETED',
@@ -10370,7 +10374,11 @@ class MockDatabase extends ChangeNotifier {
       if (tourn != null) _syncTournamentToFirestore(tourn.id);
     }
 
-    FirestoreDatabaseService.deleteMatchDoc(matchId, user: currentUser);
+    FirestoreDatabaseService.deleteMatchDoc(matchId, user: currentUser).then((ok) {
+      if (ok && deletedMatchIds.remove(matchId)) {
+        persistState();
+      }
+    });
     persistState();
     notifyListeners();
     return true;
