@@ -420,8 +420,8 @@ service cloud.firestore {
         isNonEmptyString(data.id, 100) &&
         isOptionalString(data.tournamentId, 100) &&
         isNonEmptyString(data.stage, 50) &&
-        isNonEmptyString(data.teamAId, 100) &&
-        isNonEmptyString(data.teamBId, 100) &&
+        isOptionalString(data.teamAId, 100) &&
+        isOptionalString(data.teamBId, 100) &&
         isNonEmptyString(data.venue, 150) &&
         (data.overs is int && data.overs >= 1 && data.overs <= 100) &&
         isNonEmptyString(data.status, 30) &&
@@ -435,10 +435,15 @@ service cloud.firestore {
         (!('playingXIB' in data) || isStringList(data.playingXIB, 30)) &&
         (!('captainAId' in data) || isOptionalString(data.captainAId, 100)) &&
         (!('captainBId' in data) || isOptionalString(data.captainBId, 100)) &&
+        (!('viceCaptainAId' in data) || isOptionalString(data.viceCaptainAId, 100)) &&
+        (!('viceCaptainBId' in data) || isOptionalString(data.viceCaptainBId, 100)) &&
         (!('keeperAId' in data) || isOptionalString(data.keeperAId, 100)) &&
         (!('keeperBId' in data) || isOptionalString(data.keeperBId, 100)) &&
         (!('playerOfTheMatchId' in data) || isOptionalString(data.playerOfTheMatchId, 100)) &&
         (!('playerOfTheMatchName' in data) || isOptionalString(data.playerOfTheMatchName, 100)) &&
+        (!('sourceA' in data) || isOptionalString(data.sourceA, 150)) &&
+        (!('sourceB' in data) || isOptionalString(data.sourceB, 150)) &&
+        (!('viewCount' in data) || isPosInt(data.viewCount)) &&
         (!('isLocked' in data) || data.isLocked is bool);
     }
 

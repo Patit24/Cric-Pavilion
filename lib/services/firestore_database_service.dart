@@ -131,7 +131,15 @@ class FirestoreDatabaseService {
     }
 
     final target = user ?? _lastActiveUser;
-    if (target == null) return false;
+    if (target == null) {
+      if (currentFbUser != null) return true;
+      try {
+        await _auth!.signInAnonymously();
+        return _auth!.currentUser != null;
+      } catch (_) {
+        return false;
+      }
+    }
 
     // Sign out any anonymous session before logging in as a real user
     if (currentFbUser != null && currentFbUser.isAnonymous) {
