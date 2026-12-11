@@ -52,7 +52,7 @@ class CricBeatLogo extends StatelessWidget {
                 ),
                 children: const [
                   TextSpan(text: 'Cric', style: TextStyle(color: Colors.white)),
-                  TextSpan(text: 'Beat', style: TextStyle(color: Color(0xFF34D399))),
+                  TextSpan(text: 'Beat', style: TextStyle(color: Color(0xFF12B98A))),
                 ],
               ),
             ),
@@ -79,7 +79,7 @@ class CricBeatLogo extends StatelessWidget {
               ),
               children: const [
                 TextSpan(text: 'Cric', style: TextStyle(color: GlassTokens.inkPrimary)),
-                TextSpan(text: 'Beat', style: TextStyle(color: Color(0xFF009270))),
+                TextSpan(text: 'Beat', style: TextStyle(color: Color(0xFF12B98A))),
               ],
             ),
           ),
@@ -111,19 +111,19 @@ class CricBeatBallMark extends StatelessWidget {
         gradient: LinearGradient(
           colors: inverted
               ? [Colors.white, const Color(0xFFECFDF5)]
-              : [const Color(0xFF064E3B), const Color(0xFF022C22)],
+              : [const Color(0xFF12B98A), const Color(0xFF0B936D)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         border: Border.all(
           color: inverted
-              ? const Color(0xFF10B981).withValues(alpha: 0.35)
-              : const Color(0xFF34D399).withValues(alpha: 0.38),
-          width: math.max(1.0, size * 0.035),
+              ? const Color(0xFF12B98A).withValues(alpha: 0.45)
+              : Colors.white.withValues(alpha: 0.45),
+          width: math.max(1.2, size * 0.04),
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF064E3B).withValues(alpha: inverted ? 0.12 : 0.30),
+            color: const Color(0xFF065F46).withValues(alpha: inverted ? 0.14 : 0.28),
             blurRadius: size * 0.32,
             offset: Offset(0, size * 0.1),
           ),

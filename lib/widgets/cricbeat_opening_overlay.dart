@@ -115,7 +115,7 @@ class _CricBeatOpeningOverlayState extends State<CricBeatOpeningOverlay>
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  // 1. Static stadium backdrop (painted once, never re-allocated per frame)
+                  // 1. Reference #12B98A emerald backdrop (painted once, never re-allocated per frame)
                   const RepaintBoundary(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
@@ -123,9 +123,9 @@ class _CricBeatOpeningOverlayState extends State<CricBeatOpeningOverlay>
                           center: Alignment(0, -0.15),
                           radius: 1.15,
                           colors: [
-                            Color(0xFF063B2C),
-                            Color(0xFF031F17),
-                            Color(0xFF020B08),
+                            Color(0xFF17CA97),
+                            Color(0xFF12B98A),
+                            Color(0xFF0B936D),
                           ],
                         ),
                       ),
@@ -178,7 +178,7 @@ class _CricBeatOpeningOverlayState extends State<CricBeatOpeningOverlay>
                                   ),
                                   TextSpan(
                                     text: 'Beat',
-                                    style: TextStyle(color: Color(0xFF34D399)),
+                                    style: TextStyle(color: Color(0xFF052E24)),
                                   ),
                                 ],
                               ),
@@ -191,16 +191,16 @@ class _CricBeatOpeningOverlayState extends State<CricBeatOpeningOverlay>
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.08),
+                              color: const Color(0xFF052E24).withValues(alpha: 0.22),
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(
-                                color: const Color(0xFF34D399).withValues(alpha: 0.30),
+                                color: Colors.white.withValues(alpha: 0.35),
                               ),
                             ),
                             child: const Text(
                               'LIVE SCORING  •  TOURNAMENTS  •  AUCTIONS',
                               style: TextStyle(
-                                color: Color(0xFFA7F3D0),
+                                color: Colors.white,
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 1.6,
@@ -268,7 +268,7 @@ class _StadiumIntroPainter extends CustomPainter {
           ..close();
         canvas.drawPath(
           leftBeam,
-          Paint()..color = const Color(0xFF34D399).withValues(alpha: beamAlpha),
+          Paint()..color = Colors.white.withValues(alpha: beamAlpha * 1.4),
         );
 
         final rightBeam = Path()
@@ -278,7 +278,7 @@ class _StadiumIntroPainter extends CustomPainter {
           ..close();
         canvas.drawPath(
           rightBeam,
-          Paint()..color = const Color(0xFFFBBF24).withValues(alpha: beamAlpha * 0.7),
+          Paint()..color = const Color(0xFFFDE68A).withValues(alpha: beamAlpha * 1.1),
         );
       }
     }
@@ -358,7 +358,7 @@ class _StadiumIntroPainter extends CustomPainter {
         center,
         38 + math.min(w, h) * 0.35 * waveT,
         Paint()
-          ..color = const Color(0xFF34D399).withValues(alpha: 0.42 * waveAlpha)
+          ..color = Colors.white.withValues(alpha: 0.50 * waveAlpha)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 3.2 * (1.0 - waveT * 0.6),
       );
