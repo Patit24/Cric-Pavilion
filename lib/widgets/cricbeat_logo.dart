@@ -89,7 +89,8 @@ class CricBeatLogo extends StatelessWidget {
   }
 }
 
-/// Modern squircle cricket-ball emblem with stitched seam arc and live-beat pulse.
+/// Modern cricket emblem: stadium-emerald badge featuring three cricket stumps
+/// with bails and a 3D crimson leather cricket ball with stitched white seam.
 class CricBeatBallMark extends StatelessWidget {
   final double size;
   final bool inverted;
@@ -106,24 +107,33 @@ class CricBeatBallMark extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 0.3),
+        borderRadius: BorderRadius.circular(size * 0.28),
         gradient: LinearGradient(
           colors: inverted
               ? [Colors.white, const Color(0xFFECFDF5)]
-              : [const Color(0xFF008766), const Color(0xFF10B981)],
+              : [const Color(0xFF064E3B), const Color(0xFF022C22)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
+        border: Border.all(
+          color: inverted
+              ? const Color(0xFF10B981).withValues(alpha: 0.35)
+              : const Color(0xFF34D399).withValues(alpha: 0.38),
+          width: math.max(1.0, size * 0.035),
+        ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF009270).withValues(alpha: inverted ? 0.12 : 0.28),
-            blurRadius: size * 0.3,
+            color: const Color(0xFF064E3B).withValues(alpha: inverted ? 0.12 : 0.30),
+            blurRadius: size * 0.32,
             offset: Offset(0, size * 0.1),
           ),
         ],
       ),
-      child: CustomPaint(
-        painter: _CricBeatEmblemPainter(inverted: inverted),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(size * 0.26),
+        child: CustomPaint(
+          painter: _CricBeatEmblemPainter(inverted: inverted),
+        ),
       ),
     );
   }
@@ -138,42 +148,114 @@ class _CricBeatEmblemPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    final fg = inverted ? const Color(0xFF008766) : Colors.white;
 
-    // 1. Subtle cricket-ball seam arc in top-left corner
-    final seamPaint = Paint()
-      ..color = fg.withValues(alpha: 0.38)
-      ..strokeWidth = math.max(1.1, w * 0.045)
+    // 1. Subtle stadium pitch arc at bottom
+    final turfPaint = Paint()
+      ..color = (inverted ? const Color(0xFF059669) : const Color(0xFF10B981))
+          .withValues(alpha: 0.24)
+      ..style = PaintingStyle.fill;
+    final turfPath = Path()
+      ..moveTo(0, h * 0.78)
+      ..quadraticBezierTo(w * 0.5, h * 0.66, w, h * 0.78)
+      ..lineTo(w, h)
+      ..lineTo(0, h)
+      ..close();
+    canvas.drawPath(turfPath, turfPaint);
+
+    // 2. Three Cricket Stumps + Bails (upper-left / center background)
+    final stumpColor = inverted ? const Color(0xFF064E3B) : const Color(0xFFF8FAFC);
+    final stumpPaint = Paint()
+      ..color = stumpColor.withValues(alpha: 0.94)
+      ..strokeWidth = math.max(1.3, w * 0.068)
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    final stumpTopY = h * 0.22;
+    final stumpBottomY = h * 0.72;
+    final stumpXs = [w * 0.27, w * 0.40, w * 0.53];
+    for (final sx in stumpXs) {
+      canvas.drawLine(Offset(sx, stumpTopY), Offset(sx, stumpBottomY), stumpPaint);
+    }
+
+    // Two bails resting on top of the stumps
+    final bailPaint = Paint()
+      ..color = const Color(0xFFFBBF24) // Warm gold bails
+      ..strokeWidth = math.max(1.2, w * 0.058)
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    canvas.drawLine(
+      Offset(w * 0.26, stumpTopY - h * 0.025),
+      Offset(w * 0.39, stumpTopY - h * 0.025),
+      bailPaint,
+    );
+    canvas.drawLine(
+      Offset(w * 0.41, stumpTopY - h * 0.025),
+      Offset(w * 0.54, stumpTopY - h * 0.025),
+      bailPaint,
+    );
+
+    // 3. 3D Crimson-Red Leather Cricket Ball (foreground lower-right)
+    final ballCenter = Offset(w * 0.63, h * 0.62);
+    final ballRadius = w * 0.27;
+
+    // Drop shadow behind ball so it separates cleanly from stumps
+    canvas.drawCircle(
+      ballCenter + Offset(0, h * 0.03),
+      ballRadius * 1.05,
+      Paint()..color = Colors.black.withValues(alpha: 0.28),
+    );
+
+    final ballRect = Rect.fromCircle(center: ballCenter, radius: ballRadius);
+    final ballPaint = Paint()
+      ..shader = const RadialGradient(
+        center: Alignment(-0.35, -0.35),
+        radius: 0.95,
+        colors: [
+          Color(0xFFF87171), // Glossy leather highlight
+          Color(0xFFDC2626), // Classic cherry-red leather
+          Color(0xFF7F1D1D), // Deep shadow edge
+        ],
+        stops: [0.0, 0.48, 1.0],
+      ).createShader(ballRect);
+    canvas.drawCircle(ballCenter, ballRadius, ballPaint);
+
+    // Subtle specular shine dot
+    canvas.drawCircle(
+      ballCenter + Offset(-ballRadius * 0.36, -ballRadius * 0.36),
+      ballRadius * 0.16,
+      Paint()..color = Colors.white.withValues(alpha: 0.35),
+    );
+
+    // 4. Crisp White Stitched Cricket Seam (clipped inside the ball)
+    canvas.save();
+    canvas.clipPath(Path()..addOval(ballRect));
+
+    canvas.translate(ballCenter.dx, ballCenter.dy);
+    canvas.rotate(-math.pi / 4.2);
+
+    // Center seam ridge
+    final seamLinePaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.88)
+      ..strokeWidth = math.max(0.9, ballRadius * 0.10)
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
 
-    final seamRect = Rect.fromCircle(
-      center: Offset(w * 0.78, h * 0.78),
-      radius: w * 0.68,
-    );
-    for (int i = 0; i < 4; i++) {
-      final a = math.pi * 1.06 + i * 0.14;
-      canvas.drawArc(seamRect, a, 0.08, false, seamPaint);
-    }
-
-    // 2. Crisp "Beat" pulse waveform across the center
-    final pulsePaint = Paint()
-      ..color = fg
-      ..strokeWidth = math.max(1.7, w * 0.085)
+    // Parallel stitch marks along the seam
+    final stitchPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.95)
+      ..strokeWidth = math.max(0.8, ballRadius * 0.095)
       ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
+      ..strokeCap = StrokeCap.round;
 
-    final path = Path()
-      ..moveTo(w * 0.16, h * 0.54)
-      ..lineTo(w * 0.33, h * 0.54)
-      ..lineTo(w * 0.43, h * 0.28)
-      ..lineTo(w * 0.55, h * 0.74)
-      ..lineTo(w * 0.66, h * 0.44)
-      ..lineTo(w * 0.73, h * 0.54)
-      ..lineTo(w * 0.85, h * 0.54);
+    final offset = ballRadius * 0.14;
+    for (int i = -3; i <= 3; i++) {
+      final x = i * (ballRadius * 0.26);
+      canvas.drawLine(Offset(x - ballRadius * 0.07, -offset), Offset(x + ballRadius * 0.07, -offset), stitchPaint);
+      canvas.drawLine(Offset(x - ballRadius * 0.07, offset), Offset(x + ballRadius * 0.07, offset), stitchPaint);
+    }
+    canvas.drawLine(Offset(-ballRadius, 0), Offset(ballRadius, 0), seamLinePaint);
 
-    canvas.drawPath(path, pulsePaint);
+    canvas.restore();
   }
 
   @override

@@ -23,6 +23,7 @@ import 'widgets/auth_modal_dialog.dart';
 import 'widgets/account_auth_pill.dart';
 import 'widgets/privacy_policy_dialog.dart';
 import 'widgets/cricbeat_logo.dart';
+import 'widgets/cricbeat_opening_overlay.dart';
 import 'screens/architecture/system_architecture_screen.dart';
 import 'screens/admin/web_admin_portal_screen.dart';
 import 'screens/my_creations_screen.dart';
@@ -230,8 +231,10 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       const GlassNavItem(icon: Icons.auto_awesome_outlined, activeIcon: Icons.auto_awesome_rounded, label: 'My Creations'),
     ];
 
-    return GlassScaffoldBackground(
-      child: Scaffold(
+    return Stack(
+      children: [
+        GlassScaffoldBackground(
+          child: Scaffold(
         backgroundColor: Colors.transparent,
         extendBody: true,
         drawer: _buildPublicDrawer(context),
@@ -293,6 +296,9 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                 ),
               ),
       ),
+    ),
+        const Positioned.fill(child: CricBeatOpeningOverlay()),
+      ],
     );
   }
 
