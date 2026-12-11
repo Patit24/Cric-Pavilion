@@ -63,6 +63,7 @@ class _AuthModalDialogState extends State<AuthModalDialog> with SingleTickerProv
 
   String? _errorMessage;
   bool _isLoading = false;
+  bool _isGoogleLoading = false;
   bool _authCompletedNormally = false;
 
   @override
@@ -125,7 +126,7 @@ class _AuthModalDialogState extends State<AuthModalDialog> with SingleTickerProv
 
   void _handleGoogleSignIn(MockDatabase db, {String? directEmail, String? directName}) async {
     setState(() {
-      _isLoading = true;
+      _isGoogleLoading = true;
       _errorMessage = null;
     });
 
@@ -136,49 +137,57 @@ class _AuthModalDialogState extends State<AuthModalDialog> with SingleTickerProv
         displayName: directName ?? directEmail.split('@').first,
       );
 
-      setState(() => _isLoading = false);
+      setState(() => _isGoogleLoading = false);
       FirestoreDatabaseService.pushUserProfile(user);
       _completeAuthSuccess(db, isFirstTime: false);
       return;
     }
 
-    final fallbackEmail = _loginEmailController.text.trim().contains('@')
-        ? _loginEmailController.text.trim()
-        : 'patitroy29@gmail.com';
+    try {
+      final fallbackEmail = _loginEmailController.text.trim().contains('@')
+          ? _loginEmailController.text.trim()
+          : 'patitroy29@gmail.com';
 
-    final result = await GoogleAuthService.signIn(fallbackEmail: fallbackEmail);
+      final result = await GoogleAuthService.signIn(fallbackEmail: fallbackEmail);
 
-    if (result.success && result.email != null) {
-      final user = db.signInWithGoogle(
-        email: result.email!,
-        displayName: directName ?? result.displayName ?? result.email!.split('@').first,
-        photoUrl: result.photoUrl,
-      );
+      if (result.success && result.email != null) {
+        final user = db.signInWithGoogle(
+          email: result.email!,
+          displayName: directName ?? result.displayName ?? result.email!.split('@').first,
+          photoUrl: result.photoUrl,
+        );
 
-      // Sync verified mobile & profile from Cloud Firestore (cross-device returning user check)
-      if (FirestoreDatabaseService.isFirebaseAvailable) {
-        await FirestoreDatabaseService.fetchAndMergeCurrentUser(db);
+        // Sync verified mobile & profile from Cloud Firestore (cross-device returning user check)
+        if (FirestoreDatabaseService.isFirebaseAvailable) {
+          await FirestoreDatabaseService.fetchAndMergeCurrentUser(db);
+        }
+
+        if (!mounted) return;
+        setState(() => _isGoogleLoading = false);
+
+        // Google OAuth already verifies the user's account — complete sign-in immediately without forcing phone OTP
+        FirestoreDatabaseService.pushUserProfile(db.currentUser ?? user);
+        _completeAuthSuccess(db, isFirstTime: false);
+        return;
+      } else if (result.isRedirecting) {
+        if (!mounted) return;
+        // Browser is redirecting to Google OAuth in the same tab — keep loading indicator without error
+        setState(() {
+          _isGoogleLoading = true;
+          _errorMessage = null;
+        });
+      } else {
+        if (!mounted) return;
+        setState(() {
+          _isGoogleLoading = false;
+          _errorMessage = result.errorMessage ?? 'Google Sign-In could not be completed.';
+        });
       }
-
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-
-      // Google OAuth already verifies the user's account — complete sign-in immediately without forcing phone OTP
-      FirestoreDatabaseService.pushUserProfile(db.currentUser ?? user);
-      _completeAuthSuccess(db, isFirstTime: false);
-      return;
-    } else if (result.isRedirecting) {
-      if (!mounted) return;
-      // Browser is redirecting to Google OAuth in the same tab — keep loading indicator without error
-      setState(() {
-        _isLoading = true;
-        _errorMessage = null;
-      });
-    } else {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
-        _isLoading = false;
-        _errorMessage = result.errorMessage ?? 'Google Sign-In could not be completed.';
+        _isGoogleLoading = false;
+        _errorMessage = 'Google Sign-In could not be completed. Please try again.';
       });
     }
   }
@@ -1120,7 +1129,7 @@ class _AuthModalDialogState extends State<AuthModalDialog> with SingleTickerProv
 
           // Official Google Sign-In Button
           InkWell(
-            onTap: _isLoading ? null : () => _handleGoogleSignIn(db),
+            onTap: (_isGoogleLoading || _isLoading) ? null : () => _handleGoogleSignIn(db),
             borderRadius: BorderRadius.circular(10),
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 11),
@@ -1137,7 +1146,7 @@ class _AuthModalDialogState extends State<AuthModalDialog> with SingleTickerProv
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
-                      _isLoading ? 'Signing in with Google...' : 'Continue with Google',
+                      _isGoogleLoading ? 'Signing in with Google...' : 'Continue with Google',
                       style: const TextStyle(
                         color: Color(0xFF0F172A),
                         fontSize: 13,

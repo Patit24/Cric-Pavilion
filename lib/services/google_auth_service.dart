@@ -304,7 +304,14 @@ class GoogleAuthService {
     try {
       if (kIsWeb) {
         // Web: Use Firebase Auth signInWithPhoneNumber to trigger real SMS
-        _webConfirmationResult = await FirebaseAuth.instance.signInWithPhoneNumber(e164);
+        _webConfirmationResult = await FirebaseAuth.instance
+            .signInWithPhoneNumber(e164)
+            .timeout(
+              const Duration(seconds: 12),
+              onTimeout: () => throw TimeoutException(
+                'OTP request timed out. Please try again or use Google Sign-In.',
+              ),
+            );
         return PhoneAuthResult(
           success: true,
           isRealSms: true,
