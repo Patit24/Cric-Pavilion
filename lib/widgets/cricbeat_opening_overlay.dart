@@ -23,7 +23,7 @@ class _CricBeatOpeningOverlayState extends State<CricBeatOpeningOverlay>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2350),
+      duration: const Duration(milliseconds: 3800),
     );
     _controller.addStatusListener((status) {
       if (status == AnimationStatus.completed && mounted && !_dismissed) {
@@ -54,19 +54,19 @@ class _CricBeatOpeningOverlayState extends State<CricBeatOpeningOverlay>
       builder: (context, _) {
         final t = _controller.value;
 
-        // Overall fade-out during the final 20% (0.80 -> 1.00)
-        final exitT = ((t - 0.80) / 0.20).clamp(0.0, 1.0);
+        // Overall fade-out during the final 14% (0.86 -> 1.00), holding the reveal cleanly from 0.56 -> 0.86
+        final exitT = ((t - 0.86) / 0.14).clamp(0.0, 1.0);
         final overlayOpacity = 1.0 - Curves.easeInCubic.transform(exitT);
         final exitScale = 1.0 + 0.045 * Curves.easeOut.transform(exitT);
 
-        // Emblem reveal (0.44 -> 0.68)
-        final emblemT = ((t - 0.44) / 0.24).clamp(0.0, 1.0);
+        // Emblem reveal (0.30 -> 0.50)
+        final emblemT = ((t - 0.30) / 0.20).clamp(0.0, 1.0);
         final emblemScale = Curves.easeOutBack.transform(emblemT);
-        final emblemOpacity = ((t - 0.42) / 0.14).clamp(0.0, 1.0);
+        final emblemOpacity = ((t - 0.28) / 0.12).clamp(0.0, 1.0);
 
-        // Wordmark reveal (0.54 -> 0.74)
-        final wordT = Curves.easeOutCubic.transform(((t - 0.54) / 0.20).clamp(0.0, 1.0));
-        final taglineT = Curves.easeOut.transform(((t - 0.62) / 0.16).clamp(0.0, 1.0));
+        // Wordmark reveal (0.38 -> 0.54) & Tagline reveal (0.45 -> 0.58)
+        final wordT = Curves.easeOutCubic.transform(((t - 0.38) / 0.16).clamp(0.0, 1.0));
+        final taglineT = Curves.easeOut.transform(((t - 0.45) / 0.13).clamp(0.0, 1.0));
 
         return IgnorePointer(
           ignoring: exitT > 0.4,
@@ -282,9 +282,9 @@ class _StadiumIntroPainter extends CustomPainter {
       );
     }
 
-    // 4. Flying Spinning Cricket Ball Delivery (0.08 -> 0.48)
-    if (progress >= 0.06 && progress <= 0.50) {
-      final flyT = Curves.easeInOutCubic.transform(((progress - 0.06) / 0.42).clamp(0.0, 1.0));
+    // 4. Flying Spinning Cricket Ball Delivery (0.05 -> 0.34)
+    if (progress >= 0.04 && progress <= 0.36) {
+      final flyT = Curves.easeInOutCubic.transform(((progress - 0.04) / 0.30).clamp(0.0, 1.0));
       final start = Offset(w * 0.88, h * 0.14);
       final control = Offset(w * 0.62, h * 0.62);
       final pos = _quadBezier(start, control, center, flyT);
@@ -325,9 +325,9 @@ class _StadiumIntroPainter extends CustomPainter {
       canvas.restore();
     }
 
-    // 5. Impact Shockwave Rings when ball lands in emblem (0.44 -> 0.85)
-    if (progress >= 0.44) {
-      final waveT = Curves.easeOutCubic.transform(((progress - 0.44) / 0.40).clamp(0.0, 1.0));
+    // 5. Impact Shockwave Rings when ball lands in emblem (0.30 -> 0.65)
+    if (progress >= 0.30) {
+      final waveT = Curves.easeOutCubic.transform(((progress - 0.30) / 0.35).clamp(0.0, 1.0));
       final waveAlpha = (1.0 - waveT).clamp(0.0, 1.0);
       canvas.drawCircle(
         center,
