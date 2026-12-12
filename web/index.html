@@ -108,6 +108,25 @@
 
   <div id="recaptcha-container"></div>
   <script>
+    // Force-clear stale Service Worker caches when a new build version is deployed
+    (function() {
+      try {
+        var buildTag = '20261212_1';
+        if (window.localStorage && localStorage.getItem('cricbeat_build_v') !== buildTag) {
+          localStorage.setItem('cricbeat_build_v', buildTag);
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function(regs) {
+              regs.forEach(function(r) { r.unregister(); });
+            });
+          }
+          if ('caches' in window) {
+            caches.keys().then(function(keys) {
+              keys.forEach(function(k) { caches.delete(k); });
+            });
+          }
+        }
+      } catch (e) {}
+    })();
     window.addEventListener('flutter-first-frame', function () {
       var splash = document.getElementById('loading-splash');
       if (splash) {
