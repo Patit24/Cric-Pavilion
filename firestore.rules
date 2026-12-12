@@ -667,10 +667,13 @@ service cloud.firestore {
     // Public read for franchise rosters, budgets, stats
     match /teams/{teamId} {
       allow read: if true;
-      allow create: if isAuthenticated() && isValidTeam(request.resource.data);
+      allow create: if isAuthenticated() &&
+                       isValidTeam(request.resource.data) &&
+                       !exists(/databases/$(database)/documents/deleted_teams/$(teamId));
       allow update: if isAuthenticated() &&
                        isValidTeam(request.resource.data) &&
-                       request.resource.data.id == resource.data.id;
+                       request.resource.data.id == resource.data.id &&
+                       !exists(/databases/$(database)/documents/deleted_teams/$(teamId));
       allow delete: if isAuthenticated();
     }
 
@@ -689,10 +692,13 @@ service cloud.firestore {
     // Public read for live scores, fixtures, completed matches
     match /matches/{matchId} {
       allow read: if true;
-      allow create: if isAuthenticated() && isValidMatch(request.resource.data);
+      allow create: if isAuthenticated() &&
+                       isValidMatch(request.resource.data) &&
+                       !exists(/databases/$(database)/documents/deleted_matches/$(matchId));
       allow update: if isAuthenticated() &&
                        isValidMatch(request.resource.data) &&
-                       request.resource.data.id == resource.data.id;
+                       request.resource.data.id == resource.data.id &&
+                       !exists(/databases/$(database)/documents/deleted_matches/$(matchId));
       allow delete: if isAuthenticated();
 
       // Subcollection: Innings under Match
@@ -892,6 +898,25 @@ service cloud.firestore {
                        isValidRoom(request.resource.data) &&
                        request.resource.data.id == resource.data.id;
       allow delete: if isAuthenticated();
+    }
+
+    // --- Deletion Tombstones (Prevent old cached clients from resurrecting deleted docs) ---
+    match /deleted_matches/{matchId} {
+      allow read: if true;
+      allow create, update: if isAuthenticated() &&
+                               request.resource.data.keys().hasAll(['id']) &&
+                               request.resource.data.keys().hasOnly(['id', 'deletedAt', 'deletedBy']) &&
+                               isNonEmptyString(request.resource.data.id, 160);
+      allow delete: if false;
+    }
+
+    match /deleted_teams/{teamId} {
+      allow read: if true;
+      allow create, update: if isAuthenticated() &&
+                               request.resource.data.keys().hasAll(['id']) &&
+                               request.resource.data.keys().hasOnly(['id', 'deletedAt', 'deletedBy']) &&
+                               isNonEmptyString(request.resource.data.id, 160);
+      allow delete: if false;
     }
 
     // Default deny for any unspecified documents

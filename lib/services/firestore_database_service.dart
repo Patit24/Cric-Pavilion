@@ -46,6 +46,8 @@ class FirestoreDatabaseService {
   static const String colTeams = 'teams';
   static const String colPlayers = 'players';
   static const String colUsers = 'users';
+  static const String colDeletedMatches = 'deleted_matches';
+  static const String colDeletedTeams = 'deleted_teams';
 
   /// Tracks document IDs already present in Firestore to avoid redundant re-writes on app launch.
   static final Set<String> _cloudDocIds = {};
@@ -760,6 +762,11 @@ class FirestoreDatabaseService {
           .get();
       for (final doc in cloudMatches.docs) {
         if (!localMatchIds.contains(doc.id)) {
+          await _firestore!.collection(colDeletedMatches).doc(doc.id).set({
+            'id': doc.id,
+            'deletedAt': FieldValue.serverTimestamp(),
+            'deletedBy': db.currentUser?.id ?? 'organizer',
+          });
           await doc.reference.delete();
           _cloudDocIds.remove('$colMatches::${doc.id}');
           db.deletedMatchIds.remove(doc.id);
@@ -772,6 +779,11 @@ class FirestoreDatabaseService {
           .get();
       for (final doc in cloudTeams.docs) {
         if (!localTeamIds.contains(doc.id)) {
+          await _firestore!.collection(colDeletedTeams).doc(doc.id).set({
+            'id': doc.id,
+            'deletedAt': FieldValue.serverTimestamp(),
+            'deletedBy': db.currentUser?.id ?? 'organizer',
+          });
           await doc.reference.delete();
           _cloudDocIds.remove('$colTeams::${doc.id}');
           db.deletedTeamIds.remove(doc.id);
@@ -1240,6 +1252,11 @@ class FirestoreDatabaseService {
         debugPrint('[FirestoreDatabaseService] deleteTeamDoc skipped: not authenticated');
         return false;
       }
+      await _firestore!.collection(colDeletedTeams).doc(teamId).set({
+        'id': teamId,
+        'deletedAt': FieldValue.serverTimestamp(),
+        'deletedBy': (user ?? _lastActiveUser)?.id ?? 'organizer',
+      });
       await _firestore!.collection(colTeams).doc(teamId).delete();
       final byField = await _firestore!
           .collection(colTeams)
@@ -1263,6 +1280,11 @@ class FirestoreDatabaseService {
         debugPrint('[FirestoreDatabaseService] deleteMatchDoc skipped: not authenticated');
         return false;
       }
+      await _firestore!.collection(colDeletedMatches).doc(matchId).set({
+        'id': matchId,
+        'deletedAt': FieldValue.serverTimestamp(),
+        'deletedBy': (user ?? _lastActiveUser)?.id ?? 'organizer',
+      });
       await _firestore!.collection(colMatches).doc(matchId).delete();
       final byField = await _firestore!
           .collection(colMatches)
