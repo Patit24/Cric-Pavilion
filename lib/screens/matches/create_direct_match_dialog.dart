@@ -521,54 +521,66 @@ class _CreateDirectMatchDialogState extends State<CreateDirectMatchDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final keyboardOpen = mq.viewInsets.bottom > 0;
+    final compactKeyboard = keyboardOpen && mq.size.height < 820;
+    final maxDialogHeight = (mq.size.height - mq.viewInsets.bottom - 24).clamp(240.0, 680.0);
+
     return Dialog(
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
         side: const BorderSide(color: Color(0x3300F5A0), width: 1.2),
       ),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 540, maxHeight: 680),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Header
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF00D9F5).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(10),
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: compactKeyboard ? 10 : 24,
+      ),
+      child: GestureDetector(
+        onTap: () => FocusScope.of(context).unfocus(),
+        behavior: HitTestBehavior.translucent,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: 540, maxHeight: maxDialogHeight),
+          child: Padding(
+            padding: EdgeInsets.all(compactKeyboard ? 14 : 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Header
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF00D9F5).withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.flash_on, color: Color(0xFF00D9F5), size: 22),
                     ),
-                    child: const Icon(Icons.flash_on, color: Color(0xFF00D9F5), size: 22),
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Direct 2-Team Match',
-                          style: TextStyle(color: GlassTokens.inkPrimary, fontSize: 16, fontWeight: FontWeight.bold),
-                        ),
-                        Text(
-                          'Standalone match with permanent scorecards & stats',
-                          style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 11),
-                        ),
-                      ],
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Direct 2-Team Match',
+                            style: TextStyle(color: GlassTokens.inkPrimary, fontSize: 16, fontWeight: FontWeight.bold),
+                          ),
+                          if (!compactKeyboard)
+                            const Text(
+                              'Standalone match with permanent scorecards & stats',
+                              style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 11),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, color: GlassTokens.inkSecondary, size: 20),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
+                    IconButton(
+                      icon: const Icon(Icons.close, color: GlassTokens.inkSecondary, size: 20),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ],
+                ),
+                SizedBox(height: compactKeyboard ? 8 : 12),
 
               if (!widget.db.isAuthenticated) ...[
                 Container(
@@ -629,12 +641,56 @@ class _CreateDirectMatchDialogState extends State<CreateDirectMatchDialog> {
 
               Expanded(
                 child: SingleChildScrollView(
-                  child: _buildCurrentStepContent(),
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.only(bottom: compactKeyboard ? 12 : 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildCurrentStepContent(),
+                      if (compactKeyboard) ...[
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            if (_currentStep > 0)
+                              Expanded(
+                                child: OutlinedButton(
+                                  onPressed: () {
+                                    FocusScope.of(context).unfocus();
+                                    setState(() => _currentStep--);
+                                  },
+                                  style: OutlinedButton.styleFrom(
+                                    side: const BorderSide(color: GlassTokens.inkMuted),
+                                    padding: const EdgeInsets.symmetric(vertical: 12),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  ),
+                                  child: const Text('Back', style: TextStyle(color: GlassTokens.inkPrimary, fontSize: 13)),
+                                ),
+                              ),
+                            if (_currentStep > 0) const SizedBox(width: 10),
+                            Expanded(
+                              flex: 2,
+                              child: ElevatedButton(
+                                onPressed: () => FocusScope.of(context).unfocus(),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF00F5A0),
+                                  foregroundColor: Colors.black,
+                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                                child: const Text('Done Typing', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
 
-              const SizedBox(height: 14),
-              Row(
+              if (!compactKeyboard) ...[
+                const SizedBox(height: 14),
+                Row(
                 children: [
                   if (_currentStep > 0)
                     Expanded(
@@ -709,9 +765,11 @@ class _CreateDirectMatchDialogState extends State<CreateDirectMatchDialog> {
                   ),
                 ],
               ),
+              ],
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -755,6 +813,8 @@ class _CreateDirectMatchDialogState extends State<CreateDirectMatchDialog> {
             const SizedBox(height: 6),
             TextField(
               controller: _matchNameController,
+              textInputAction: TextInputAction.next,
+              scrollPadding: const EdgeInsets.only(bottom: 110),
               style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
               decoration: const InputDecoration(
                 hintText: 'e.g. Sunday Derby / Friendly Cup',
@@ -769,6 +829,9 @@ class _CreateDirectMatchDialogState extends State<CreateDirectMatchDialog> {
             const SizedBox(height: 6),
             TextField(
               controller: _venueController,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => FocusScope.of(context).unfocus(),
+              scrollPadding: const EdgeInsets.only(bottom: 110),
               style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
               decoration: const InputDecoration(
                 hintText: 'e.g. Eden Gardens, Kolkata',
@@ -856,6 +919,8 @@ class _CreateDirectMatchDialogState extends State<CreateDirectMatchDialog> {
                 Expanded(
                   child: TextField(
                     controller: _teamANameController,
+                    textInputAction: TextInputAction.next,
+                    scrollPadding: const EdgeInsets.only(bottom: 120),
                     style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
                     decoration: const InputDecoration(
                       labelText: 'Team 1 Name',
@@ -874,6 +939,9 @@ class _CreateDirectMatchDialogState extends State<CreateDirectMatchDialog> {
                 Expanded(
                   child: TextField(
                     controller: _teamBNameController,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => FocusScope.of(context).unfocus(),
+                    scrollPadding: const EdgeInsets.only(bottom: 120),
                     style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
                     decoration: const InputDecoration(
                       labelText: 'Team 2 Name',
