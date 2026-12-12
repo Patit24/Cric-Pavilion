@@ -10,6 +10,7 @@ import '../../widgets/app_animations.dart';
 import 'create_auction_dialog.dart';
 import 'add_player_dialog.dart';
 import 'auction_projector_screen.dart';
+import '../../utils/image_provider_helper.dart';
 
 class AuctionScreen extends StatefulWidget {
   final String? initialAuctionId;
@@ -1671,7 +1672,7 @@ class _AuctionScreenState extends State<AuctionScreen> with SingleTickerProvider
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
                         selected: isSelected,
-                        avatar: CircleAvatar(backgroundImage: NetworkImage(t.logoUrl), radius: 10),
+                        avatar: CircleAvatar(backgroundImage: safeImageProvider(t.logoUrl), radius: 10),
                         label: Text(t.name),
                         selectedColor: t.primaryColor,
                         backgroundColor: Colors.white,
@@ -1706,7 +1707,7 @@ class _AuctionScreenState extends State<AuctionScreen> with SingleTickerProvider
                   // Team Header
                   Row(
                     children: [
-                      CircleAvatar(backgroundImage: NetworkImage(squadViewTeam.logoUrl), radius: 22),
+                      CircleAvatar(backgroundImage: safeImageProvider(squadViewTeam.logoUrl), radius: 22),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -1829,7 +1830,7 @@ class _AuctionScreenState extends State<AuctionScreen> with SingleTickerProvider
                         ),
                         child: Row(
                           children: [
-                            CircleAvatar(backgroundImage: NetworkImage(p.photoUrl), radius: 14),
+                            CircleAvatar(backgroundImage: safeImageProvider(p.photoUrl), radius: 14),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Column(
@@ -2248,7 +2249,7 @@ class _AuctionScreenState extends State<AuctionScreen> with SingleTickerProvider
           // TEAM PURSE SUMMARY ROW
           Row(
             children: [
-              CircleAvatar(backgroundImage: NetworkImage(myTeam.logoUrl), radius: 14),
+              CircleAvatar(backgroundImage: safeImageProvider(myTeam.logoUrl), radius: 14),
               const SizedBox(width: 8),
               Expanded(
                 child: Column(
@@ -2674,7 +2675,7 @@ class _AuctionScreenState extends State<AuctionScreen> with SingleTickerProvider
                                       ),
                                     ),
                                   const SizedBox(width: 8),
-                                  CircleAvatar(backgroundImage: NetworkImage(player?.photoUrl ?? ''), radius: 16),
+                                  CircleAvatar(backgroundImage: safeImageProvider(player?.photoUrl ?? ''), radius: 16),
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: Column(
@@ -3544,7 +3545,7 @@ class _AuctionScreenState extends State<AuctionScreen> with SingleTickerProvider
                         child: Row(
                           children: [
                             CircleAvatar(
-                              backgroundImage: NetworkImage(team.logoUrl),
+                              backgroundImage: safeImageProvider(team.logoUrl),
                               radius: 16,
                             ),
                             const SizedBox(width: 10),
@@ -3682,7 +3683,7 @@ class _AuctionScreenState extends State<AuctionScreen> with SingleTickerProvider
                 ),
                 child: CircleAvatar(
                   radius: 26,
-                  backgroundImage: NetworkImage(player.photoUrl),
+                  backgroundImage: safeImageProvider(player.photoUrl),
                 ),
               ),
               const SizedBox(width: 12),
@@ -3748,7 +3749,7 @@ class _AuctionScreenState extends State<AuctionScreen> with SingleTickerProvider
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           if (winningTeam != null)
-                            CircleAvatar(radius: 12, backgroundImage: NetworkImage(winningTeam.logoUrl)),
+                            CircleAvatar(radius: 12, backgroundImage: safeImageProvider(winningTeam.logoUrl)),
                           const SizedBox(width: 8),
                           Text(
                             'Franchise: ${winningTeam?.name ?? "Winning Franchise"}',
@@ -3922,7 +3923,7 @@ class _AuctionScreenState extends State<AuctionScreen> with SingleTickerProvider
                                     ),
                                     child: Row(
                                       children: [
-                                        CircleAvatar(backgroundImage: NetworkImage(player?.photoUrl ?? ''), radius: 18),
+                                        CircleAvatar(backgroundImage: safeImageProvider(player?.photoUrl ?? ''), radius: 18),
                                         const SizedBox(width: 10),
                                         Expanded(
                                           child: Column(
@@ -3981,7 +3982,7 @@ class _AuctionScreenState extends State<AuctionScreen> with SingleTickerProvider
                                           ),
                                           child: Row(
                                             children: [
-                                              CircleAvatar(backgroundImage: NetworkImage(player?.photoUrl ?? ''), radius: 18),
+                                              CircleAvatar(backgroundImage: safeImageProvider(player?.photoUrl ?? ''), radius: 18),
                                               const SizedBox(width: 10),
                                               Expanded(
                                                 child: Column(
@@ -3999,7 +4000,7 @@ class _AuctionScreenState extends State<AuctionScreen> with SingleTickerProvider
                                                     Row(
                                                       children: [
                                                         if (team != null) ...[
-                                                          CircleAvatar(radius: 6, backgroundImage: NetworkImage(team.logoUrl)),
+                                                          CircleAvatar(radius: 6, backgroundImage: safeImageProvider(team.logoUrl)),
                                                           const SizedBox(width: 4),
                                                         ],
                                                         Text('${team?.name ?? "Sold Team"} • Rnd ${lot.round}', style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 10.5)),
@@ -4093,7 +4094,7 @@ class _AuctionScreenState extends State<AuctionScreen> with SingleTickerProvider
                                                 ),
                                                 child: Row(
                                                   children: [
-                                                    CircleAvatar(backgroundImage: NetworkImage(player?.photoUrl ?? ''), radius: 18),
+                                                    CircleAvatar(backgroundImage: safeImageProvider(player?.photoUrl ?? ''), radius: 18),
                                                     const SizedBox(width: 10),
                                                     Expanded(
                                                       child: Column(

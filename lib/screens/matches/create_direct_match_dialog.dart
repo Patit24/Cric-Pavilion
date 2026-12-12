@@ -6,6 +6,7 @@ import '../../widgets/add_existing_player_dialog.dart';
 import '../../widgets/auth_modal_dialog.dart';
 import '../scorer/scorer_screen.dart';
 import '../../theme/neo_glass_theme.dart';
+import '../../utils/image_provider_helper.dart';
 
 class CreateDirectMatchDialog extends StatefulWidget {
   final MockDatabase db;
@@ -1387,7 +1388,7 @@ class _CreateDirectMatchDialogState extends State<CreateDirectMatchDialog> {
                   children: [
                     CircleAvatar(
                       radius: 13,
-                      backgroundImage: NetworkImage(p.photoUrl),
+                      backgroundImage: safeImageProvider(p.photoUrl),
                     ),
                     const SizedBox(width: 10),
                     Expanded(

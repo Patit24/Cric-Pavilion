@@ -5893,6 +5893,8 @@ class MockDatabase extends ChangeNotifier {
       details: 'Created direct match: $matchName between ${teamA.name} and ${teamB.name}',
       performedBy: currentUser?.fullName ?? 'Organizer',
     );
+    FirestoreDatabaseService.pushTeam(teamA);
+    FirestoreDatabaseService.pushTeam(teamB);
     FirestoreDatabaseService.pushMatch(newMatch);
     FirestoreDatabaseService.pushInnings(inn1);
     FirestoreDatabaseService.pushInnings(inn2);

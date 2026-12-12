@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../widgets/cricbeat_logo.dart';
+import '../utils/image_provider_helper.dart';
 
 /// 2026 Light Glassmorphism Design Tokens (Apple Vision Pro / Modern Fintech / Sports)
 class GlassTokens {
@@ -898,9 +899,7 @@ class GlassPlayerCard extends StatelessWidget {
           CircleAvatar(
             radius: 19,
             backgroundColor: GlassTokens.bgLightBlue,
-            backgroundImage: (photoUrl != null && photoUrl!.isNotEmpty)
-                ? NetworkImage(photoUrl!)
-                : null,
+            backgroundImage: safeImageProvider(photoUrl),
             child: (photoUrl == null || photoUrl!.isEmpty)
                 ? Text(
                     name.isNotEmpty ? name[0].toUpperCase() : 'P',

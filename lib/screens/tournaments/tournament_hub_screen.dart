@@ -11,6 +11,7 @@ import '../../services/mock_database.dart';
 import '../../services/qualification_engine.dart';
 import '../../theme/neo_glass_theme.dart';
 import '../../utils/photo_picker_helper.dart';
+import '../../utils/image_provider_helper.dart';
 import '../../widgets/role_switcher_chip.dart';
 import '../../widgets/app_animations.dart';
 import '../../widgets/road_to_final_bracket.dart';
@@ -1179,7 +1180,8 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
       db.formatMatchSourceLabel(src);
 
   Widget _buildMatchTeamAvatar(Team team) {
-    if (team.logoUrl.trim().isNotEmpty) {
+    final img = safeImageProvider(team.logoUrl);
+    if (img != null) {
       return Container(
         width: 30,
         height: 30,
@@ -1187,7 +1189,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
           shape: BoxShape.circle,
           border: Border.all(color: const Color(0xFFE2E8F0)),
           image: DecorationImage(
-            image: NetworkImage(team.logoUrl),
+            image: img,
             fit: BoxFit.cover,
           ),
         ),
@@ -1726,7 +1728,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
             children: [
               Stack(
                 children: [
-                  CircleAvatar(radius: 28, backgroundImage: NetworkImage(leader.photoUrl)),
+                  CircleAvatar(radius: 28, backgroundImage: safeImageProvider(leader.photoUrl)),
                   const Positioned(
                     bottom: 0,
                     right: 0,
@@ -1796,7 +1798,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                   width: 22,
                   child: Text('$rank', style: const TextStyle(color: GlassTokens.inkMuted, fontSize: 11, fontWeight: FontWeight.bold)),
                 ),
-                CircleAvatar(radius: 12, backgroundImage: NetworkImage(b.photoUrl)),
+                CircleAvatar(radius: 12, backgroundImage: safeImageProvider(b.photoUrl)),
                 const SizedBox(width: 8),
                 Expanded(
                   flex: 4,
@@ -1848,7 +1850,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
             children: [
               Stack(
                 children: [
-                  CircleAvatar(radius: 28, backgroundImage: NetworkImage(leader.photoUrl)),
+                  CircleAvatar(radius: 28, backgroundImage: safeImageProvider(leader.photoUrl)),
                   const Positioned(
                     bottom: 0,
                     right: 0,
@@ -1918,7 +1920,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                   width: 22,
                   child: Text('$rank', style: const TextStyle(color: GlassTokens.inkMuted, fontSize: 11, fontWeight: FontWeight.bold)),
                 ),
-                CircleAvatar(radius: 12, backgroundImage: NetworkImage(bo.photoUrl)),
+                CircleAvatar(radius: 12, backgroundImage: safeImageProvider(bo.photoUrl)),
                 const SizedBox(width: 8),
                 Expanded(
                   flex: 4,
@@ -1966,7 +1968,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
             child: Row(
               children: [
                 SizedBox(width: 22, child: Text('$rank', style: const TextStyle(color: GlassTokens.inkMuted, fontSize: 11, fontWeight: FontWeight.bold))),
-                CircleAvatar(radius: 12, backgroundImage: NetworkImage(f.photoUrl)),
+                CircleAvatar(radius: 12, backgroundImage: safeImageProvider(f.photoUrl)),
                 const SizedBox(width: 8),
                 Expanded(
                   flex: 4,
@@ -2032,7 +2034,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
             child: Row(
               children: [
                 SizedBox(width: 22, child: Text('$rank', style: const TextStyle(color: GlassTokens.inkMuted, fontSize: 11, fontWeight: FontWeight.bold))),
-                CircleAvatar(radius: 12, backgroundImage: NetworkImage(b.photoUrl)),
+                CircleAvatar(radius: 12, backgroundImage: safeImageProvider(b.photoUrl)),
                 const SizedBox(width: 8),
                 Expanded(flex: 4, child: Text(b.playerName, style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis)),
                 Expanded(flex: 2, child: Text(b.teamShortName, textAlign: TextAlign.center, style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 11))),
@@ -2071,7 +2073,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
             child: Row(
               children: [
                 SizedBox(width: 22, child: Text('$rank', style: const TextStyle(color: GlassTokens.inkMuted, fontSize: 11, fontWeight: FontWeight.bold))),
-                CircleAvatar(radius: 12, backgroundImage: NetworkImage(m.photoUrl)),
+                CircleAvatar(radius: 12, backgroundImage: safeImageProvider(m.photoUrl)),
                 const SizedBox(width: 8),
                 Expanded(
                   flex: 4,
@@ -3153,7 +3155,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                                 ),
                               ),
                               const SizedBox(width: 10),
-                              CircleAvatar(radius: 13, backgroundImage: NetworkImage(s.teamLogoUrl)),
+                              CircleAvatar(radius: 13, backgroundImage: safeImageProvider(s.teamLogoUrl)),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(

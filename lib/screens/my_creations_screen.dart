@@ -339,12 +339,12 @@ class _MyCreationsScreenState extends State<MyCreationsScreen> {
     String teamAScore = '-';
     String teamBScore = '-';
     if (inn1 != null) {
-      if (inn1.battingTeamId == teamA.id) teamAScore = scoreSummary(inn1, teamA.id);
-      if (inn1.battingTeamId == teamB.id) teamBScore = scoreSummary(inn1, teamB.id);
+      if (inn1.battingTeamId == m.teamAId) teamAScore = scoreSummary(inn1, m.teamAId);
+      if (inn1.battingTeamId == m.teamBId) teamBScore = scoreSummary(inn1, m.teamBId);
     }
     if (inn2 != null && (inn2.legalBalls > 0 || inn2.totalRuns > 0 || isCompleted || m.currentInningsNumber == 2)) {
-      if (inn2.battingTeamId == teamA.id) teamAScore = scoreSummary(inn2, teamA.id);
-      if (inn2.battingTeamId == teamB.id) teamBScore = scoreSummary(inn2, teamB.id);
+      if (inn2.battingTeamId == m.teamAId) teamAScore = scoreSummary(inn2, m.teamAId);
+      if (inn2.battingTeamId == m.teamBId) teamBScore = scoreSummary(inn2, m.teamBId);
     }
 
     return Container(

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../models/models.dart';
 import '../../services/mock_database.dart';
 import '../../theme/neo_glass_theme.dart';
+import '../../utils/image_provider_helper.dart';
 
 class AuctionProjectorScreen extends StatefulWidget {
   final String auctionId;
@@ -213,7 +214,7 @@ class _AuctionProjectorScreenState extends State<AuctionProjectorScreen> {
                               ),
                               child: CircleAvatar(
                                 radius: 32,
-                                backgroundImage: NetworkImage(currentPlayer.photoUrl),
+                                backgroundImage: safeImageProvider(currentPlayer.photoUrl),
                               ),
                             ),
                             const SizedBox(width: 14),
@@ -326,7 +327,7 @@ class _AuctionProjectorScreenState extends State<AuctionProjectorScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               CircleAvatar(
-                                backgroundImage: NetworkImage(highBidderTeam.logoUrl),
+                                backgroundImage: safeImageProvider(highBidderTeam.logoUrl),
                                 radius: 10,
                               ),
                               const SizedBox(width: 8),
@@ -450,7 +451,7 @@ class _AuctionProjectorScreenState extends State<AuctionProjectorScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      CircleAvatar(backgroundImage: NetworkImage(t.logoUrl), radius: 9),
+                      CircleAvatar(backgroundImage: safeImageProvider(t.logoUrl), radius: 9),
                       const SizedBox(width: 6),
                       Text(t.shortName, style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 10.5, fontWeight: FontWeight.bold)),
                       const SizedBox(width: 4),
@@ -755,7 +756,7 @@ class _AuctionProjectorScreenState extends State<AuctionProjectorScreen> {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      CircleAvatar(backgroundImage: NetworkImage(highBidderTeam.logoUrl), radius: 14),
+                                      CircleAvatar(backgroundImage: safeImageProvider(highBidderTeam.logoUrl), radius: 14),
                                       const SizedBox(width: 8),
                                       Text(highBidderTeam.name, style: TextStyle(color: highBidderTeam.primaryColor, fontSize: 16, fontWeight: FontWeight.w900)),
                                     ],
@@ -855,7 +856,7 @@ class _AuctionProjectorScreenState extends State<AuctionProjectorScreen> {
                   ),
                   child: Row(
                     children: [
-                      CircleAvatar(backgroundImage: NetworkImage(t.logoUrl), radius: 10),
+                      CircleAvatar(backgroundImage: safeImageProvider(t.logoUrl), radius: 10),
                       const SizedBox(width: 8),
                       Text(t.shortName, style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 11, fontWeight: FontWeight.bold)),
                       const SizedBox(width: 6),

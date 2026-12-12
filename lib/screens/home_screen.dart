@@ -20,6 +20,7 @@ import '../../widgets/activity_audit_dialog.dart';
 import '../../widgets/organize_hub_modal.dart';
 import '../../widgets/auth_modal_dialog.dart';
 import '../../widgets/cloud_sync_dialog.dart';
+import '../utils/image_provider_helper.dart';
 
 class HomeScreen extends StatefulWidget {
   final Function(int) onTabChange;
@@ -1756,7 +1757,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (isLive && player != null)
                   CircleAvatar(
                     radius: 26,
-                    backgroundImage: NetworkImage(
+                    backgroundImage: safeImageProvider(
                       player.photoUrl.isNotEmpty
                           ? player.photoUrl
                           : 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=256',

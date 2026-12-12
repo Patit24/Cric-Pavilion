@@ -21,6 +21,7 @@ import 'extras_scoring_sheet.dart';
 import 'start_innings2_dialog.dart';
 import 'retire_batter_dialog.dart';
 import '../../widgets/match_player_points_card.dart';
+import '../../utils/image_provider_helper.dart';
 
 class ScorerScreen extends StatefulWidget {
   final String? initialMatchId;
@@ -608,7 +609,7 @@ class _ScorerScreenState extends State<ScorerScreen> {
                   ),
                   child: Row(
                     children: [
-                      CircleAvatar(radius: 14, backgroundImage: NetworkImage(teamA.logoUrl)),
+                      CircleAvatar(radius: 14, backgroundImage: safeImageProvider(teamA.logoUrl)),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -653,7 +654,7 @@ class _ScorerScreenState extends State<ScorerScreen> {
                   ),
                   child: Row(
                     children: [
-                      CircleAvatar(radius: 14, backgroundImage: NetworkImage(teamB.logoUrl)),
+                      CircleAvatar(radius: 14, backgroundImage: safeImageProvider(teamB.logoUrl)),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(

@@ -3,6 +3,7 @@ import '../../models/models.dart';
 import '../../services/mock_database.dart';
 import '../../theme/neo_glass_theme.dart';
 import '../../widgets/add_existing_player_dialog.dart';
+import '../../utils/image_provider_helper.dart';
 
 class FillTeamSquadDialog extends StatefulWidget {
   final MatchModel match;
@@ -196,7 +197,7 @@ class _FillTeamSquadDialogState extends State<FillTeamSquadDialog> with SingleTi
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        CircleAvatar(radius: 8, backgroundImage: NetworkImage(teamA.logoUrl)),
+                        CircleAvatar(radius: 8, backgroundImage: safeImageProvider(teamA.logoUrl)),
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(
@@ -214,7 +215,7 @@ class _FillTeamSquadDialogState extends State<FillTeamSquadDialog> with SingleTi
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        CircleAvatar(radius: 8, backgroundImage: NetworkImage(teamB.logoUrl)),
+                        CircleAvatar(radius: 8, backgroundImage: safeImageProvider(teamB.logoUrl)),
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(

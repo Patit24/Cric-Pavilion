@@ -5,6 +5,7 @@ import '../../services/mock_database.dart';
 import '../../theme/neo_glass_theme.dart';
 import '../../widgets/role_switcher_chip.dart';
 import 'create_tournament_dialog.dart';
+import '../../utils/image_provider_helper.dart';
 
 class TournamentStandingsScreen extends StatefulWidget {
   const TournamentStandingsScreen({super.key});
@@ -227,7 +228,7 @@ class _TournamentStandingsScreenState extends State<TournamentStandingsScreen> {
                                 const SizedBox(width: 8),
                                 CircleAvatar(
                                   radius: 10,
-                                  backgroundImage: NetworkImage(s.teamLogoUrl),
+                                  backgroundImage: safeImageProvider(s.teamLogoUrl),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(

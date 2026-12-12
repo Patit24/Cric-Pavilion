@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../models/models.dart';
 import '../../services/cricket_rules_engine.dart';
 import '../../theme/neo_glass_theme.dart';
+import '../../utils/image_provider_helper.dart';
 
 class OverCompleteDialog extends StatelessWidget {
   final int completedOverNumber;
@@ -130,7 +131,7 @@ class OverCompleteDialog extends StatelessWidget {
                           ),
                           child: CircleAvatar(
                             radius: 18,
-                            backgroundImage: NetworkImage(p.photoUrl),
+                            backgroundImage: safeImageProvider(p.photoUrl),
                             backgroundColor: GlassTokens.bgLightBlue,
                           ),
                         ),

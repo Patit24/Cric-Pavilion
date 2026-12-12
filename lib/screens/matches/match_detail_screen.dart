@@ -10,6 +10,7 @@ import '../../theme/neo_glass_theme.dart';
 import '../../utils/web_share_helper.dart';
 import '../../widgets/app_animations.dart';
 import '../../widgets/match_player_points_card.dart';
+import '../../utils/image_provider_helper.dart';
 
 /// Public Read-Only Live Match Centre (Cricbuzz / CricHeroes style).
 /// Completely separate from ScorerScreen — never exposes scoring, edit, or admin controls.
@@ -2253,7 +2254,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
             radius: 16,
             backgroundColor: isXi ? const Color(0xFFECFDF5) : _bgPage,
             backgroundImage:
-                player.photoUrl.isNotEmpty ? NetworkImage(player.photoUrl) : null,
+                player.photoUrl.isNotEmpty ? safeImageProvider(player.photoUrl) : null,
             child: player.photoUrl.isEmpty
                 ? Text(
                     player.fullName.isNotEmpty ? player.fullName[0].toUpperCase() : 'P',

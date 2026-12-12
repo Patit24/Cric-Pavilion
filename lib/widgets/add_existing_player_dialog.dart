@@ -4,6 +4,7 @@ import '../models/models.dart';
 import '../services/mock_database.dart';
 import '../screens/players/player_profile_screen.dart';
 import '../theme/neo_glass_theme.dart';
+import '../utils/image_provider_helper.dart';
 
 class AddExistingPlayerDialog extends StatefulWidget {
   final String teamId;
@@ -499,7 +500,7 @@ class _AddExistingPlayerDialogState extends State<AddExistingPlayerDialog> {
                         children: [
                           CircleAvatar(
                             radius: 20,
-                            backgroundImage: NetworkImage(player.photoUrl),
+                            backgroundImage: safeImageProvider(player.photoUrl),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
