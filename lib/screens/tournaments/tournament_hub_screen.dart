@@ -735,6 +735,22 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
         .toList()
       ..sort();
 
+    bool isKnockoutMatch(MatchModel m) {
+      if (m.bracketSlotId.isNotEmpty && !m.bracketSlotId.contains('::')) {
+        return true;
+      }
+      if (m.groupId.isEmpty &&
+          (m.sourceA.isNotEmpty ||
+              m.sourceB.isNotEmpty ||
+              RegExp(
+                r'final|semi|quarter|knockout|eliminator|qualifier|3rd\s*place',
+                caseSensitive: false,
+              ).hasMatch(m.stage))) {
+        return true;
+      }
+      return false;
+    }
+
     final filtered = allTournMatches.where((m) {
       if (_matchFilter == 'live' && m.status != MatchStatus.live) return false;
       if (_matchFilter == 'upcoming' &&
@@ -743,7 +759,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
         return false;
       }
       if (_matchFilter == 'past' && m.status != MatchStatus.completed) return false;
-      if (_groupFilter == 'knockout' && m.bracketSlotId.isEmpty) return false;
+      if (_groupFilter == 'knockout' && !isKnockoutMatch(m)) return false;
       if (_groupFilter != 'all' &&
           _groupFilter != 'knockout' &&
           m.groupId != _groupFilter) {
@@ -755,6 +771,28 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
       }
       return true;
     }).toList();
+
+    // Pending Road-to-Final knockout slots that don't yet have a scheduled MatchModel
+    // still appear in the Knockouts stage with qualifying teams or "Winner of ..." placeholders.
+    final pendingKnockoutSlots = <TournamentBracketSlot>[];
+    if (_groupFilter == 'knockout' &&
+        (_matchFilter == 'all' || _matchFilter == 'upcoming') &&
+        _dateFilter == 'all' &&
+        cfg != null) {
+      final scheduledSlotIds = allTournMatches
+          .where((m) => m.bracketSlotId.isNotEmpty)
+          .map((m) => m.bracketSlotId)
+          .toSet();
+      final scheduledMatchIds = allTournMatches.map((m) => m.id).toSet();
+      for (final slot in cfg.bracketSlots) {
+        if (slot.isBye) continue;
+        final hasMatch = scheduledSlotIds.contains(slot.id) ||
+            (slot.matchId != null && scheduledMatchIds.contains(slot.matchId));
+        if (!hasMatch) {
+          pendingKnockoutSlots.add(slot);
+        }
+      }
+    }
 
     return Column(
       children: [
@@ -856,7 +894,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
 
         // Responsive 2-column grid on desktop, 1-column list on mobile
         Expanded(
-          child: filtered.isEmpty
+          child: filtered.isEmpty && pendingKnockoutSlots.isEmpty
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
@@ -884,12 +922,18 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
               : LayoutBuilder(
                   builder: (context, constraints) {
                     final isTwoCol = constraints.maxWidth >= 740;
+                    final cards = <Widget>[
+                      ...filtered.map((m) => _buildMatchCard(context, db, m, canScore)),
+                      ...pendingKnockoutSlots.map(
+                        (s) => _buildKnockoutSlotCard(context, db, tourn, s, canScore),
+                      ),
+                    ];
                     if (!isTwoCol) {
                       return ListView.separated(
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
-                        itemCount: filtered.length,
+                        itemCount: cards.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 12),
-                        itemBuilder: (ctx, index) => _buildMatchCard(context, db, filtered[index], canScore),
+                        itemBuilder: (ctx, index) => cards[index],
                       );
                     }
                     return SingleChildScrollView(
@@ -897,10 +941,10 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                       child: Wrap(
                         spacing: 14,
                         runSpacing: 14,
-                        children: filtered.map((m) {
+                        children: cards.map((card) {
                           return SizedBox(
                             width: (constraints.maxWidth - 32 - 14) / 2,
-                            child: _buildMatchCard(context, db, m, canScore),
+                            child: card,
                           );
                         }).toList(),
                       ),
@@ -909,6 +953,191 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                 ),
         ),
       ],
+    );
+  }
+
+  Widget _buildKnockoutSlotCard(
+    BuildContext context,
+    MockDatabase db,
+    Tournament tourn,
+    TournamentBracketSlot slot,
+    bool canScore,
+  ) {
+    final teamA = (slot.teamAId != null && slot.teamAId!.isNotEmpty)
+        ? db.getTeam(slot.teamAId!)
+        : null;
+    final teamB = (slot.teamBId != null && slot.teamBId!.isNotEmpty)
+        ? db.getTeam(slot.teamBId!)
+        : null;
+    final labelA = teamA?.name ??
+        db.formatMatchSourceLabel(
+          (slot.sourceA != null && slot.sourceA!.trim().isNotEmpty)
+              ? slot.sourceA!
+              : 'TBD',
+        );
+    final labelB = teamB?.name ??
+        db.formatMatchSourceLabel(
+          (slot.sourceB != null && slot.sourceB!.trim().isNotEmpty)
+              ? slot.sourceB!
+              : 'TBD',
+        );
+    final bothReady = teamA != null && teamB != null;
+
+    Widget buildSlotTeamRow(Team? team, String label, String? rawSource) {
+      final displayTeam = team ??
+          db.resolveTeamOrSource(
+            '',
+            (rawSource != null && rawSource.trim().isNotEmpty) ? rawSource : label,
+          );
+      return Row(
+        children: [
+          _buildMatchTeamAvatar(displayTeam),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                color: team != null ? const Color(0xFF0F172A) : const Color(0xFF475569),
+                fontSize: 13.5,
+                fontWeight: team != null ? FontWeight.w800 : FontWeight.w600,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (team != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: const Color(0xFFD1FAE5),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: const Text(
+                'QUALIFIED',
+                style: TextStyle(
+                  color: Color(0xFF065F46),
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: bothReady ? const Color(0xFF10B981) : const Color(0xFFE2E8F0),
+          width: bothReady ? 1.4 : 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.035),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${slot.roundName} (${slot.id}) • ${tourn.overs} Ov',
+                  style: const TextStyle(
+                    color: Color(0xFF64748B),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: bothReady ? const Color(0xFFD1FAE5) : const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  bothReady ? 'READY TO SCHEDULE' : 'AWAITING RESULT',
+                  style: TextStyle(
+                    color: bothReady ? const Color(0xFF065F46) : const Color(0xFF475569),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          buildSlotTeamRow(teamA, labelA, slot.sourceA),
+          const SizedBox(height: 8),
+          buildSlotTeamRow(teamB, labelB, slot.sourceB),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  bothReady ? Icons.check_circle_outline : Icons.schedule,
+                  size: 14,
+                  color: bothReady ? const Color(0xFF059669) : const Color(0xFF64748B),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    bothReady
+                        ? 'Both qualifying teams locked in'
+                        : 'Teams fill automatically when source matches complete',
+                    style: const TextStyle(
+                      color: Color(0xFF475569),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (canScore && bothReady)
+                  TextButton(
+                    onPressed: () {
+                      final m = db.scheduleMatchForTournament(
+                        tournamentId: tourn.id,
+                        teamAId: teamA.id,
+                        teamBId: teamB.id,
+                        venue: tourn.location,
+                        dateTime: DateTime.now().add(const Duration(hours: 2)),
+                        overs: tourn.overs,
+                        stage: '${slot.roundName} (${slot.id})',
+                        bracketSlotId: slot.id,
+                      );
+                      slot.matchId = m.id;
+                      db.persistState();
+                    },
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFF059669),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text(
+                      'Schedule Match',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 

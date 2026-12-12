@@ -10297,35 +10297,49 @@ class MockDatabase extends ChangeNotifier {
         return slotMap[ref]?.loserId ??
             resolveGroupMatchParticipant(ref, wantWinner: false);
       }
-      // Support "<Group Name> #1" / "Group <id> #2" placeholders once that group finishes
+      // Support "<Group Name> #1", "<Group Name> Winner", "<Group Name> Runner-up", "<Group Name> 1st/2nd"
+      String? grpLabel;
+      int rankIdx = -1;
       final rankMatch = RegExp(r'^(.+?)\s*#(\d+)$').firstMatch(trimmed);
+      final winnerMatch = RegExp(r'^(.+?)\s+(?:Winner|1st)$', caseSensitive: false).firstMatch(trimmed);
+      final runnerMatch = RegExp(r'^(.+?)\s+(?:Runner-?up|2nd)$', caseSensitive: false).firstMatch(trimmed);
+      final ordinalMatch = RegExp(r'^(.+?)\s+(\d+)(?:st|nd|rd|th)$', caseSensitive: false).firstMatch(trimmed);
       if (rankMatch != null) {
-        final grpLabel = rankMatch.group(1)!.trim().toLowerCase();
-        final rankIdx = (int.tryParse(rankMatch.group(2)!) ?? 0) - 1;
-        if (rankIdx >= 0) {
-          final group = cfg.groups
-              .where((g) =>
-                  g.name.trim().toLowerCase() == grpLabel ||
-                  'group ${g.id}'.toLowerCase() == grpLabel ||
-                  g.id.toLowerCase() == grpLabel)
-              .firstOrNull;
-          if (group != null) {
-            final gMatches = matches
-                .where((m) =>
-                    m.tournamentId == tournamentId &&
-                    m.bracketSlotId.isEmpty &&
-                    (m.groupId == group.id ||
-                        (m.groupId.isEmpty &&
-                            group.teamIds.contains(m.teamAId) &&
-                            group.teamIds.contains(m.teamBId))))
-                .toList();
-            final allDone = gMatches.isNotEmpty &&
-                gMatches.every((m) => m.status == MatchStatus.completed);
-            if (allDone || cfg.qualificationConfirmed) {
-              final standings = getGroupStandings(tournamentId, group.id);
-              if (rankIdx < standings.length) {
-                return standings[rankIdx].teamId;
-              }
+        grpLabel = rankMatch.group(1)!.trim().toLowerCase();
+        rankIdx = (int.tryParse(rankMatch.group(2)!) ?? 0) - 1;
+      } else if (winnerMatch != null) {
+        grpLabel = winnerMatch.group(1)!.trim().toLowerCase();
+        rankIdx = 0;
+      } else if (runnerMatch != null) {
+        grpLabel = runnerMatch.group(1)!.trim().toLowerCase();
+        rankIdx = 1;
+      } else if (ordinalMatch != null) {
+        grpLabel = ordinalMatch.group(1)!.trim().toLowerCase();
+        rankIdx = (int.tryParse(ordinalMatch.group(2)!) ?? 0) - 1;
+      }
+      if (grpLabel != null && rankIdx >= 0) {
+        final group = cfg.groups
+            .where((g) =>
+                g.name.trim().toLowerCase() == grpLabel ||
+                'group ${g.id}'.toLowerCase() == grpLabel ||
+                g.id.toLowerCase() == grpLabel)
+            .firstOrNull;
+        if (group != null) {
+          final gMatches = matches
+              .where((m) =>
+                  m.tournamentId == tournamentId &&
+                  m.bracketSlotId.isEmpty &&
+                  (m.groupId == group.id ||
+                      (m.groupId.isEmpty &&
+                          group.teamIds.contains(m.teamAId) &&
+                          group.teamIds.contains(m.teamBId))))
+              .toList();
+          final allDone = gMatches.isNotEmpty &&
+              gMatches.every((m) => m.status == MatchStatus.completed);
+          if (allDone || cfg.qualificationConfirmed) {
+            final standings = getGroupStandings(tournamentId, group.id);
+            if (rankIdx < standings.length) {
+              return standings[rankIdx].teamId;
             }
           }
         }
