@@ -510,7 +510,7 @@ class _FillTeamSquadDialogState extends State<FillTeamSquadDialog> with SingleTi
                       ],
                     ),
                     const Divider(color: GlassTokens.glassHairline, height: 8),
-                    // Line 2: Phone Icon + Mobile Input
+                    // Line 2: Phone Icon + Mobile Input + Auto-Matched Badge
                     Row(
                       children: [
                         const Icon(Icons.phone, size: 12, color: Color(0xFF34D399)),
@@ -527,8 +527,45 @@ class _FillTeamSquadDialogState extends State<FillTeamSquadDialog> with SingleTi
                               border: InputBorder.none,
                               contentPadding: EdgeInsets.symmetric(vertical: 2),
                             ),
+                            onChanged: (val) {
+                              final norm = MockDatabase.normalizeMobile(val);
+                              if (norm.length >= 10) {
+                                final matchInfo =
+                                    widget.db.lookupRegisteredIdentityByMobile(val);
+                                if (matchInfo != null) {
+                                  setState(() {
+                                    if (nameCtrl.text.trim().isEmpty ||
+                                        row['autoMatched'] == true) {
+                                      nameCtrl.text = matchInfo.name;
+                                    }
+                                    row['role'] = matchInfo.role;
+                                    row['autoMatched'] = true;
+                                  });
+                                  return;
+                                }
+                              }
+                              if (row['autoMatched'] == true) {
+                                setState(() => row['autoMatched'] = false);
+                              }
+                            },
                           ),
                         ),
+                        if (row['autoMatched'] == true)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFD1FAE5),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: const Text(
+                              'Registered',
+                              style: TextStyle(
+                                color: Color(0xFF065F46),
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ],

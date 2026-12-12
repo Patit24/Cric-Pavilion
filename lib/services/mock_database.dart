@@ -5542,6 +5542,67 @@ class MockDatabase extends ChangeNotifier {
   }
 
   /// Registers a permanent player identity with unique code and continuous history
+  /// Looks up a registered player or user account by normalized 10-digit mobile number.
+  ({String name, String role})? lookupRegisteredIdentityByMobile(String rawMobile) {
+    final norm = normalizeMobile(rawMobile);
+    if (norm.length < 10) return null;
+
+    final existingPlayer =
+        players.where((p) => normalizeMobile(p.mobileNumber) == norm).firstOrNull;
+    if (existingPlayer != null) {
+      String roleStr = 'batter';
+      switch (existingPlayer.role) {
+        case PlayerRole.bowler:
+          roleStr = 'bowler';
+          break;
+        case PlayerRole.allRounder:
+          roleStr = 'allrounder';
+          break;
+        case PlayerRole.wicketKeeper:
+          roleStr = 'wicketkeeper';
+          break;
+        case PlayerRole.batsman:
+          roleStr = 'batter';
+          break;
+      }
+      return (name: existingPlayer.fullName, role: roleStr);
+    }
+
+    final existingUser =
+        users.where((u) => normalizeMobile(u.mobileNumber) == norm).firstOrNull;
+    if (existingUser != null && existingUser.fullName.trim().isNotEmpty) {
+      return (name: existingUser.fullName.trim(), role: 'batter');
+    }
+    return null;
+  }
+
+  void _ensureAutoUserAccountForPlayer({
+    required String fullName,
+    required String normMobile,
+    required String playerId,
+  }) {
+    if (normMobile.length < 10) return;
+    final cleanName = fullName.trim().isNotEmpty ? fullName.trim() : 'Player';
+    final existingUser =
+        users.where((u) => normalizeMobile(u.mobileNumber) == normMobile).firstOrNull;
+    if (existingUser != null) {
+      existingUser.linkedPlayerId ??= playerId;
+      return;
+    }
+    users.add(
+      UserAccount(
+        id: 'usr_pl_${DateTime.now().millisecondsSinceEpoch}_${users.length + 1}',
+        fullName: cleanName,
+        email: '$normMobile@cricbeat.local',
+        mobileNumber: normMobile,
+        passwordHash: 'player_$normMobile',
+        createdAt: DateTime.now(),
+        isMobileVerified: true,
+        linkedPlayerId: playerId,
+      ),
+    );
+  }
+
   Player registerPermanentPlayer({
     required String fullName,
     required String mobileNumber,
@@ -5613,6 +5674,7 @@ class MockDatabase extends ChangeNotifier {
     }
 
     players.add(newPlayer);
+    FirestoreDatabaseService.pushPlayer(newPlayer);
     logAudit(
       category: 'player',
       action: 'REGISTER_PERMANENT_PLAYER',
@@ -6187,13 +6249,24 @@ class MockDatabase extends ChangeNotifier {
             joinedAt: DateTime.now(),
           ));
         }
+        _ensureAutoUserAccountForPlayer(
+          fullName: name,
+          normMobile: normMobile,
+          playerId: updatedPlayer.id,
+        );
+        FirestoreDatabaseService.pushPlayer(updatedPlayer);
       } else {
-        registerPermanentPlayer(
+        final createdPlayer = registerPermanentPlayer(
           fullName: name,
           mobileNumber: normMobile,
           role: role,
           teamId: teamId,
           tournamentId: team?.tournamentId,
+        );
+        _ensureAutoUserAccountForPlayer(
+          fullName: name,
+          normMobile: normMobile,
+          playerId: createdPlayer.id,
         );
       }
     }
