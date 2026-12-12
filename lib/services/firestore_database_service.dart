@@ -952,6 +952,26 @@ class FirestoreDatabaseService {
     }
   }
 
+  /// Queries Cloud Firestore `/players` by normalized 10-digit mobile number
+  /// so organizers can auto-resolve any registered player across devices.
+  static Future<Player?> lookupPlayerByMobileInCloud(String normMobile) async {
+    if (!isFirebaseAvailable || _firestore == null || normMobile.length < 10) {
+      return null;
+    }
+    try {
+      final snap = await _firestore!
+          .collection(colPlayers)
+          .where('mobileNumber', isEqualTo: normMobile)
+          .limit(1)
+          .get();
+      if (snap.docs.isEmpty) return null;
+      return DatabasePersistenceService.playerFromMap(snap.docs.first.data());
+    } catch (e) {
+      debugPrint('[FirestoreDatabaseService] lookupPlayerByMobileInCloud error: $e');
+      return null;
+    }
+  }
+
   /// Pushes single Player to Firestore
   static Future<void> pushPlayer(Player player) async {
     if (!isFirebaseAvailable || _firestore == null) return;

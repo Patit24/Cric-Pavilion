@@ -527,10 +527,26 @@ class MockDatabase extends ChangeNotifier {
     if (user.linkedPlayerId == null && user.mobileNumber.isNotEmpty) {
       final normMobile = normalizeMobile(user.mobileNumber);
       if (normMobile.isNotEmpty) {
-        final byMobile = players.where((p) => normalizeMobile(p.mobileNumber) == normMobile).firstOrNull;
+        var byMobile = players.where((p) => normalizeMobile(p.mobileNumber) == normMobile).firstOrNull;
+        if (byMobile == null &&
+            normMobile.length >= 10 &&
+            user.fullName.trim().isNotEmpty &&
+            user.fullName.trim() != 'Cricketer') {
+          byMobile = registerPermanentPlayer(
+            fullName: user.fullName.trim(),
+            mobileNumber: normMobile,
+            role: PlayerRole.allRounder,
+          );
+        }
         if (byMobile != null) {
           user.linkedPlayerId = byMobile.id;
+          FirestoreDatabaseService.pushPlayer(byMobile);
         }
+      }
+    } else if (user.linkedPlayerId != null) {
+      final linked = players.where((p) => p.id == user.linkedPlayerId).firstOrNull;
+      if (linked != null) {
+        FirestoreDatabaseService.pushPlayer(linked);
       }
     }
 

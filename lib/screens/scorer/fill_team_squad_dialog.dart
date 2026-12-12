@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../models/models.dart';
+import '../../services/firestore_database_service.dart';
 import '../../services/mock_database.dart';
 import '../../theme/neo_glass_theme.dart';
 import '../../widgets/add_existing_player_dialog.dart';
@@ -543,6 +544,29 @@ class _FillTeamSquadDialogState extends State<FillTeamSquadDialog> with SingleTi
                                   });
                                   return;
                                 }
+                                // Fallback: query Cloud Firestore /players directly
+                                FirestoreDatabaseService.lookupPlayerByMobileInCloud(norm)
+                                    .then((cloudPlayer) {
+                                  if (!mounted || cloudPlayer == null) return;
+                                  if (MockDatabase.normalizeMobile(mobileCtrl.text) != norm) {
+                                    return;
+                                  }
+                                  if (!widget.db.players.any((p) => p.id == cloudPlayer.id)) {
+                                    widget.db.players.add(cloudPlayer);
+                                  }
+                                  final info =
+                                      widget.db.lookupRegisteredIdentityByMobile(norm);
+                                  if (info != null) {
+                                    setState(() {
+                                      if (nameCtrl.text.trim().isEmpty ||
+                                          row['autoMatched'] == true) {
+                                        nameCtrl.text = info.name;
+                                      }
+                                      row['role'] = info.role;
+                                      row['autoMatched'] = true;
+                                    });
+                                  }
+                                });
                               }
                               if (row['autoMatched'] == true) {
                                 setState(() => row['autoMatched'] = false);
