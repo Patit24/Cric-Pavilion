@@ -8091,6 +8091,8 @@ class MockDatabase extends ChangeNotifier {
     required String shortName,
     Color? primaryColor,
     String logoUrl = '',
+    String captainName = '',
+    String captainMobile = '',
   }) {
     final tIndex = teams.where((t) => t.tournamentId == tournamentId).length + 1;
     var suffix = DateTime.now().microsecondsSinceEpoch;
@@ -8100,6 +8102,8 @@ class MockDatabase extends ChangeNotifier {
       newTeamId = 'team_${tournamentId}_${suffix}_$tIndex';
     }
     final cleanLogo = logoUrl.trim();
+    final cleanCaptain = captainName.trim();
+    final normCaptainMobile = normalizeMobile(captainMobile);
     final newTeam = Team(
       id: newTeamId,
       tournamentId: tournamentId,
@@ -8107,6 +8111,8 @@ class MockDatabase extends ChangeNotifier {
       shortName: shortName,
       uniqueTeamCode: 'TEAM-$shortName-0$tIndex',
       passcode: '1234',
+      ownerName: cleanCaptain,
+      ownerMobileNumber: normCaptainMobile,
       primaryColor: primaryColor ?? const Color(0xFF009270),
       logoUrl: cleanLogo.isNotEmpty ? cleanLogo : 'https://images.unsplash.com/photo-1589487391730-58f20eb2c308?w=120',
       purseRemaining: 10000000,
@@ -8116,10 +8122,63 @@ class MockDatabase extends ChangeNotifier {
       maxSquadLimit: 18,
     );
     teams.add(newTeam);
+
+    // If captain name & 10-digit mobile were provided, register/link captain as a permanent player + account
+    if (normCaptainMobile.length >= 10 && cleanCaptain.isNotEmpty) {
+      final capPlayer = registerPermanentPlayer(
+        fullName: cleanCaptain,
+        mobileNumber: normCaptainMobile,
+        role: PlayerRole.allRounder,
+        teamId: newTeamId,
+        tournamentId: tournamentId,
+      );
+      _ensureAutoUserAccountForPlayer(
+        fullName: cleanCaptain,
+        normMobile: normCaptainMobile,
+        playerId: capPlayer.id,
+      );
+      newTeam.squadCount = players.where((p) => p.teamId == newTeamId).length;
+    }
+
     notifyListeners();
     persistState();
     FirestoreDatabaseService.pushTeam(newTeam);
     return newTeam;
+  }
+
+  /// Adds or links an individual player to a tournament team (used by the shareable
+  /// team join link and captain squad self-registration), auto-creating their
+  /// permanent Player + UserAccount and syncing to Cloud Firestore.
+  Player addOrLinkPlayerToTeam({
+    required String teamId,
+    required String fullName,
+    required String mobileNumber,
+    PlayerRole role = PlayerRole.batsman,
+  }) {
+    final team = getTeam(teamId);
+    final normMobile = normalizeMobile(mobileNumber);
+    final cleanName = fullName.trim().isNotEmpty ? fullName.trim() : 'Player';
+
+    final p = registerPermanentPlayer(
+      fullName: cleanName,
+      mobileNumber: normMobile,
+      role: role,
+      teamId: teamId,
+      tournamentId: team?.tournamentId,
+    );
+    _ensureAutoUserAccountForPlayer(
+      fullName: cleanName,
+      normMobile: normMobile,
+      playerId: p.id,
+    );
+    if (team != null) {
+      team.squadCount = players.where((x) => x.teamId == teamId).length;
+      FirestoreDatabaseService.pushTeam(team);
+    }
+    FirestoreDatabaseService.pushPlayer(p);
+    persistState();
+    notifyListeners();
+    return p;
   }
 
   bool hasTournamentScorerAccess(String tournamentId) {

@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../models/models.dart';
@@ -3724,6 +3724,26 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                                       ),
                                     ),
                                     const Spacer(),
+                                    IconButton(
+                                      tooltip: 'Share Team Join Link',
+                                      icon: const Icon(Icons.share_rounded, size: 17, color: Color(0xFF009270)),
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(),
+                                      onPressed: () {
+                                        final link =
+                                            'https://cricpavilion-750c5.web.app/?teamJoin=${t.id}&tournId=${tourn.id}';
+                                        Clipboard.setData(ClipboardData(text: link));
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            backgroundColor: const Color(0xFF009270),
+                                            content: Text(
+                                              'Join link copied for ${t.name}! Share with captain/players to add squad.',
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                    const SizedBox(width: 10),
                                     Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
@@ -5110,7 +5130,10 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
   void _showAddTeamDialog(BuildContext context, MockDatabase db, Tournament tourn) {
     final nameCtrl = TextEditingController();
     final shortCtrl = TextEditingController();
+    final captainMobileCtrl = TextEditingController();
+    final captainNameCtrl = TextEditingController();
     String teamLogoUrl = '';
+    bool captainMatched = false;
 
     showDialog(
       context: context,
@@ -5119,70 +5142,146 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
           backgroundColor: GlassTokens.bgLightBlue,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: const Text('Add Team to Tournament', style: TextStyle(color: GlassTokens.inkPrimary, fontSize: 15, fontWeight: FontWeight.bold)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      width: 46,
-                      height: 46,
-                      color: Colors.white,
-                      child: teamLogoUrl.startsWith('data:image')
-                          ? Image.memory(base64Decode(teamLogoUrl.split(',').last), width: 46, height: 46, fit: BoxFit.cover)
-                          : const Icon(Icons.shield_outlined, color: Color(0xFF009270), size: 22),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        final picked = await pickPlayerPhotoDataUrl();
-                        if (picked != null && picked.isNotEmpty) {
-                          setDlg(() => teamLogoUrl = picked);
-                        }
-                      },
-                      icon: const Icon(Icons.upload_rounded, size: 15, color: Color(0xFF047857)),
-                      label: Text(
-                        teamLogoUrl.isEmpty ? 'Upload Team Logo' : 'Change Logo',
-                        style: const TextStyle(color: Color(0xFF047857), fontSize: 12, fontWeight: FontWeight.w700),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        width: 46,
+                        height: 46,
+                        color: Colors.white,
+                        child: teamLogoUrl.startsWith('data:image')
+                            ? Image.memory(base64Decode(teamLogoUrl.split(',').last), width: 46, height: 46, fit: BoxFit.cover)
+                            : const Icon(Icons.shield_outlined, color: Color(0xFF009270), size: 22),
                       ),
                     ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await pickPlayerPhotoDataUrl();
+                          if (picked != null && picked.isNotEmpty) {
+                            setDlg(() => teamLogoUrl = picked);
+                          }
+                        },
+                        icon: const Icon(Icons.upload_rounded, size: 15, color: Color(0xFF047857)),
+                        label: Text(
+                          teamLogoUrl.isEmpty ? 'Upload Team Logo' : 'Change Logo',
+                          style: const TextStyle(color: Color(0xFF047857), fontSize: 12, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: nameCtrl,
+                  style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
+                  decoration: const InputDecoration(labelText: 'Team Full Name (e.g. Siliguri Strikers)', labelStyle: TextStyle(color: GlassTokens.inkSecondary)),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: shortCtrl,
+                  style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
+                  decoration: const InputDecoration(labelText: 'Short Code (e.g. SS)', labelStyle: TextStyle(color: GlassTokens.inkSecondary)),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: captainMobileCtrl,
+                  keyboardType: TextInputType.phone,
+                  style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
+                  decoration: InputDecoration(
+                    labelText: 'Captain Mobile Number (10-digit)',
+                    labelStyle: const TextStyle(color: GlassTokens.inkSecondary),
+                    suffixIcon: captainMatched
+                        ? Container(
+                            margin: const EdgeInsets.all(8),
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFD1FAE5),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: const Text(
+                              'Registered',
+                              style: TextStyle(color: Color(0xFF065F46), fontSize: 9.5, fontWeight: FontWeight.w800),
+                            ),
+                          )
+                        : null,
                   ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: nameCtrl,
-                style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
-                decoration: const InputDecoration(labelText: 'Team Full Name (e.g. Siliguri Strikers)', labelStyle: TextStyle(color: GlassTokens.inkSecondary)),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: shortCtrl,
-                style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
-                decoration: const InputDecoration(labelText: 'Short Code (e.g. SS)', labelStyle: TextStyle(color: GlassTokens.inkSecondary)),
-              ),
-            ],
+                  onChanged: (val) {
+                    final norm = MockDatabase.normalizeMobile(val);
+                    if (norm.length >= 10) {
+                      final info = db.lookupRegisteredIdentityByMobile(val);
+                      if (info != null) {
+                        setDlg(() {
+                          if (captainNameCtrl.text.trim().isEmpty || captainMatched) {
+                            captainNameCtrl.text = info.name;
+                          }
+                          captainMatched = true;
+                        });
+                        return;
+                      }
+                      FirestoreDatabaseService.lookupPlayerByMobileInCloud(norm).then((cloudP) {
+                        if (!dlgCtx.mounted || cloudP == null) return;
+                        if (MockDatabase.normalizeMobile(captainMobileCtrl.text) != norm) return;
+                        if (!db.players.any((p) => p.id == cloudP.id)) {
+                          db.players.add(cloudP);
+                        }
+                        final info2 = db.lookupRegisteredIdentityByMobile(norm);
+                        if (info2 != null) {
+                          setDlg(() {
+                            if (captainNameCtrl.text.trim().isEmpty || captainMatched) {
+                              captainNameCtrl.text = info2.name;
+                            }
+                            captainMatched = true;
+                          });
+                        }
+                      });
+                    } else if (captainMatched) {
+                      setDlg(() => captainMatched = false);
+                    }
+                  },
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: captainNameCtrl,
+                  style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
+                  decoration: const InputDecoration(
+                    labelText: 'Captain Name (auto-fills if registered)',
+                    labelStyle: TextStyle(color: GlassTokens.inkSecondary),
+                  ),
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel', style: TextStyle(color: GlassTokens.inkSecondary))),
             ElevatedButton(
               onPressed: () {
                 if (nameCtrl.text.trim().isEmpty) return;
-                db.addTeamToTournament(
+                final added = db.addTeamToTournament(
                   tournamentId: tourn.id,
                   name: nameCtrl.text.trim(),
                   shortName: shortCtrl.text.trim().isNotEmpty ? shortCtrl.text.trim() : 'TEAM',
                   logoUrl: teamLogoUrl,
+                  captainName: captainNameCtrl.text.trim(),
+                  captainMobile: captainMobileCtrl.text.trim(),
                 );
+                final joinLink =
+                    'https://cricpavilion-750c5.web.app/?teamJoin=${added.id}&tournId=${tourn.id}';
+                Clipboard.setData(ClipboardData(text: joinLink));
                 Navigator.pop(ctx);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     backgroundColor: const Color(0xFF009270),
-                    content: Text('Team "${nameCtrl.text.trim()}" added to ${tourn.shortName}!'),
+                    duration: const Duration(seconds: 5),
+                    content: Text(
+                      'Team "${added.name}" added! Team & Player Join Link copied to clipboard.',
+                    ),
                   ),
                 );
               },

@@ -14,6 +14,7 @@ import 'screens/home_screen.dart';
 import 'screens/scorer/scorer_screen.dart';
 import 'screens/auction/auction_screen.dart';
 import 'screens/tournaments/tournament_hub_screen.dart';
+import 'screens/tournaments/team_self_register_screen.dart';
 import 'screens/public/join_auction_screen.dart';
 import 'screens/matches/completed_matches_screen.dart';
 import 'screens/matches/match_detail_screen.dart';
@@ -121,6 +122,33 @@ class CricPavilionApp extends StatelessWidget {
     return null;
   }
 
+  static ({String teamId, String? tournamentId})? extractTeamJoinParams(String? routeName) {
+    final candidates = <Uri>[];
+    if (routeName != null && routeName.isNotEmpty) {
+      final u = Uri.tryParse(routeName);
+      if (u != null) candidates.add(u);
+    }
+    candidates.add(Uri.base);
+
+    for (final uri in candidates) {
+      final qpTeam = uri.queryParameters['teamJoin'];
+      if (qpTeam != null && qpTeam.trim().isNotEmpty) {
+        return (
+          teamId: qpTeam.trim(),
+          tournamentId: uri.queryParameters['tournId']?.trim(),
+        );
+      }
+      final segs = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+      if (segs.length >= 3 && segs[0] == 'team' && segs[2] == 'join') {
+        return (
+          teamId: segs[1],
+          tournamentId: uri.queryParameters['tournId']?.trim(),
+        );
+      }
+    }
+    return null;
+  }
+
   static bool isWebAdminRoute(String? routeName) {
     if (!kIsWeb) return false;
     if (routeName != null && routeName.isNotEmpty) {
@@ -148,6 +176,16 @@ class CricPavilionApp extends StatelessWidget {
           return MaterialPageRoute(
             settings: settings,
             builder: (_) => const WebAdminPortalScreen(),
+          );
+        }
+        final teamJoin = extractTeamJoinParams(settings.name);
+        if (teamJoin != null) {
+          return MaterialPageRoute(
+            settings: settings,
+            builder: (_) => TeamSelfRegisterScreen(
+              teamId: teamJoin.teamId,
+              tournamentId: teamJoin.tournamentId,
+            ),
           );
         }
         final matchId = extractPublicMatchId(settings.name);
