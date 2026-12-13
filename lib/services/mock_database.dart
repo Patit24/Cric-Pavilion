@@ -8272,6 +8272,8 @@ class MockDatabase extends ChangeNotifier {
     final idx = teams.indexWhere((t) => t.id == teamId);
     if (idx != -1) {
       final old = teams[idx];
+      final normCap = ownerMobileNumber != null ? normalizeMobile(ownerMobileNumber) : old.ownerMobileNumber;
+      final cleanCap = ownerName != null ? ownerName.trim() : old.ownerName;
       teams[idx] = Team(
         id: old.id,
         tournamentId: old.tournamentId,
@@ -8279,8 +8281,8 @@ class MockDatabase extends ChangeNotifier {
         shortName: shortName.trim().isNotEmpty ? shortName.trim() : old.shortName,
         uniqueTeamCode: old.uniqueTeamCode,
         passcode: old.passcode,
-        ownerMobileNumber: ownerMobileNumber != null ? ownerMobileNumber.trim() : old.ownerMobileNumber,
-        ownerName: ownerName != null ? ownerName.trim() : old.ownerName,
+        ownerMobileNumber: normCap,
+        ownerName: cleanCap,
         primaryColor: primaryColor ?? old.primaryColor,
         logoUrl: old.logoUrl,
         purseRemaining: old.purseRemaining,
@@ -8289,7 +8291,18 @@ class MockDatabase extends ChangeNotifier {
         minSquadRequirement: old.minSquadRequirement,
         maxSquadLimit: old.maxSquadLimit,
       );
-      notifyListeners();
+      if (normCap.length >= 10 && cleanCap.isNotEmpty) {
+        addOrLinkPlayerToTeam(
+          teamId: old.id,
+          fullName: cleanCap,
+          mobileNumber: normCap,
+          role: PlayerRole.allRounder,
+        );
+      } else {
+        FirestoreDatabaseService.pushTeam(teams[idx]);
+        persistState();
+        notifyListeners();
+      }
     }
   }
 

@@ -4149,6 +4149,9 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
   void _showEditTeamDialog(BuildContext context, MockDatabase db, Team team) {
     final nameCtrl = TextEditingController(text: team.name);
     final shortCtrl = TextEditingController(text: team.shortName);
+    final captainMobileCtrl = TextEditingController(text: team.ownerMobileNumber);
+    final captainNameCtrl = TextEditingController(text: team.ownerName);
+    bool captainMatched = team.ownerMobileNumber.length >= 10 && team.ownerName.isNotEmpty;
     Color selectedColor = team.primaryColor;
 
     final palette = [
@@ -4210,6 +4213,72 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                     style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
                     decoration: const InputDecoration(labelText: 'Short Code (e.g. KKR)', labelStyle: TextStyle(color: GlassTokens.inkSecondary)),
                   ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: captainMobileCtrl,
+                    keyboardType: TextInputType.phone,
+                    style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
+                    decoration: InputDecoration(
+                      labelText: 'Captain Mobile Number (10-digit)',
+                      labelStyle: const TextStyle(color: GlassTokens.inkSecondary),
+                      suffixIcon: captainMatched
+                          ? Container(
+                              margin: const EdgeInsets.all(8),
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFD1FAE5),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Text(
+                                'Registered',
+                                style: TextStyle(color: Color(0xFF065F46), fontSize: 9.5, fontWeight: FontWeight.w800),
+                              ),
+                            )
+                          : null,
+                    ),
+                    onChanged: (val) {
+                      final norm = MockDatabase.normalizeMobile(val);
+                      if (norm.length >= 10) {
+                        final info = db.lookupRegisteredIdentityByMobile(val);
+                        if (info != null) {
+                          setDlg(() {
+                            if (captainNameCtrl.text.trim().isEmpty || captainMatched) {
+                              captainNameCtrl.text = info.name;
+                            }
+                            captainMatched = true;
+                          });
+                          return;
+                        }
+                        FirestoreDatabaseService.lookupPlayerByMobileInCloud(norm).then((cloudP) {
+                          if (!context.mounted || cloudP == null) return;
+                          if (MockDatabase.normalizeMobile(captainMobileCtrl.text) != norm) return;
+                          if (!db.players.any((p) => p.id == cloudP.id)) {
+                            db.players.add(cloudP);
+                          }
+                          final info2 = db.lookupRegisteredIdentityByMobile(norm);
+                          if (info2 != null) {
+                            setDlg(() {
+                              if (captainNameCtrl.text.trim().isEmpty || captainMatched) {
+                                captainNameCtrl.text = info2.name;
+                              }
+                              captainMatched = true;
+                            });
+                          }
+                        });
+                      } else if (captainMatched) {
+                        setDlg(() => captainMatched = false);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: captainNameCtrl,
+                    style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 13),
+                    decoration: const InputDecoration(
+                      labelText: 'Captain Name (auto-fills if registered)',
+                      labelStyle: TextStyle(color: GlassTokens.inkSecondary),
+                    ),
+                  ),
                   const SizedBox(height: 14),
                   const Text('TEAM PRIMARY COLOR', style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 11, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
@@ -4265,6 +4334,8 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                     name: nameCtrl.text.trim(),
                     shortName: shortCtrl.text.trim().isNotEmpty ? shortCtrl.text.trim() : 'TEAM',
                     primaryColor: selectedColor,
+                    ownerName: captainNameCtrl.text.trim(),
+                    ownerMobileNumber: captainMobileCtrl.text.trim(),
                   );
 
                   Navigator.pop(ctx);

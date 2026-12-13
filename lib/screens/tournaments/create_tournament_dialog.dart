@@ -222,7 +222,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
                                 const PulsingLiveDot(color: Colors.black, size: 5),
                                 const SizedBox(width: 4),
                                 Text(
-                                  'Step $currentStep/2',
+                                  'Quick Setup',
                                   style: const TextStyle(color: Colors.black, fontSize: 9.5, fontWeight: FontWeight.w900),
                                 ),
                               ],
@@ -232,9 +232,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        currentStep == 1
-                            ? 'Format & overs are editable • Configure venue & scorer PIN'
-                            : 'Teams & players are fully editable • Add/remove teams',
+                        'Format & overs are editable • Add teams & captains right after creation',
                         style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 10.5),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -2003,13 +2001,13 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> with Si
                         );
                         return;
                       }
-                      setState(() => currentStep = 2);
+                      _executeTournamentCreation(skipPlayers: true);
                     },
-                    icon: Icons.arrow_forward,
+                    icon: Icons.check_circle_outline,
                     gradient: NeoGlassTheme.neonGradient,
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     child: const Text(
-                      'Next: Teams & Players →',
+                      'Create Tournament ✓',
                       style: TextStyle(color: Colors.black, fontSize: 12, fontWeight: FontWeight.bold),
                     ),
                   ),
