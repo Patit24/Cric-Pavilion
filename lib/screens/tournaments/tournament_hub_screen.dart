@@ -235,20 +235,36 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
 
                       // 3. Modern Segmented Sub-Tabs Bar
                       Container(
-                        margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                        padding: const EdgeInsets.all(4),
+                        margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                        padding: const EdgeInsets.all(5),
                         decoration: BoxDecoration(
                           color: Colors.white,
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: const Color(0xFFE2E8F0)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+                              blurRadius: 12,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
                         ),
                         child: TabBar(
                           controller: _tabController,
                           isScrollable: true,
                           tabAlignment: TabAlignment.start,
                           indicator: BoxDecoration(
-                            color: const Color(0xFF009270),
-                            borderRadius: BorderRadius.circular(10),
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF12B98A), Color(0xFF059669)],
+                            ),
+                            borderRadius: BorderRadius.circular(11),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF12B98A).withValues(alpha: 0.28),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
                           ),
                           indicatorSize: TabBarIndicatorSize.tab,
                           dividerColor: Colors.transparent,
@@ -302,12 +318,18 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
         ),
       ),
       floatingActionButton: canScore
-          ? FloatingActionButton.extended(
-              backgroundColor: const Color(0xFF009270),
-              foregroundColor: Colors.white,
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Schedule Match', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-              onPressed: () => _showScheduleMatchDialog(context, db, activeTourn),
+          ? Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).size.width >= 900 ? 0 : 72,
+              ),
+              child: FloatingActionButton.extended(
+                backgroundColor: const Color(0xFF12B98A),
+                foregroundColor: Colors.white,
+                elevation: 4,
+                icon: const Icon(Icons.add_rounded, size: 19),
+                label: const Text('Schedule Match', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                onPressed: () => _showScheduleMatchDialog(context, db, activeTourn),
+              ),
             )
           : null,
     );
@@ -592,93 +614,132 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
             padding: const EdgeInsets.all(12),
             child: Column(
               children: [
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         color: canScore ? const Color(0xFFECFDF5) : GlassTokens.bgIcyWhite,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: canScore ? GlassTokens.mintGreen.withValues(alpha: 0.6) : GlassTokens.glassHairline,
+                          color: canScore ? const Color(0xFF12B98A).withValues(alpha: 0.45) : GlassTokens.glassHairline,
                         ),
                       ),
                       child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            canScore ? Icons.verified_user : Icons.visibility,
+                            canScore ? Icons.verified_user_rounded : Icons.visibility_rounded,
                             size: 13,
                             color: canScore ? const Color(0xFF047857) : GlassTokens.inkSecondary,
                           ),
                           const SizedBox(width: 5),
                           Text(
                             isCreator
-                                ? 'Organized by You (Full Control)'
+                                ? 'Organized by You'
                                 : canScore
-                                    ? 'Scorer Access Authorized'
-                                    : 'Public Spectator (View Only)',
+                                    ? 'Scorer Access'
+                                    : 'Public View',
                             style: TextStyle(
                               color: canScore ? const Color(0xFF047857) : GlassTokens.inkSecondary,
-                              fontSize: 10.5,
+                              fontSize: 11,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const Spacer(),
                     if (!canScore)
                       ElevatedButton.icon(
                         onPressed: () => _showUnlockDialog(context, db, activeTourn),
-                        icon: const Icon(Icons.vpn_key, size: 12),
-                        label: const Text('Unlock Scorer Mode', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold)),
+                        icon: const Icon(Icons.vpn_key_rounded, size: 13),
+                        label: const Text('Unlock Scorer Mode', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFFFEF3C7),
                           foregroundColor: const Color(0xFF92400E),
                           elevation: 0,
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
                       )
-                    else
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: () => _showEditTournamentDialog(context, db, activeTourn),
-                            icon: const Icon(Icons.tune_rounded, size: 13, color: Color(0xFFB45309)),
-                            label: const Text('Edit Format', style: TextStyle(color: Color(0xFFB45309), fontSize: 11, fontWeight: FontWeight.w700)),
-                            style: OutlinedButton.styleFrom(
-                              backgroundColor: const Color(0xFFFFFBEB),
-                              side: const BorderSide(color: Color(0xFFFDE68A)),
-                              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            ),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: () => _showScheduleMatchDialog(context, db, activeTourn),
-                            icon: const Icon(Icons.calendar_today_rounded, size: 12, color: Color(0xFF047857)),
-                            label: const Text('+ Match', style: TextStyle(color: Color(0xFF047857), fontSize: 11, fontWeight: FontWeight.w700)),
-                            style: OutlinedButton.styleFrom(
-                              backgroundColor: const Color(0xFFECFDF5),
-                              side: const BorderSide(color: Color(0xFFA7F3D0)),
-                              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            ),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: () => _showAddTeamDialog(context, db, activeTourn),
-                            icon: const Icon(Icons.group_add_rounded, size: 13, color: Color(0xFF334155)),
-                            label: const Text('+ Team', style: TextStyle(color: Color(0xFF334155), fontSize: 11, fontWeight: FontWeight.w700)),
-                            style: OutlinedButton.styleFrom(
-                              backgroundColor: const Color(0xFFF8FAFC),
-                              side: const BorderSide(color: Color(0xFFCBD5E1)),
-                              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            ),
-                          ),
-                        ],
+                    else ...[
+                      OutlinedButton.icon(
+                        onPressed: () => _showEditTournamentDialog(context, db, activeTourn),
+                        icon: const Icon(Icons.tune_rounded, size: 13, color: Color(0xFFB45309)),
+                        label: const Text('Edit Format', style: TextStyle(color: Color(0xFFB45309), fontSize: 11, fontWeight: FontWeight.w700)),
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: const Color(0xFFFFFBEB),
+                          side: const BorderSide(color: Color(0xFFFDE68A)),
+                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
                       ),
+                      OutlinedButton.icon(
+                        onPressed: () => _showScheduleMatchDialog(context, db, activeTourn),
+                        icon: const Icon(Icons.calendar_today_rounded, size: 12, color: Color(0xFF047857)),
+                        label: const Text('+ Match', style: TextStyle(color: Color(0xFF047857), fontSize: 11, fontWeight: FontWeight.w700)),
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: const Color(0xFFECFDF5),
+                          side: const BorderSide(color: Color(0xFFA7F3D0)),
+                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => _showAddTeamDialog(context, db, activeTourn),
+                        icon: const Icon(Icons.group_add_rounded, size: 13, color: Color(0xFF334155)),
+                        label: const Text('+ Team', style: TextStyle(color: Color(0xFF334155), fontSize: 11, fontWeight: FontWeight.w700)),
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: const Color(0xFFF8FAFC),
+                          side: const BorderSide(color: Color(0xFFCBD5E1)),
+                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      ),
+                      if (isCreator)
+                        db.canCreatorDeleteTournament(activeTourn.id)
+                            ? OutlinedButton.icon(
+                                onPressed: () => _confirmDeleteTournamentByCreator(context, db, activeTourn),
+                                icon: const Icon(Icons.delete_outline_rounded, size: 13, color: Color(0xFFDC2626)),
+                                label: const Text('Delete', style: TextStyle(color: Color(0xFFDC2626), fontSize: 11, fontWeight: FontWeight.w700)),
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: const Color(0xFFFEF2F2),
+                                  side: const BorderSide(color: Color(0xFFFECACA)),
+                                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                              )
+                            : Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF1F5F9),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.lock_outline_rounded, size: 12, color: Color(0xFF64748B)),
+                                    SizedBox(width: 4),
+                                    Text(
+                                      'Match Started',
+                                      style: TextStyle(color: Color(0xFF64748B), fontSize: 10.5, fontWeight: FontWeight.w700),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                    ],
                   ],
                 ),
               ],
@@ -897,26 +958,98 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
         Expanded(
           child: filtered.isEmpty && pendingKnockoutSlots.isEmpty
               ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.event_busy, size: 42, color: GlassTokens.inkMuted),
-                        const SizedBox(height: 10),
-                        Text(
-                          'No ${_matchFilter.toUpperCase()} matches found for ${tourn.shortName}',
-                          style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 13, fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 12),
-                        if (canScore)
-                          ElevatedButton.icon(
-                            onPressed: () => _showScheduleMatchDialog(context, db, tourn),
-                            icon: const Icon(Icons.add, size: 14),
-                            label: const Text('Schedule Match Now', style: TextStyle(fontWeight: FontWeight.bold)),
-                            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF009270), foregroundColor: Colors.white),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
+                    child: Container(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+                            blurRadius: 20,
+                            offset: const Offset(0, 8),
                           ),
-                      ],
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 62,
+                            height: 62,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                colors: [
+                                  const Color(0xFF12B98A).withValues(alpha: 0.18),
+                                  const Color(0xFF059669).withValues(alpha: 0.08),
+                                ],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              border: Border.all(color: const Color(0xFF12B98A).withValues(alpha: 0.35)),
+                            ),
+                            child: const Icon(Icons.sports_cricket_rounded, size: 30, color: Color(0xFF059669)),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            _matchFilter == 'live'
+                                ? 'No Live Matches Right Now'
+                                : _matchFilter == 'past'
+                                    ? 'No Completed Matches Yet'
+                                    : 'Ready to Start ${tourn.shortName}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Color(0xFF0F172A),
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'Add your tournament teams & captains first, then schedule your fixtures.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Color(0xFF64748B), fontSize: 12.5, height: 1.4),
+                          ),
+                          if (canScore) ...[
+                            const SizedBox(height: 18),
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 10,
+                              alignment: WrapAlignment.center,
+                              children: [
+                                OutlinedButton.icon(
+                                  onPressed: () => _showAddTeamDialog(context, db, tourn),
+                                  icon: const Icon(Icons.group_add_rounded, size: 16),
+                                  label: const Text('Add Team', style: TextStyle(fontWeight: FontWeight.w800)),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: const Color(0xFF0F172A),
+                                    side: const BorderSide(color: Color(0xFFCBD5E1)),
+                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  ),
+                                ),
+                                ElevatedButton.icon(
+                                  onPressed: () => _showScheduleMatchDialog(context, db, tourn),
+                                  icon: const Icon(Icons.add_rounded, size: 17),
+                                  label: const Text('Schedule Match', style: TextStyle(fontWeight: FontWeight.w800)),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF12B98A),
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
                 )
@@ -4352,6 +4485,72 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
             ],
           );
         },
+      ),
+    );
+  }
+
+  void _confirmDeleteTournamentByCreator(
+    BuildContext context,
+    MockDatabase db,
+    Tournament tourn,
+  ) {
+    if (!db.canCreatorDeleteTournament(tourn.id)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Colors.redAccent,
+          content: Text('Tournament cannot be deleted once a match has started.'),
+        ),
+      );
+      return;
+    }
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Row(
+          children: [
+            Icon(Icons.delete_forever_rounded, color: Color(0xFFDC2626), size: 22),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Delete Tournament?',
+                style: TextStyle(color: Color(0xFF0F172A), fontSize: 16, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'Are you sure you want to permanently delete "${tourn.name}"? All its teams and scheduled fixtures will be removed.',
+          style: const TextStyle(color: Color(0xFF475569), fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel', style: TextStyle(color: Color(0xFF64748B))),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final ok = db.deleteTournamentByCreator(tourn.id);
+              Navigator.pop(ctx);
+              if (ok) {
+                setState(() => _selectedTournamentId = null);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    backgroundColor: const Color(0xFF009270),
+                    content: Text('Tournament "${tourn.name}" deleted.'),
+                  ),
+                );
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Delete Tournament', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
       ),
     );
   }

@@ -10562,6 +10562,35 @@ class MockDatabase extends ChangeNotifier {
     return true;
   }
 
+  /// True once any match in [tournamentId] has moved past `scheduled` (toss, live, or completed).
+  bool hasTournamentMatchStarted(String tournamentId) {
+    return matches.any(
+      (m) => m.tournamentId == tournamentId && m.status != MatchStatus.scheduled,
+    );
+  }
+
+  /// Tournament creators may delete their tournament only before any match starts.
+  bool canCreatorDeleteTournament(String tournamentId) {
+    return isTournamentCreator(tournamentId) &&
+        !hasTournamentMatchStarted(tournamentId);
+  }
+
+  bool deleteTournamentByCreator(String tournamentId) {
+    if (!canCreatorDeleteTournament(tournamentId)) return false;
+    final tournName = getTournament(tournamentId)?.name ?? tournamentId;
+    final ok = adminDeleteTournament(tournamentId);
+    if (ok) {
+      logAudit(
+        category: 'tournament',
+        action: 'TOURNAMENT_DELETED_BY_CREATOR',
+        details: 'Creator deleted tournament "$tournName" ($tournamentId) before matches started.',
+        tournamentId: tournamentId,
+        performedBy: currentUser?.id ?? 'creator',
+      );
+    }
+    return ok;
+  }
+
   bool adminDeleteTournament(String tournamentId) {
     final idx = tournaments.indexWhere((t) => t.id == tournamentId);
     if (idx == -1) return false;
