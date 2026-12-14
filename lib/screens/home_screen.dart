@@ -9,6 +9,7 @@ import '../../theme/neo_glass_theme.dart';
 import '../../widgets/role_switcher_chip.dart';
 import '../../widgets/app_animations.dart';
 import '../../widgets/cricbeat_logo.dart';
+import '../../widgets/ad_banner_widget.dart';
 import 'scorer/scorer_screen.dart';
 import 'scorer/full_scorecard_dialog.dart';
 import 'tournaments/create_tournament_dialog.dart';
@@ -257,6 +258,7 @@ class _HomeScreenState extends State<HomeScreen> {
           // 5. TOURNAMENTS SECTION (ONGOING / UPCOMING / COMPLETED)
           // ==========================================
           _buildTournamentsDirectorySection(context, db),
+          const AdBannerWidget(padding: EdgeInsets.fromLTRB(14, 12, 14, 4)),
         ],
       ),
     );

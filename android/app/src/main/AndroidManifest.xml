@@ -50,6 +50,10 @@
                 <data android:scheme="app-1-353831839667-android-bdb4951c8ec064a32f0dc6"/>
             </intent-filter>
         </activity>
+        <!-- AdMob App ID for CricBeat (Android) -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-3048767030984334~3213360697"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

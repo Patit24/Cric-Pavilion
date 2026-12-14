@@ -9,6 +9,7 @@ import 'firebase_options.dart';
 import 'services/mock_database.dart';
 import 'services/google_auth_service.dart';
 import 'services/firestore_database_service.dart';
+import 'services/ad_service.dart';
 import 'theme/neo_glass_theme.dart';
 import 'screens/home_screen.dart';
 import 'screens/scorer/scorer_screen.dart';
@@ -67,6 +68,9 @@ Future<void> _bootstrapApp(MockDatabase db) async {
 
   // Start Cloud Firestore real-time sync in the background immediately
   db.syncRemoteInBackground();
+
+  // Initialize AdMob SDK on Android/iOS without blocking first frame
+  AdService.initialize();
 
   // Complete any pending Web Google Sign-In Redirect flow asynchronously
   try {

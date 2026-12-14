@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../models/models.dart';
 import '../../services/mock_database.dart';
 import '../scorer/full_scorecard_dialog.dart';
+import '../../widgets/ad_banner_widget.dart';
 
 class CompletedMatchesScreen extends StatefulWidget {
   const CompletedMatchesScreen({super.key});
@@ -221,8 +222,15 @@ class _CompletedMatchesScreenState extends State<CompletedMatchesScreen> {
                   )
                 : ListView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
-                    itemCount: filtered.length,
-                    itemBuilder: (context, index) => _buildMatchCard(context, db, filtered[index]),
+                    itemCount: filtered.length + 1,
+                    itemBuilder: (context, index) {
+                      if (index == filtered.length) {
+                        return const AdBannerWidget(
+                          padding: EdgeInsets.only(top: 12, bottom: 4),
+                        );
+                      }
+                      return _buildMatchCard(context, db, filtered[index]);
+                    },
                   ),
           ),
         ],
