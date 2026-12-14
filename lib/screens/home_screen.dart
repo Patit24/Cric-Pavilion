@@ -2129,8 +2129,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final teamA = db.resolveTeamOrSource(m.teamAId, m.sourceA);
     final teamB = db.resolveTeamOrSource(m.teamBId, m.sourceB);
     final tourn = db.tournaments.where((t) => t.id == m.tournamentId).firstOrNull;
-    final canScore = db.isScoringUnlockedForMatch(m.id);
     final dateStr = DateFormat('EEE, d MMM y • h:mm a').format(m.dateTime);
+    final imgA = safeImageProvider(teamA.logoUrl);
+    final imgB = safeImageProvider(teamB.logoUrl);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -2178,9 +2179,55 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 14,
+                backgroundColor: const Color(0xFFECFDF5),
+                backgroundImage: imgA,
+                child: imgA == null
+                    ? Text(
+                        teamA.shortName.isNotEmpty ? teamA.shortName[0] : 'A',
+                        style: const TextStyle(color: Color(0xFF047857), fontSize: 11, fontWeight: FontWeight.w800),
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  teamA.name,
+                  style: const TextStyle(color: Color(0xFF0F172A), fontSize: 14, fontWeight: FontWeight.w800),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: Text('VS', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w900)),
+              ),
+              Expanded(
+                child: Text(
+                  teamB.name,
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(color: Color(0xFF0F172A), fontSize: 14, fontWeight: FontWeight.w800),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              CircleAvatar(
+                radius: 14,
+                backgroundColor: const Color(0xFFEFF6FF),
+                backgroundImage: imgB,
+                child: imgB == null
+                    ? Text(
+                        teamB.shortName.isNotEmpty ? teamB.shortName[0] : 'B',
+                        style: const TextStyle(color: Color(0xFF1D4ED8), fontSize: 11, fontWeight: FontWeight.w800),
+                      )
+                    : null,
+              ),
+            ],
+          ),
           const SizedBox(height: 8),
-          Text('${teamA.name} vs ${teamB.name}', style: const TextStyle(color: Color(0xFF0F172A), fontSize: 15, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 5),
           Wrap(
             spacing: 12,
             runSpacing: 4,
@@ -2220,29 +2267,30 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              if (canScore)
-                ElevatedButton.icon(
+              if (tourn != null) ...[
+                TextButton.icon(
                   onPressed: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (ctx) => ScorerScreen(initialMatchId: m.id)),
+                      MaterialPageRoute(
+                        builder: (ctx) => TournamentHubScreen(
+                          initialTournamentId: tourn.id,
+                          publicBrowse: true,
+                        ),
+                      ),
                     );
                   },
-                  icon: const Icon(Icons.sports_score, size: 14, color: Colors.white),
-                  label: const Text('Conduct Toss & Score', style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF009270),
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                )
-              else
-                OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (ctx) => MatchDetailScreen(matchId: m.id)),
-                    );
+                  icon: const Icon(Icons.emoji_events_outlined, size: 14, color: Color(0xFF059669)),
+                  label: const Text('Tournament', style: TextStyle(color: Color(0xFF059669), fontSize: 11.5, fontWeight: FontWeight.w700)),
+                ),
+                const SizedBox(width: 6),
+              ],
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (ctx) => MatchDetailScreen(matchId: m.id)),
+                  );
                   },
                   icon: const Icon(Icons.visibility, size: 14, color: Color(0xFF009270)),
                   label: const Text('Match Centre', style: TextStyle(color: Color(0xFF009270), fontSize: 11.5, fontWeight: FontWeight.w700)),

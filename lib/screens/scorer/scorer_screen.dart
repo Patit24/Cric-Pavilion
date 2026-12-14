@@ -35,6 +35,7 @@ class ScorerScreen extends StatefulWidget {
 class _ScorerScreenState extends State<ScorerScreen> {
   late String selectedMatchId;
   int selectedInningsNum = 1;
+  int _scorerTab = 0; // 0 = Live Console, 1 = Creator's Upcoming Fixtures
   bool _isAwaitingBowlerSelection = false;
   DateTime? _lastDeliveryTapAt;
 
@@ -487,32 +488,331 @@ class _ScorerScreenState extends State<ScorerScreen> {
           const SizedBox(width: 4),
         ],
       ),
-      body: !areTeamsReady
-          ? _buildMissingSquadScreen(context, db, match, teamA, teamB)
-          : isPreMatch
-              ? _buildPreMatchTossView(context, db, match, teamA, teamB, safeTeamAPlayers, safeTeamBPlayers, isScorer, currentRoom)
-              : isMatchCompleted
-                  ? _buildCompletedMatchView(context, db, match, inn1, inn2, isScorer)
-                  : _buildLiveScoringView(
-                      context,
-                      db,
-                      match,
-                      currentInnings!,
-                      inn1,
-                      inn2,
-                      striker,
-                      nonStriker,
-                      bowler,
-                      strikerCard,
-                      nonStrikerCard,
-                      bowlerCard,
-                      battingTeamPlayers,
-                      bowlingTeamPlayers,
-                      isScorer,
-                      currentRoom,
-                      safeTeamAPlayers,
-                      safeTeamBPlayers,
+      body: Column(
+        children: [
+          _buildScorerTopTabs(db),
+          Expanded(
+            child: _scorerTab == 1
+                ? _buildMyUpcomingFixturesTab(context, db)
+                : (!areTeamsReady
+                    ? _buildMissingSquadScreen(context, db, match, teamA, teamB)
+                    : isPreMatch
+                        ? _buildPreMatchTossView(context, db, match, teamA, teamB, safeTeamAPlayers, safeTeamBPlayers, isScorer, currentRoom)
+                        : isMatchCompleted
+                            ? _buildCompletedMatchView(context, db, match, inn1, inn2, isScorer)
+                            : _buildLiveScoringView(
+                                context,
+                                db,
+                                match,
+                                currentInnings!,
+                                inn1,
+                                inn2,
+                                striker,
+                                nonStriker,
+                                bowler,
+                                strikerCard,
+                                nonStrikerCard,
+                                bowlerCard,
+                                battingTeamPlayers,
+                                bowlingTeamPlayers,
+                                isScorer,
+                                currentRoom,
+                                safeTeamAPlayers,
+                                safeTeamBPlayers,
+                              )),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildScorerTopTabs(MockDatabase db) {
+    final myUpcomingCount = db.isAuthenticated
+        ? db.matches.where((m) {
+            final isScheduled = m.status == MatchStatus.scheduled || m.status == MatchStatus.toss;
+            return isScheduled && (db.isTournamentCreator(m.tournamentId) || db.isMatchCreator(m.id));
+          }).length
+        : 0;
+
+    Widget buildTab(int idx, String label, IconData icon) {
+      final isSel = _scorerTab == idx;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => setState(() => _scorerTab = idx),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+            decoration: BoxDecoration(
+              color: isSel ? const Color(0xFF12B98A) : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 15, color: isSel ? Colors.white : const Color(0xFF475569)),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: isSel ? Colors.white : const Color(0xFF475569),
+                      fontSize: 12,
+                      fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
                     ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Row(
+        children: [
+          buildTab(0, 'Live Console', Icons.sports_cricket_rounded),
+          const SizedBox(width: 4),
+          buildTab(1, 'Upcoming Fixtures ($myUpcomingCount)', Icons.event_note_rounded),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMyUpcomingFixturesTab(BuildContext context, MockDatabase db) {
+    final myUpcoming = db.isAuthenticated
+        ? db.matches.where((m) {
+            final isScheduled = m.status == MatchStatus.scheduled || m.status == MatchStatus.toss;
+            return isScheduled && (db.isTournamentCreator(m.tournamentId) || db.isMatchCreator(m.id));
+          }).toList()
+        : <MatchModel>[];
+
+    if (!db.isAuthenticated || myUpcoming.isEmpty) {
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 420),
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 58,
+                  height: 58,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFF12B98A).withValues(alpha: 0.14),
+                  ),
+                  child: const Icon(Icons.emoji_events_rounded, size: 28, color: Color(0xFF059669)),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  db.isAuthenticated
+                      ? 'No Upcoming Fixtures in Your Tournaments'
+                      : 'Sign In & Create a Tournament',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Color(0xFF0F172A), fontSize: 16, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  db.isAuthenticated
+                      ? 'Only fixtures from tournaments you created appear here. Create a tournament to add teams and schedule matches.'
+                      : 'Log in and create your own tournament to manage your upcoming fixtures and live scoring.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Color(0xFF64748B), fontSize: 12.5, height: 1.4),
+                ),
+                const SizedBox(height: 18),
+                ElevatedButton.icon(
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (ctx) => CreateTournamentDialog(db: db),
+                    );
+                  },
+                  icon: const Icon(Icons.add_rounded, size: 17),
+                  label: const Text('Create Tournament', style: TextStyle(fontWeight: FontWeight.bold)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF12B98A),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
+      itemCount: myUpcoming.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemBuilder: (ctx, i) {
+        final m = myUpcoming[i];
+        final tourn = db.getTournament(m.tournamentId);
+        final teamA = db.resolveTeamOrSource(m.teamAId, m.sourceA);
+        final teamB = db.resolveTeamOrSource(m.teamBId, m.sourceB);
+        final imgA = safeImageProvider(teamA.logoUrl);
+        final imgB = safeImageProvider(teamB.logoUrl);
+        final dateStr = DateFormat('EEE, d MMM y • h:mm a').format(m.dateTime);
+
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            boxShadow: const [
+              BoxShadow(color: Color(0x080F172A), blurRadius: 12, offset: Offset(0, 4)),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  if (tourn != null) ...[
+                    const Icon(Icons.emoji_events_outlined, size: 14, color: Color(0xFF059669)),
+                    const SizedBox(width: 5),
+                  ],
+                  Expanded(
+                    child: Text(
+                      tourn != null ? '${tourn.name} • ${m.stage}' : m.stage,
+                      style: const TextStyle(color: Color(0xFF334155), fontSize: 12, fontWeight: FontWeight.w700),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEFF6FF),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: const Color(0xFFBFDBFE)),
+                    ),
+                    child: Text(
+                      m.status == MatchStatus.toss ? 'TOSS' : 'SCHEDULED',
+                      style: const TextStyle(color: Color(0xFF1D4ED8), fontSize: 9.5, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 16,
+                    backgroundColor: const Color(0xFFECFDF5),
+                    backgroundImage: imgA,
+                    child: imgA == null
+                        ? Text(teamA.shortName.isNotEmpty ? teamA.shortName[0] : 'A', style: const TextStyle(color: Color(0xFF047857), fontWeight: FontWeight.w800))
+                        : null,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      teamA.name,
+                      style: const TextStyle(color: Color(0xFF0F172A), fontSize: 14.5, fontWeight: FontWeight.w800),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8),
+                    child: Text('VS', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w900)),
+                  ),
+                  Expanded(
+                    child: Text(
+                      teamB.name,
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(color: Color(0xFF0F172A), fontSize: 14.5, fontWeight: FontWeight.w800),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  CircleAvatar(
+                    radius: 16,
+                    backgroundColor: const Color(0xFFEFF6FF),
+                    backgroundImage: imgB,
+                    child: imgB == null
+                        ? Text(teamB.shortName.isNotEmpty ? teamB.shortName[0] : 'B', style: const TextStyle(color: Color(0xFF1D4ED8), fontWeight: FontWeight.w800))
+                        : null,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.location_on_outlined, size: 13, color: Color(0xFF64748B)),
+                      const SizedBox(width: 4),
+                      Text(m.venue, style: const TextStyle(color: Color(0xFF64748B), fontSize: 11.5)),
+                    ],
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.sports_cricket_outlined, size: 13, color: Color(0xFF64748B)),
+                      const SizedBox(width: 4),
+                      Text('${m.overs} Overs', style: const TextStyle(color: Color(0xFF64748B), fontSize: 11.5, fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.schedule, size: 13, color: Color(0xFF64748B)),
+                      const SizedBox(width: 4),
+                      Text(dateStr, style: const TextStyle(color: Color(0xFF64748B), fontSize: 11.5)),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerRight,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      selectedMatchId = m.id;
+                      selectedInningsNum = 1;
+                      _scorerTab = 0;
+                    });
+                    FirestoreDatabaseService.subscribeToMatchDeliveries(db, m.id);
+                  },
+                  icon: const Icon(Icons.sports_score, size: 15),
+                  label: const Text('Conduct Toss & Score', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF12B98A),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
