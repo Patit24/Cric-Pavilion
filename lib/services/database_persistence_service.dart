@@ -649,6 +649,9 @@ class DatabasePersistenceService {
         'sourceA': m.sourceA,
         'sourceB': m.sourceB,
         'viewCount': m.viewCount,
+        if (m.maxOversPerBowler != null) 'maxOversPerBowler': m.maxOversPerBowler,
+        if (m.playersPerTeam != null) 'playersPerTeam': m.playersPerTeam,
+        if (m.matchFormat != null) 'matchFormat': m.matchFormat,
       };
 
   static MatchModel _matchFromMap(Map<String, dynamic> m) {
@@ -692,6 +695,9 @@ class DatabasePersistenceService {
       sourceA: m['sourceA'] as String? ?? '',
       sourceB: m['sourceB'] as String? ?? '',
       viewCount: m['viewCount'] as int? ?? 0,
+      maxOversPerBowler: m['maxOversPerBowler'] as int?,
+      playersPerTeam: m['playersPerTeam'] as int?,
+      matchFormat: m['matchFormat'] as String?,
     );
   }
 
@@ -715,6 +721,8 @@ class DatabasePersistenceService {
         'createdByEmail': t.createdByEmail,
         if (t.structureConfig != null)
           'structureConfig': t.structureConfig!.toMap(),
+        if (t.manualMvpPlayerId != null)
+          'manualMvpPlayerId': t.manualMvpPlayerId,
       };
 
   static Tournament _tournamentFromMap(Map<String, dynamic> m) => Tournament(
@@ -739,6 +747,7 @@ class DatabasePersistenceService {
             ? TournamentStructureConfig.fromMap(
                 m['structureConfig'] as Map<String, dynamic>)
             : null,
+        manualMvpPlayerId: m['manualMvpPlayerId'] as String?,
       );
 
   static Map<String, dynamic> _teamToMap(Team t) => {

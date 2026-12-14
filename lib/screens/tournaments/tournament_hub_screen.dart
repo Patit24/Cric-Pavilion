@@ -16,11 +16,13 @@ import '../../widgets/role_switcher_chip.dart';
 import '../../widgets/app_animations.dart';
 import '../../widgets/road_to_final_bracket.dart';
 import '../../widgets/match_progression_builder.dart';
+import '../../widgets/tournament_player_profile_sheet.dart';
 import '../scorer/scorer_screen.dart';
 import '../scorer/fill_team_squad_dialog.dart';
 import '../scorer/tournament_playing_xi_sheet.dart';
 import '../matches/match_detail_screen.dart';
 import 'create_tournament_dialog.dart';
+import 'create_tournament_match_sheet.dart';
 
 class TournamentHubScreen extends StatefulWidget {
   final String? initialTournamentId;
@@ -366,8 +368,8 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                 foregroundColor: Colors.white,
                 elevation: 4,
                 icon: const Icon(Icons.add_rounded, size: 19),
-                label: const Text('Schedule Match', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
-                onPressed: () => _showScheduleMatchDialog(context, db, activeTourn),
+                label: const Text('Create Match', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                onPressed: () => CreateTournamentMatchSheet.show(context, db, activeTourn),
               ),
             )
           : null,
@@ -792,6 +794,88 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
   // =========================================================================
   // TAB 1: MATCHES (Live, Upcoming, Past)
   // =========================================================================
+  Widget _buildMatchesSummaryStrip(
+    BuildContext context,
+    MockDatabase db,
+    Tournament tourn,
+    List<MatchModel> allTournMatches,
+    bool canScore,
+  ) {
+    final total = allTournMatches.length;
+    final liveCount = allTournMatches.where((m) => m.status == MatchStatus.live).length;
+    final upcomingCount = allTournMatches
+        .where((m) => m.status == MatchStatus.scheduled || m.status == MatchStatus.toss)
+        .length;
+    final completedCount = allTournMatches.where((m) => m.status == MatchStatus.completed).length;
+    final tournTeamIds = db.teams.where((t) => t.tournamentId == tourn.id).map((t) => t.id).toSet();
+    final playerCount = db.players.where((p) => tournTeamIds.contains(p.teamId)).length;
+
+    Widget statChip(String label, String val, Color color) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: color.withValues(alpha: 0.22)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(val, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: color)),
+              const SizedBox(width: 4),
+              Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF475569))),
+            ],
+          ),
+        );
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    statChip('Matches', '$total', const Color(0xFF0F172A)),
+                    statChip('Live', '$liveCount', const Color(0xFFEF4444)),
+                    statChip('Upcoming', '$upcomingCount', const Color(0xFF2563EB)),
+                    statChip('Completed', '$completedCount', const Color(0xFF16A34A)),
+                    statChip('Teams', '${tournTeamIds.length}', const Color(0xFF7C3AED)),
+                    statChip('Players', '$playerCount', const Color(0xFFD97706)),
+                  ],
+                ),
+              ),
+              if (canScore) ...[
+                const SizedBox(width: 8),
+                ElevatedButton.icon(
+                  onPressed: () => CreateTournamentMatchSheet.show(context, db, tourn),
+                  icon: const Icon(Icons.add_rounded, size: 16),
+                  label: const Text('+ Create Match', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF12B98A),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildMatchesTab(BuildContext context, MockDatabase db, Tournament tourn, bool canScore) {
     final cfg = tourn.structureConfig;
     final allTournMatches = db.matches.where((m) {
@@ -923,6 +1007,8 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
               ],
             ),
           ),
+        // Tournament Matches Overview Summary Strip + "+ Create Match"
+        _buildMatchesSummaryStrip(context, db, tourn, allTournMatches, canScore),
         // Unified Segmented Control for Match Status
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -1073,9 +1159,9 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                                   ),
                                 ),
                                 ElevatedButton.icon(
-                                  onPressed: () => _showScheduleMatchDialog(context, db, tourn),
+                                  onPressed: () => CreateTournamentMatchSheet.show(context, db, tourn),
                                   icon: const Icon(Icons.add_rounded, size: 17),
-                                  label: const Text('Schedule Match', style: TextStyle(fontWeight: FontWeight.w800)),
+                                  label: const Text('+ Create Match', style: TextStyle(fontWeight: FontWeight.w800)),
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: const Color(0xFF12B98A),
                                     foregroundColor: Colors.white,
@@ -1480,7 +1566,38 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                       padding: const EdgeInsets.all(4),
                     ),
                     const SizedBox(width: 4),
-                    Material(
+                      IconButton(
+                        onPressed: () async {
+                          final ok = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: const Text('Cancel / Abandon Match?'),
+                              content: const Text(
+                                'This match will be marked as Abandoned and excluded from tournament player statistics.',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: const Text('Keep'),
+                                ),
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  child: const Text('Abandon', style: TextStyle(color: Color(0xFFDC2626))),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (ok == true) {
+                            await db.abandonTournamentMatch(m.id);
+                          }
+                        },
+                        icon: const Icon(Icons.block_rounded, size: 16, color: Color(0xFFDC2626)),
+                        tooltip: 'Cancel / Abandon Match',
+                        constraints: const BoxConstraints(),
+                        padding: const EdgeInsets.all(4),
+                      ),
+                      const SizedBox(width: 4),
+                      Material(
                       color: const Color(0xFFFEF2F2),
                       borderRadius: BorderRadius.circular(6),
                       child: InkWell(
@@ -1810,13 +1927,25 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                _buildLeaderboardChip('🏏 Most Runs (Orange Cap)', 'runs'),
+                _buildLeaderboardChip('🏏 Orange Cap (Runs)', 'runs'),
                 const SizedBox(width: 6),
-                _buildLeaderboardChip('🎯 Most Wickets (Purple Cap)', 'wickets'),
+                _buildLeaderboardChip('🎯 Purple Cap (Wickets)', 'wickets'),
+                const SizedBox(width: 6),
+                _buildLeaderboardChip('💥 Most Sixes', 'sixes'),
+                const SizedBox(width: 6),
+                _buildLeaderboardChip('⚡ Most Fours', 'fours'),
+                const SizedBox(width: 6),
+                _buildLeaderboardChip('🚀 Best Strike Rate', 'sr'),
+                const SizedBox(width: 6),
+                _buildLeaderboardChip('🛡️ Best Economy', 'economy'),
                 const SizedBox(width: 6),
                 _buildLeaderboardChip('🧤 Most Catches', 'catches'),
                 const SizedBox(width: 6),
-                _buildLeaderboardChip('💥 4s & 6s Tracker', 'boundaries'),
+                _buildLeaderboardChip('🏃 Most Run Outs', 'runouts'),
+                const SizedBox(width: 6),
+                _buildLeaderboardChip('🔥 Best Batting', 'best_bat'),
+                const SizedBox(width: 6),
+                _buildLeaderboardChip('🎳 Best Bowling', 'best_bowl'),
                 const SizedBox(width: 6),
                 _buildLeaderboardChip('⭐ Tournament MVP', 'mvp'),
               ],
@@ -1833,10 +1962,22 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                   return _buildBattersLeaderboard(db, tourn);
                 case 'wickets':
                   return _buildBowlersLeaderboard(db, tourn);
+                case 'sixes':
+                  return _buildBoundariesFilteredLeaderboard(db, tourn, sixesOnly: true);
+                case 'fours':
+                  return _buildBoundariesFilteredLeaderboard(db, tourn, sixesOnly: false);
+                case 'sr':
+                  return _buildBestStrikeRateLeaderboard(db, tourn);
+                case 'economy':
+                  return _buildBestEconomyLeaderboard(db, tourn);
                 case 'catches':
                   return _buildFieldersLeaderboard(db, tourn);
-                case 'boundaries':
-                  return _buildBoundariesLeaderboard(db, tourn);
+                case 'runouts':
+                  return _buildRunOutsLeaderboard(db, tourn);
+                case 'best_bat':
+                  return _buildBestPerformanceLeaderboard(db, tourn, isBatting: true);
+                case 'best_bowl':
+                  return _buildBestPerformanceLeaderboard(db, tourn, isBatting: false);
                 case 'mvp':
                   return _buildMVPLeaderboard(db, tourn);
                 default:
@@ -2158,62 +2299,138 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     );
   }
 
-  // --- BOUNDARY TRACKER (4s & 6s) ---
-  Widget _buildBoundariesLeaderboard(MockDatabase db, Tournament tourn) {
-    final list = db.getTournamentBoundaryLeaders(tourn.id);
+  // --- TOURNAMENT MVP ---
+  Widget _buildMVPLeaderboard(MockDatabase db, Tournament tourn) {
+    final list = db.getTournamentMVPList(tourn.id, limit: 25);
     if (list.isEmpty) {
-      return _buildEmptyLeaderboardState('No boundaries hit yet. Boundaries hit during live scoring are tracked here automatically!');
+      return _buildEmptyLeaderboardState('No player statistics available to compute MVP points.');
     }
 
-    final totalFours = list.fold<int>(0, (sum, b) => sum + b.fours);
-    final totalSixes = list.fold<int>(0, (sum, b) => sum + b.sixes);
+    final isCreator = db.isTournamentCreator(tourn.id);
 
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        // Summary Card
         Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(12),
+          margin: const EdgeInsets.only(bottom: 10),
           decoration: BoxDecoration(
-            color: GlassTokens.bgLightBlue,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Color(0xFFCBD5E1)),
+            color: const Color(0xFFFFFBEB),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFFDE68A)),
           ),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildStatCounter('TOTAL FOURS', '$totalFours', const Color(0xFF38BDF8)),
-              Container(width: 1, height: 35, color: GlassTokens.glassHairline),
-              _buildStatCounter('TOTAL SIXES', '$totalSixes', const Color(0xFFF59E0B)),
-              Container(width: 1, height: 35, color: GlassTokens.glassHairline),
-              _buildStatCounter('BOUNDARY RUNS', '${(totalFours * 4) + (totalSixes * 6)}', const Color(0xFF34D399)),
+              const Icon(Icons.auto_awesome, color: Color(0xFFD97706), size: 18),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'MVP Formula: Runs + 4s + 6s(x2) + Wickets(x20) + Maidens(x10) + Catches(x10) + Run-outs/Stumpings(x12) + SR/Econ Bonus + POTM(x25) + Win(x5)',
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF92400E)),
+                ),
+              ),
+              if (isCreator && tourn.manualMvpPlayerId != null)
+                TextButton(
+                  onPressed: () => db.setTournamentManualMvp(tourn.id, null),
+                  child: const Text('Reset Auto', style: TextStyle(fontSize: 11)),
+                ),
             ],
           ),
         ),
-        const SizedBox(height: 14),
-
-        _buildTableHeader(['Rank & Batter', 'Team', 'Fours (4s)', 'Sixes (6s)', 'Total']),
+        _buildTableHeader(['Rank & Player', 'Bat/Bowl', 'Field/POTM', 'Pts', isCreator ? 'Pick' : 'Rank']),
         ...list.asMap().entries.map((entry) {
           final rank = entry.key + 1;
-          final b = entry.value;
-          return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: rank % 2 == 0 ? GlassTokens.bgLightBlue : Colors.white,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            margin: const EdgeInsets.only(bottom: 4),
-            child: Row(
-              children: [
-                SizedBox(width: 22, child: Text('$rank', style: const TextStyle(color: GlassTokens.inkMuted, fontSize: 11, fontWeight: FontWeight.bold))),
-                CircleAvatar(radius: 12, backgroundImage: safeImageProvider(b.photoUrl)),
-                const SizedBox(width: 8),
-                Expanded(flex: 4, child: Text(b.playerName, style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis)),
-                Expanded(flex: 2, child: Text(b.teamShortName, textAlign: TextAlign.center, style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 11))),
-                Expanded(flex: 2, child: Text('${b.fours}', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 11, fontWeight: FontWeight.bold))),
-                Expanded(flex: 2, child: Text('${b.sixes}', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFF59E0B), fontSize: 11, fontWeight: FontWeight.bold))),
-                Expanded(flex: 2, child: Text('${b.totalBoundaries}', textAlign: TextAlign.right, style: const TextStyle(color: Color(0xFF34D399), fontSize: 12, fontWeight: FontWeight.bold))),
-              ],
+          final m = entry.value;
+          return InkWell(
+            onTap: () => TournamentPlayerProfileSheet.show(context, db, tourn.id, m.playerId),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: m.isManualOverride
+                    ? const Color(0xFFFEF3C7)
+                    : (rank % 2 == 0 ? GlassTokens.bgLightBlue : Colors.white),
+                borderRadius: BorderRadius.circular(8),
+                border: m.isManualOverride ? Border.all(color: const Color(0xFFF59E0B)) : null,
+              ),
+              margin: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                children: [
+                  SizedBox(width: 22, child: Text('$rank', style: const TextStyle(color: GlassTokens.inkMuted, fontSize: 11, fontWeight: FontWeight.bold))),
+                  CircleAvatar(radius: 12, backgroundImage: safeImageProvider(m.photoUrl)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 4,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(m.playerName, style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
+                            ),
+                            if (m.isManualOverride) ...[
+                              const SizedBox(width: 4),
+                              const Icon(Icons.verified, size: 13, color: Color(0xFFD97706)),
+                            ],
+                          ],
+                        ),
+                        Text('${m.teamShortName} • ${m.runs}r ${m.wickets}w ${m.catches}c', style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 10)),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: Text(
+                      '${m.battingPoints.toStringAsFixed(0)}/${m.bowlingPoints.toStringAsFixed(0)}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 10.5),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: Text(
+                      '${m.fieldingPoints.toStringAsFixed(0)}/${m.potmCount}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 10.5),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: Text(
+                      m.points.toStringAsFixed(1),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Color(0xFFD97706), fontSize: 12, fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                  if (isCreator)
+                    Expanded(
+                      flex: 2,
+                      child: IconButton(
+                        icon: Icon(
+                          m.isManualOverride ? Icons.star_rounded : Icons.star_border_rounded,
+                          color: m.isManualOverride ? const Color(0xFFD97706) : GlassTokens.inkMuted,
+                          size: 18,
+                        ),
+                        tooltip: 'Set as Official Tournament MVP',
+                        onPressed: () => db.setTournamentManualMvp(
+                          tourn.id,
+                          m.isManualOverride ? null : m.playerId,
+                        ),
+                        constraints: const BoxConstraints(),
+                        padding: EdgeInsets.zero,
+                      ),
+                    )
+                  else
+                    Expanded(
+                      flex: 2,
+                      child: Text(
+                        rank == 1 ? 'MVP' : '#$rank',
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                ],
+              ),
             ),
           );
         }),
@@ -2221,51 +2438,252 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     );
   }
 
-  // --- TOURNAMENT MVP ---
-  Widget _buildMVPLeaderboard(MockDatabase db, Tournament tourn) {
-    final list = db.getTournamentMVPList(tourn.id);
-    if (list.isEmpty) {
-      return _buildEmptyLeaderboardState('No player statistics available to compute MVP points.');
+  Widget _buildBoundariesFilteredLeaderboard(
+    MockDatabase db,
+    Tournament tourn, {
+    required bool sixesOnly,
+  }) {
+    final list = db.getTournamentBoundaryLeaders(tourn.id, limit: 25)
+      ..sort((a, b) => sixesOnly ? b.sixes.compareTo(a.sixes) : b.fours.compareTo(a.fours));
+    final filtered = list.where((b) => sixesOnly ? b.sixes > 0 : b.fours > 0).toList();
+    if (filtered.isEmpty) {
+      return _buildEmptyLeaderboardState(
+        sixesOnly ? 'No sixes recorded yet.' : 'No fours recorded yet.',
+      );
     }
-
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        _buildTableHeader(['Rank & Player', 'Role', 'Runs', 'Wkts', 'Pts']),
-        ...list.asMap().entries.map((entry) {
+        _buildTableHeader(['Rank & Batter', 'Team', '4s', '6s', sixesOnly ? 'Sixes' : 'Fours']),
+        ...filtered.asMap().entries.map((entry) {
           final rank = entry.key + 1;
-          final m = entry.value;
-          return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: rank % 2 == 0 ? GlassTokens.bgLightBlue : Colors.white,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            margin: const EdgeInsets.only(bottom: 4),
-            child: Row(
-              children: [
-                SizedBox(width: 22, child: Text('$rank', style: const TextStyle(color: GlassTokens.inkMuted, fontSize: 11, fontWeight: FontWeight.bold))),
-                CircleAvatar(radius: 12, backgroundImage: safeImageProvider(m.photoUrl)),
-                const SizedBox(width: 8),
-                Expanded(
-                  flex: 4,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(m.playerName, style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 12, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
-                      Text(m.teamShortName, style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 10)),
-                    ],
-                  ),
-                ),
-                Expanded(flex: 2, child: Text(m.roleString, textAlign: TextAlign.center, style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 10))),
-                Expanded(flex: 2, child: Text('${m.runs}', textAlign: TextAlign.center, style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 11))),
-                Expanded(flex: 2, child: Text('${m.wickets}', textAlign: TextAlign.center, style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 11))),
-                Expanded(flex: 2, child: Text(m.points.toStringAsFixed(1), textAlign: TextAlign.right, style: const TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.w900))),
-              ],
+          final b = entry.value;
+          return InkWell(
+            onTap: () => TournamentPlayerProfileSheet.show(context, db, tourn.id, b.playerId),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              margin: const EdgeInsets.only(bottom: 4),
+              decoration: BoxDecoration(
+                color: rank % 2 == 0 ? GlassTokens.bgLightBlue : Colors.white,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  SizedBox(width: 22, child: Text('$rank', style: const TextStyle(color: GlassTokens.inkMuted, fontSize: 11, fontWeight: FontWeight.bold))),
+                  CircleAvatar(radius: 12, backgroundImage: safeImageProvider(b.photoUrl)),
+                  const SizedBox(width: 8),
+                  Expanded(flex: 4, child: Text(b.playerName, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis)),
+                  Expanded(flex: 2, child: Text(b.teamShortName, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11))),
+                  Expanded(flex: 2, child: Text('${b.fours}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 11))),
+                  Expanded(flex: 2, child: Text('${b.sixes}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 11))),
+                  Expanded(flex: 2, child: Text('${sixesOnly ? b.sixes : b.fours}', textAlign: TextAlign.right, style: const TextStyle(color: Color(0xFFF59E0B), fontSize: 12.5, fontWeight: FontWeight.w900))),
+                ],
+              ),
             ),
           );
         }),
       ],
+    );
+  }
+
+  Widget _buildBestStrikeRateLeaderboard(MockDatabase db, Tournament tourn) {
+    final list = db
+        .getTournamentTopBatters(tourn.id, limit: 50)
+        .where((b) => b.balls >= 10)
+        .toList()
+      ..sort((a, b) => b.strikeRate.compareTo(a.strikeRate));
+    if (list.isEmpty) {
+      return _buildEmptyLeaderboardState('Minimum 10 balls faced required for Best Strike Rate leaderboard.');
+    }
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        _buildTableHeader(['Rank & Batter', 'Team', 'Runs', 'Balls', 'SR']),
+        ...list.asMap().entries.map((entry) {
+          final rank = entry.key + 1;
+          final b = entry.value;
+          return InkWell(
+            onTap: () => TournamentPlayerProfileSheet.show(context, db, tourn.id, b.playerId),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              margin: const EdgeInsets.only(bottom: 4),
+              decoration: BoxDecoration(
+                color: rank % 2 == 0 ? GlassTokens.bgLightBlue : Colors.white,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  SizedBox(width: 22, child: Text('$rank', style: const TextStyle(color: GlassTokens.inkMuted, fontSize: 11, fontWeight: FontWeight.bold))),
+                  CircleAvatar(radius: 12, backgroundImage: safeImageProvider(b.photoUrl)),
+                  const SizedBox(width: 8),
+                  Expanded(flex: 4, child: Text(b.playerName, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis)),
+                  Expanded(flex: 2, child: Text(b.teamShortName, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11))),
+                  Expanded(flex: 2, child: Text('${b.runs}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 11))),
+                  Expanded(flex: 2, child: Text('${b.balls}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 11))),
+                  Expanded(flex: 2, child: Text(b.strikeRate.toStringAsFixed(1), textAlign: TextAlign.right, style: const TextStyle(color: Color(0xFF10B981), fontSize: 12, fontWeight: FontWeight.w900))),
+                ],
+              ),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildBestEconomyLeaderboard(MockDatabase db, Tournament tourn) {
+    final list = db
+        .getTournamentTopBowlers(tourn.id, limit: 50, includeZeroWickets: true)
+        .where((bw) => bw.legalBalls >= 12)
+        .toList()
+      ..sort((a, b) => a.economy.compareTo(b.economy));
+    if (list.isEmpty) {
+      return _buildEmptyLeaderboardState('Minimum 2 overs bowled required for Best Economy leaderboard.');
+    }
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        _buildTableHeader(['Rank & Bowler', 'Team', 'Overs', 'Wkts', 'Econ']),
+        ...list.asMap().entries.map((entry) {
+          final rank = entry.key + 1;
+          final bw = entry.value;
+          return InkWell(
+            onTap: () => TournamentPlayerProfileSheet.show(context, db, tourn.id, bw.playerId),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              margin: const EdgeInsets.only(bottom: 4),
+              decoration: BoxDecoration(
+                color: rank % 2 == 0 ? GlassTokens.bgLightBlue : Colors.white,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  SizedBox(width: 22, child: Text('$rank', style: const TextStyle(color: GlassTokens.inkMuted, fontSize: 11, fontWeight: FontWeight.bold))),
+                  CircleAvatar(radius: 12, backgroundImage: safeImageProvider(bw.photoUrl)),
+                  const SizedBox(width: 8),
+                  Expanded(flex: 4, child: Text(bw.playerName, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis)),
+                  Expanded(flex: 2, child: Text(bw.teamShortName, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11))),
+                  Expanded(flex: 2, child: Text(bw.oversStr, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11))),
+                  Expanded(flex: 2, child: Text('${bw.wickets}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 11))),
+                  Expanded(flex: 2, child: Text(bw.economy.toStringAsFixed(2), textAlign: TextAlign.right, style: const TextStyle(color: Color(0xFF2563EB), fontSize: 12, fontWeight: FontWeight.w900))),
+                ],
+              ),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildRunOutsLeaderboard(MockDatabase db, Tournament tourn) {
+    final list = db
+        .getTournamentTopFielders(tourn.id, limit: 50)
+        .where((f) => f.runOuts > 0)
+        .toList()
+      ..sort((a, b) => b.runOuts.compareTo(a.runOuts));
+    if (list.isEmpty) {
+      return _buildEmptyLeaderboardState('No run-outs recorded yet.');
+    }
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        _buildTableHeader(['Rank & Fielder', 'Team', 'Catches', 'Stump', 'Run Outs']),
+        ...list.asMap().entries.map((entry) {
+          final rank = entry.key + 1;
+          final f = entry.value;
+          return InkWell(
+            onTap: () => TournamentPlayerProfileSheet.show(context, db, tourn.id, f.playerId),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              margin: const EdgeInsets.only(bottom: 4),
+              decoration: BoxDecoration(
+                color: rank % 2 == 0 ? GlassTokens.bgLightBlue : Colors.white,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  SizedBox(width: 22, child: Text('$rank', style: const TextStyle(color: GlassTokens.inkMuted, fontSize: 11, fontWeight: FontWeight.bold))),
+                  CircleAvatar(radius: 12, backgroundImage: safeImageProvider(f.photoUrl)),
+                  const SizedBox(width: 8),
+                  Expanded(flex: 4, child: Text(f.playerName, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis)),
+                  Expanded(flex: 2, child: Text(f.teamShortName, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11))),
+                  Expanded(flex: 2, child: Text('${f.catches}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 11))),
+                  Expanded(flex: 2, child: Text('${f.stumpings}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 11))),
+                  Expanded(flex: 2, child: Text('${f.runOuts}', textAlign: TextAlign.right, style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12, fontWeight: FontWeight.w900))),
+                ],
+              ),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildBestPerformanceLeaderboard(
+    MockDatabase db,
+    Tournament tourn, {
+    required bool isBatting,
+  }) {
+    final list = isBatting
+        ? db.getTournamentBestBattingPerformances(tourn.id, limit: 20)
+        : db.getTournamentBestBowlingPerformances(tourn.id, limit: 20);
+    if (list.isEmpty) {
+      return _buildEmptyLeaderboardState(
+        isBatting
+            ? 'No batting innings recorded yet.'
+            : 'No bowling spells recorded yet.',
+      );
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.all(12),
+      itemCount: list.length,
+      itemBuilder: (ctx, idx) {
+        final item = list[idx];
+        return InkWell(
+          onTap: () => TournamentPlayerProfileSheet.show(context, db, tourn.id, item.playerId),
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 24,
+                  child: Text('#${idx + 1}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                ),
+                CircleAvatar(radius: 16, backgroundImage: safeImageProvider(item.photoUrl)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.playerName, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                      Text('${item.teamShortName} • ${item.matchLabel}', style: const TextStyle(fontSize: 10.5, color: GlassTokens.inkSecondary)),
+                    ],
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      item.headline,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w900,
+                        color: isBatting ? const Color(0xFFF59E0B) : const Color(0xFF7C3AED),
+                      ),
+                    ),
+                    Text(item.subline, style: const TextStyle(fontSize: 10, color: GlassTokens.inkSecondary)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -2287,16 +2705,6 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
           Expanded(flex: 2, child: Text(titles[4], textAlign: TextAlign.right, style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 10, fontWeight: FontWeight.bold))),
         ],
       ),
-    );
-  }
-
-  Widget _buildStatCounter(String label, String value, Color color) {
-    return Column(
-      children: [
-        Text(value, style: TextStyle(color: color, fontSize: 18, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 2),
-        Text(label, style: const TextStyle(color: GlassTokens.inkSecondary, fontSize: 9, fontWeight: FontWeight.bold)),
-      ],
     );
   }
 

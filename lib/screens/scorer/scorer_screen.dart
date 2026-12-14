@@ -3633,7 +3633,11 @@ class _ScorerScreenState extends State<ScorerScreen> {
         deliveries: db.deliveries,
         inningsId: inn.id,
         previousOverBowlerId: prevBowlerId,
-        maxOversPerBowler: 4,
+        maxOversPerBowler: (() {
+          final m = db.getMatch(inn.matchId);
+          if (m == null) return 4;
+          return m.maxOversPerBowler ?? (m.overs / 5).ceil().clamp(1, m.overs);
+        })(),
         onSelectBowler: (bowlerId) {
           _isAwaitingBowlerSelection = false;
           db.setBowler(inn.id, bowlerId);

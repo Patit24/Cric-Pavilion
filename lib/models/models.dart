@@ -766,6 +766,7 @@ class Tournament {
   final String createdByUserId;
   final String createdByEmail;
   TournamentStructureConfig? structureConfig;
+  String? manualMvpPlayerId;
 
   Tournament({
     required this.id,
@@ -786,6 +787,7 @@ class Tournament {
     this.createdByUserId = '',
     this.createdByEmail = '',
     this.structureConfig,
+    this.manualMvpPlayerId,
   });
 }
 
@@ -1116,6 +1118,9 @@ class MatchModel {
   String sourceA;
   String sourceB;
   int viewCount;
+  int? maxOversPerBowler;
+  int? playersPerTeam;
+  String? matchFormat;
 
   bool get isStandalone =>
       tournamentId.isEmpty || tournamentId == 'standalone' || tournamentId == 'direct';
@@ -1157,6 +1162,9 @@ class MatchModel {
     this.sourceA = '',
     this.sourceB = '',
     this.viewCount = 0,
+    this.maxOversPerBowler,
+    this.playersPerTeam,
+    this.matchFormat,
   })  : playingXIA = playingXIA ?? [],
         playingXIB = playingXIB ?? [];
 }
@@ -1853,6 +1861,7 @@ class TournamentLeaderboardBatter {
   final int highScore;
   final int fifties;
   final int hundreds;
+  final int notOuts;
 
   TournamentLeaderboardBatter({
     required this.playerId,
@@ -1872,6 +1881,7 @@ class TournamentLeaderboardBatter {
     required this.highScore,
     required this.fifties,
     required this.hundreds,
+    this.notOuts = 0,
   });
 }
 
@@ -1890,6 +1900,7 @@ class TournamentLeaderboardBowler {
   final int wickets;
   final double economy;
   final double average;
+  final double strikeRate;
   final String bestBowling;
 
   TournamentLeaderboardBowler({
@@ -1907,6 +1918,7 @@ class TournamentLeaderboardBowler {
     required this.wickets,
     required this.economy,
     required this.average,
+    this.strikeRate = 0.0,
     required this.bestBowling,
   });
 }
@@ -1972,6 +1984,17 @@ class TournamentMVP {
   final int runs;
   final int wickets;
   final int catches;
+  final int runOuts;
+  final int stumpings;
+  final int potmCount;
+  final int matchWins;
+  final double strikeRate;
+  final double economy;
+  final double battingPoints;
+  final double bowlingPoints;
+  final double fieldingPoints;
+  final double bonusPoints;
+  final bool isManualOverride;
 
   TournamentMVP({
     required this.playerId,
@@ -1984,6 +2007,115 @@ class TournamentMVP {
     required this.runs,
     required this.wickets,
     required this.catches,
+    this.runOuts = 0,
+    this.stumpings = 0,
+    this.potmCount = 0,
+    this.matchWins = 0,
+    this.strikeRate = 0.0,
+    this.economy = 0.0,
+    this.battingPoints = 0.0,
+    this.bowlingPoints = 0.0,
+    this.fieldingPoints = 0.0,
+    this.bonusPoints = 0.0,
+    this.isManualOverride = false,
+  });
+}
+
+class TournamentBestPerformance {
+  final String playerId;
+  final String playerName;
+  final String teamName;
+  final String teamShortName;
+  final Color teamColor;
+  final String photoUrl;
+  final String matchId;
+  final String matchLabel;
+  final String headline;
+  final String subline;
+  final int primaryStat;
+  final int secondaryStat;
+
+  TournamentBestPerformance({
+    required this.playerId,
+    required this.playerName,
+    required this.teamName,
+    required this.teamShortName,
+    required this.teamColor,
+    required this.photoUrl,
+    required this.matchId,
+    required this.matchLabel,
+    required this.headline,
+    required this.subline,
+    required this.primaryStat,
+    required this.secondaryStat,
+  });
+}
+
+class TournamentPlayerProfile {
+  final String tournamentId;
+  final String playerId;
+  final String playerName;
+  final String teamName;
+  final String teamShortName;
+  final Color teamColor;
+  final String photoUrl;
+  final String roleLabel;
+  final int matches;
+  final int innings;
+  final int runs;
+  final int balls;
+  final int fours;
+  final int sixes;
+  final int notOuts;
+  final int fifties;
+  final int hundreds;
+  final int highestScore;
+  final double strikeRate;
+  final double battingAverage;
+  final int wickets;
+  final String oversBowled;
+  final int runsConceded;
+  final int maidens;
+  final double economy;
+  final String bestBowling;
+  final int catches;
+  final int runOuts;
+  final int stumpings;
+  final int potmAwards;
+  final double mvpPoints;
+
+  TournamentPlayerProfile({
+    required this.tournamentId,
+    required this.playerId,
+    required this.playerName,
+    required this.teamName,
+    required this.teamShortName,
+    required this.teamColor,
+    required this.photoUrl,
+    required this.roleLabel,
+    required this.matches,
+    required this.innings,
+    required this.runs,
+    required this.balls,
+    required this.fours,
+    required this.sixes,
+    required this.notOuts,
+    required this.fifties,
+    required this.hundreds,
+    required this.highestScore,
+    required this.strikeRate,
+    required this.battingAverage,
+    required this.wickets,
+    required this.oversBowled,
+    required this.runsConceded,
+    required this.maidens,
+    required this.economy,
+    required this.bestBowling,
+    required this.catches,
+    required this.runOuts,
+    required this.stumpings,
+    required this.potmAwards,
+    required this.mvpPoints,
   });
 }
 

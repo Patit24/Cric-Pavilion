@@ -7188,8 +7188,50 @@ class MockDatabase extends ChangeNotifier {
   // TOURNAMENT LEADERBOARDS & STATS ENGINE
   // ==========================================
 
+  Set<String> _validStatMatchIdsForTournament(String tournamentId) {
+    return matches
+        .where((m) =>
+            m.tournamentId == tournamentId &&
+            m.status != MatchStatus.abandoned)
+        .map((m) => m.id)
+        .toSet();
+  }
+
+  int _countPlayerMatchesInTournament(
+    String playerId,
+    Set<String> tournMatchIds,
+  ) {
+    final Set<String> played = {};
+    for (final m in matches) {
+      if (!tournMatchIds.contains(m.id)) continue;
+      if (m.playingXIA.contains(playerId) || m.playingXIB.contains(playerId)) {
+        played.add(m.id);
+      }
+    }
+    for (final c in battingScorecards) {
+      if (c.playerId == playerId && tournMatchIds.contains(c.matchId)) {
+        played.add(c.matchId);
+      }
+    }
+    for (final c in bowlingScorecards) {
+      if (c.playerId == playerId && tournMatchIds.contains(c.matchId)) {
+        played.add(c.matchId);
+      }
+    }
+    for (final d in deliveries) {
+      if (tournMatchIds.contains(d.matchId) &&
+          (d.strikerId == playerId ||
+              d.nonStrikerId == playerId ||
+              d.bowlerId == playerId ||
+              d.fielderId == playerId)) {
+        played.add(d.matchId);
+      }
+    }
+    return played.length;
+  }
+
   List<TournamentLeaderboardBatter> getTournamentTopBatters(String tournamentId, {int limit = 10}) {
-    final tournMatchIds = matches.where((m) => m.tournamentId == tournamentId).map((m) => m.id).toSet();
+    final tournMatchIds = _validStatMatchIdsForTournament(tournamentId);
     final cards = battingScorecards.where((b) => tournMatchIds.contains(b.matchId)).toList();
 
     if (cards.isEmpty) return [];
@@ -7214,6 +7256,7 @@ class MockDatabase extends ChangeNotifier {
       final totalSixes = pCards.fold<int>(0, (sum, c) => sum + c.sixes);
       final inningsCount = pCards.length;
       final outsCount = pCards.where((c) => c.isOut).length;
+      final notOutsCount = inningsCount - outsCount;
 
       int highScore = 0;
       int fifties = 0;
@@ -7229,6 +7272,7 @@ class MockDatabase extends ChangeNotifier {
 
       final strikeRate = totalBalls > 0 ? (totalRuns / totalBalls * 100.0) : 0.0;
       final average = outsCount > 0 ? (totalRuns / outsCount) : totalRuns.toDouble();
+      final playerMatches = _countPlayerMatchesInTournament(pId, tournMatchIds);
 
       result.add(
         TournamentLeaderboardBatter(
@@ -7238,7 +7282,7 @@ class MockDatabase extends ChangeNotifier {
           teamShortName: t?.shortName ?? 'TM',
           teamColor: t?.primaryColor ?? const Color(0xFF009270),
           photoUrl: p?.photoUrl ?? 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=256',
-          matches: tournMatchIds.length,
+          matches: playerMatches > 0 ? playerMatches : inningsCount,
           innings: inningsCount,
           runs: totalRuns,
           balls: totalBalls,
@@ -7249,6 +7293,7 @@ class MockDatabase extends ChangeNotifier {
           highScore: highScore,
           fifties: fifties,
           hundreds: hundreds,
+          notOuts: notOutsCount,
         ),
       );
     }
@@ -7262,8 +7307,12 @@ class MockDatabase extends ChangeNotifier {
     return result.take(limit).toList();
   }
 
-  List<TournamentLeaderboardBowler> getTournamentTopBowlers(String tournamentId, {int limit = 10}) {
-    final tournMatchIds = matches.where((m) => m.tournamentId == tournamentId).map((m) => m.id).toSet();
+  List<TournamentLeaderboardBowler> getTournamentTopBowlers(
+    String tournamentId, {
+    int limit = 10,
+    bool includeZeroWickets = false,
+  }) {
+    final tournMatchIds = _validStatMatchIdsForTournament(tournamentId);
     final cards = bowlingScorecards.where((b) => tournMatchIds.contains(b.matchId)).toList();
 
     if (cards.isEmpty) return [];
@@ -7283,7 +7332,7 @@ class MockDatabase extends ChangeNotifier {
       final t = p != null ? teams.where((tm) => tm.id == p.teamId).firstOrNull : null;
 
       final totalWickets = pCards.fold<int>(0, (sum, c) => sum + c.wickets);
-      if (totalWickets <= 0) continue;
+      if (!includeZeroWickets && totalWickets <= 0) continue;
       final totalRunsConceded = pCards.fold<int>(0, (sum, c) => sum + c.runsConceded);
       final totalLegalBalls = pCards.fold<int>(0, (sum, c) => sum + c.legalBalls);
       final totalMaidens = pCards.fold<int>(0, (sum, c) => sum + c.maidens);
@@ -7292,6 +7341,7 @@ class MockDatabase extends ChangeNotifier {
       final totalOversDecimal = totalLegalBalls / 6.0;
       final economy = totalOversDecimal > 0 ? (totalRunsConceded / totalOversDecimal) : 0.0;
       final average = totalWickets > 0 ? (totalRunsConceded / totalWickets) : totalRunsConceded.toDouble();
+      final bowlingSr = totalWickets > 0 ? (totalLegalBalls / totalWickets) : 0.0;
 
       String bestBowling = '0/0';
       int maxW = -1;
@@ -7304,6 +7354,8 @@ class MockDatabase extends ChangeNotifier {
         }
       }
 
+      final playerMatches = _countPlayerMatchesInTournament(pId, tournMatchIds);
+
       result.add(
         TournamentLeaderboardBowler(
           playerId: pId,
@@ -7312,7 +7364,7 @@ class MockDatabase extends ChangeNotifier {
           teamShortName: t?.shortName ?? 'TM',
           teamColor: t?.primaryColor ?? const Color(0xFF009270),
           photoUrl: p?.photoUrl ?? 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=256',
-          matches: tournMatchIds.length,
+          matches: playerMatches > 0 ? playerMatches : pCards.map((c) => c.matchId).toSet().length,
           oversStr: oversStr,
           legalBalls: totalLegalBalls,
           maidens: totalMaidens,
@@ -7320,6 +7372,7 @@ class MockDatabase extends ChangeNotifier {
           wickets: totalWickets,
           economy: double.parse(economy.toStringAsFixed(2)),
           average: double.parse(average.toStringAsFixed(1)),
+          strikeRate: double.parse(bowlingSr.toStringAsFixed(1)),
           bestBowling: bestBowling,
         ),
       );
@@ -7335,7 +7388,7 @@ class MockDatabase extends ChangeNotifier {
   }
 
   List<TournamentLeaderboardFielder> getTournamentTopFielders(String tournamentId, {int limit = 10}) {
-    final tournMatchIds = matches.where((m) => m.tournamentId == tournamentId).map((m) => m.id).toSet();
+    final tournMatchIds = _validStatMatchIdsForTournament(tournamentId);
     final tournDeliveries = deliveries.where((d) => tournMatchIds.contains(d.matchId)).toList();
     final tournCards = battingScorecards.where((b) => tournMatchIds.contains(b.matchId)).toList();
 
@@ -7357,20 +7410,22 @@ class MockDatabase extends ChangeNotifier {
       }
     }
 
-    // 2. Also check batting scorecards for dismissalText (e.g. "c Wriddhiman Saha b Akash Deep")
-    for (final b in tournCards) {
-      final text = b.dismissalText.trim();
-      if (text.startsWith('c ') && text.contains(' b ')) {
-        final fielderName = text.substring(2, text.indexOf(' b ')).trim();
-        final matchedP = players.where((p) => p.fullName.toLowerCase().contains(fielderName.toLowerCase())).firstOrNull;
-        if (matchedP != null) {
-          catchesMap[matchedP.id] = (catchesMap[matchedP.id] ?? 0) + 1;
-        }
-      } else if (text.startsWith('st ')) {
-        final keeperName = text.substring(3).trim();
-        final matchedP = players.where((p) => p.fullName.toLowerCase().contains(keeperName.toLowerCase())).firstOrNull;
-        if (matchedP != null) {
-          stumpingsMap[matchedP.id] = (stumpingsMap[matchedP.id] ?? 0) + 1;
+    // 2. Fallback: check batting scorecards when deliveries didn't record fielderId
+    if (tournDeliveries.where((d) => d.isWicket && (d.fielderId ?? '').isNotEmpty).isEmpty) {
+      for (final b in tournCards) {
+        final text = b.dismissalText.trim();
+        if (text.startsWith('c ') && text.contains(' b ')) {
+          final fielderName = text.substring(2, text.indexOf(' b ')).trim();
+          final matchedP = players.where((p) => p.fullName.toLowerCase().contains(fielderName.toLowerCase())).firstOrNull;
+          if (matchedP != null) {
+            catchesMap[matchedP.id] = (catchesMap[matchedP.id] ?? 0) + 1;
+          }
+        } else if (text.startsWith('st ')) {
+          final keeperName = text.substring(3).trim();
+          final matchedP = players.where((p) => p.fullName.toLowerCase().contains(keeperName.toLowerCase())).firstOrNull;
+          if (matchedP != null) {
+            stumpingsMap[matchedP.id] = (stumpingsMap[matchedP.id] ?? 0) + 1;
+          }
         }
       }
     }
@@ -7387,6 +7442,7 @@ class MockDatabase extends ChangeNotifier {
       final total = c + s + r;
 
       if (total > 0) {
+        final playerMatches = _countPlayerMatchesInTournament(fId, tournMatchIds);
         result.add(
           TournamentLeaderboardFielder(
             playerId: fId,
@@ -7394,7 +7450,7 @@ class MockDatabase extends ChangeNotifier {
             teamName: t?.name ?? 'Franchise',
             teamShortName: t?.shortName ?? 'TM',
             photoUrl: p?.photoUrl ?? 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=256',
-            matches: tournMatchIds.length,
+            matches: playerMatches > 0 ? playerMatches : 1,
             catches: c,
             stumpings: s,
             runOuts: r,
@@ -7409,7 +7465,7 @@ class MockDatabase extends ChangeNotifier {
   }
 
   List<TournamentBoundaryLeader> getTournamentBoundaryLeaders(String tournamentId, {int limit = 10}) {
-    final tournMatchIds = matches.where((m) => m.tournamentId == tournamentId).map((m) => m.id).toSet();
+    final tournMatchIds = _validStatMatchIdsForTournament(tournamentId);
     final cards = battingScorecards.where((b) => tournMatchIds.contains(b.matchId)).toList();
 
     final Map<String, List<BattingScorecard>> byPlayer = {};
@@ -7457,39 +7513,183 @@ class MockDatabase extends ChangeNotifier {
     return result.take(limit).toList();
   }
 
-  List<TournamentMVP> getTournamentMVPList(String tournamentId, {int limit = 10}) {
-    final batters = getTournamentTopBatters(tournamentId, limit: 50);
-    final bowlers = getTournamentTopBowlers(tournamentId, limit: 50);
-    final fielders = getTournamentTopFielders(tournamentId, limit: 50);
+  List<TournamentBestPerformance> getTournamentBestBattingPerformances(
+    String tournamentId, {
+    int limit = 10,
+  }) {
+    final tournMatchIds = _validStatMatchIdsForTournament(tournamentId);
+    final cards = battingScorecards
+        .where((b) => tournMatchIds.contains(b.matchId) && (b.runs > 0 || b.balls > 0))
+        .toList();
 
-    final Map<String, double> pointsMap = {};
+    cards.sort((a, b) {
+      final cmp = b.runs.compareTo(a.runs);
+      if (cmp != 0) return cmp;
+      final srA = a.balls > 0 ? a.runs / a.balls : 0.0;
+      final srB = b.balls > 0 ? b.runs / b.balls : 0.0;
+      return srB.compareTo(srA);
+    });
+
+    return cards.take(limit).map((c) {
+      final p = players.where((pl) => pl.id == c.playerId).firstOrNull;
+      final t = p != null ? teams.where((tm) => tm.id == p.teamId).firstOrNull : null;
+      final m = matches.where((mt) => mt.id == c.matchId).firstOrNull;
+      final sr = c.balls > 0 ? (c.runs * 100.0 / c.balls).toStringAsFixed(1) : '0.0';
+      return TournamentBestPerformance(
+        playerId: c.playerId,
+        playerName: p?.fullName ?? c.playerName,
+        teamName: t?.name ?? 'Franchise',
+        teamShortName: t?.shortName ?? 'TM',
+        teamColor: t?.primaryColor ?? const Color(0xFF009270),
+        photoUrl: p?.photoUrl ?? 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=256',
+        matchId: c.matchId,
+        matchLabel: m?.stage ?? 'Match',
+        headline: '${c.runs}${c.isOut ? '' : '*'} (${c.balls})',
+        subline: '${c.fours}x4 • ${c.sixes}x6 • SR $sr',
+        primaryStat: c.runs,
+        secondaryStat: c.balls,
+      );
+    }).toList();
+  }
+
+  List<TournamentBestPerformance> getTournamentBestBowlingPerformances(
+    String tournamentId, {
+    int limit = 10,
+  }) {
+    final tournMatchIds = _validStatMatchIdsForTournament(tournamentId);
+    final cards = bowlingScorecards
+        .where((b) => tournMatchIds.contains(b.matchId) && b.legalBalls > 0)
+        .toList();
+
+    cards.sort((a, b) {
+      final cmp = b.wickets.compareTo(a.wickets);
+      if (cmp != 0) return cmp;
+      return a.runsConceded.compareTo(b.runsConceded);
+    });
+
+    return cards.take(limit).map((c) {
+      final p = players.where((pl) => pl.id == c.playerId).firstOrNull;
+      final t = p != null ? teams.where((tm) => tm.id == p.teamId).firstOrNull : null;
+      final m = matches.where((mt) => mt.id == c.matchId).firstOrNull;
+      final ov = '${c.legalBalls ~/ 6}.${c.legalBalls % 6}';
+      final econ = c.legalBalls > 0
+          ? (c.runsConceded / (c.legalBalls / 6.0)).toStringAsFixed(2)
+          : '0.00';
+      return TournamentBestPerformance(
+        playerId: c.playerId,
+        playerName: p?.fullName ?? c.playerName,
+        teamName: t?.name ?? 'Franchise',
+        teamShortName: t?.shortName ?? 'TM',
+        teamColor: t?.primaryColor ?? const Color(0xFF009270),
+        photoUrl: p?.photoUrl ?? 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=256',
+        matchId: c.matchId,
+        matchLabel: m?.stage ?? 'Match',
+        headline: '${c.wickets}/${c.runsConceded}',
+        subline: '$ov ov • ${c.maidens} Mdn • Econ $econ',
+        primaryStat: c.wickets,
+        secondaryStat: c.runsConceded,
+      );
+    }).toList();
+  }
+
+  List<TournamentMVP> getTournamentMVPList(String tournamentId, {int limit = 10}) {
+    final tourn = tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    final tournMatchIds = _validStatMatchIdsForTournament(tournamentId);
+    final batters = getTournamentTopBatters(tournamentId, limit: 200);
+    final bowlers = getTournamentTopBowlers(
+      tournamentId,
+      limit: 200,
+      includeZeroWickets: true,
+    );
+    final fielders = getTournamentTopFielders(tournamentId, limit: 200);
+
+    final Map<String, double> batPtsMap = {};
+    final Map<String, double> bowlPtsMap = {};
+    final Map<String, double> fieldPtsMap = {};
+    final Map<String, double> bonusPtsMap = {};
+
     final Map<String, int> runsMap = {};
+    final Map<String, double> srMap = {};
     final Map<String, int> wicketsMap = {};
+    final Map<String, double> econMap = {};
     final Map<String, int> catchesMap = {};
+    final Map<String, int> runOutsMap = {};
+    final Map<String, int> stumpingsMap = {};
+    final Map<String, int> potmMap = {};
+    final Map<String, int> winsMap = {};
 
     for (final b in batters) {
       runsMap[b.playerId] = b.runs;
-      pointsMap[b.playerId] = (pointsMap[b.playerId] ?? 0) + b.runs.toDouble() + (b.sixes * 2.0);
+      srMap[b.playerId] = b.strikeRate;
+      double srBonus = 0.0;
+      if (b.balls >= 10) {
+        if (b.strikeRate >= 150) {
+          srBonus = 15.0;
+        } else if (b.strikeRate >= 125) {
+          srBonus = 8.0;
+        }
+      }
+      batPtsMap[b.playerId] = b.runs.toDouble() + b.fours.toDouble() + (b.sixes * 2.0) + srBonus;
     }
+
     for (final bw in bowlers) {
       wicketsMap[bw.playerId] = bw.wickets;
-      pointsMap[bw.playerId] = (pointsMap[bw.playerId] ?? 0) + (bw.wickets * 20.0) + (bw.maidens * 10.0);
+      econMap[bw.playerId] = bw.economy;
+      double econBonus = 0.0;
+      if (bw.legalBalls >= 12) {
+        if (bw.economy <= 6.0) {
+          econBonus = 15.0;
+        } else if (bw.economy <= 7.5) {
+          econBonus = 8.0;
+        }
+      }
+      bowlPtsMap[bw.playerId] = (bw.wickets * 20.0) + (bw.maidens * 10.0) + econBonus;
     }
+
     for (final f in fielders) {
       catchesMap[f.playerId] = f.catches;
-      pointsMap[f.playerId] = (pointsMap[f.playerId] ?? 0) + (f.totalDismissals * 10.0);
+      runOutsMap[f.playerId] = f.runOuts;
+      stumpingsMap[f.playerId] = f.stumpings;
+      fieldPtsMap[f.playerId] =
+          (f.catches * 10.0) + (f.stumpings * 12.0) + (f.runOuts * 12.0);
     }
+
+    for (final m in matches) {
+      if (!tournMatchIds.contains(m.id)) continue;
+      if (m.playerOfTheMatchId != null && m.playerOfTheMatchId!.isNotEmpty) {
+        final pid = m.playerOfTheMatchId!;
+        potmMap[pid] = (potmMap[pid] ?? 0) + 1;
+        bonusPtsMap[pid] = (bonusPtsMap[pid] ?? 0.0) + 25.0;
+      }
+      if (m.status == MatchStatus.completed &&
+          m.winnerId != null &&
+          m.winnerId!.isNotEmpty) {
+        final winXI = m.winnerId == m.teamAId ? m.playingXIA : m.playingXIB;
+        for (final pid in winXI) {
+          winsMap[pid] = (winsMap[pid] ?? 0) + 1;
+          bonusPtsMap[pid] = (bonusPtsMap[pid] ?? 0.0) + 5.0;
+        }
+      }
+    }
+
+    final allPlayerIds = <String>{
+      ...batPtsMap.keys,
+      ...bowlPtsMap.keys,
+      ...fieldPtsMap.keys,
+      ...potmMap.keys,
+    };
 
     final List<TournamentMVP> result = [];
 
-    for (final pId in pointsMap.keys) {
+    for (final pId in allPlayerIds) {
       final p = players.where((pl) => pl.id == pId).firstOrNull;
       final t = p != null ? teams.where((tm) => tm.id == p.teamId).firstOrNull : null;
 
-      final pts = pointsMap[pId] ?? 0.0;
-      final r = runsMap[pId] ?? 0;
-      final w = wicketsMap[pId] ?? 0;
-      final c = catchesMap[pId] ?? 0;
+      final batPts = batPtsMap[pId] ?? 0.0;
+      final bowlPts = bowlPtsMap[pId] ?? 0.0;
+      final fieldPts = fieldPtsMap[pId] ?? 0.0;
+      final bonusPts = bonusPtsMap[pId] ?? 0.0;
+      final totalPts = batPts + bowlPts + fieldPts + bonusPts;
 
       result.add(
         TournamentMVP(
@@ -7499,16 +7699,231 @@ class MockDatabase extends ChangeNotifier {
           teamShortName: t?.shortName ?? 'TM',
           roleString: p?.role.name.toUpperCase() ?? 'ALL-ROUNDER',
           photoUrl: p?.photoUrl ?? 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=256',
-          points: double.parse(pts.toStringAsFixed(1)),
-          runs: r,
-          wickets: w,
-          catches: c,
+          points: double.parse(totalPts.toStringAsFixed(1)),
+          runs: runsMap[pId] ?? 0,
+          wickets: wicketsMap[pId] ?? 0,
+          catches: catchesMap[pId] ?? 0,
+          runOuts: runOutsMap[pId] ?? 0,
+          stumpings: stumpingsMap[pId] ?? 0,
+          potmCount: potmMap[pId] ?? 0,
+          matchWins: winsMap[pId] ?? 0,
+          strikeRate: srMap[pId] ?? 0.0,
+          economy: econMap[pId] ?? 0.0,
+          battingPoints: double.parse(batPts.toStringAsFixed(1)),
+          bowlingPoints: double.parse(bowlPts.toStringAsFixed(1)),
+          fieldingPoints: double.parse(fieldPts.toStringAsFixed(1)),
+          bonusPoints: double.parse(bonusPts.toStringAsFixed(1)),
+          isManualOverride: tourn?.manualMvpPlayerId == pId,
         ),
       );
     }
 
-    result.sort((a, b) => b.points.compareTo(a.points));
+    result.sort((a, b) {
+      if (a.isManualOverride != b.isManualOverride) {
+        return a.isManualOverride ? -1 : 1;
+      }
+      return b.points.compareTo(a.points);
+    });
     return result.take(limit).toList();
+  }
+
+  Future<void> setTournamentManualMvp(String tournamentId, String? playerId) async {
+    final idx = tournaments.indexWhere((t) => t.id == tournamentId);
+    if (idx == -1) return;
+    tournaments[idx].manualMvpPlayerId = playerId;
+    notifyListeners();
+    await persistState();
+    await FirestoreDatabaseService.pushTournament(tournaments[idx]);
+  }
+
+  TournamentPlayerProfile? getTournamentPlayerProfile(
+    String tournamentId,
+    String playerId,
+  ) {
+    final p = players.where((pl) => pl.id == playerId).firstOrNull;
+    if (p == null) return null;
+    final t = teams.where((tm) => tm.id == p.teamId).firstOrNull;
+    final tournMatchIds = _validStatMatchIdsForTournament(tournamentId);
+    final playerMatches = _countPlayerMatchesInTournament(playerId, tournMatchIds);
+
+    final batter = getTournamentTopBatters(tournamentId, limit: 200)
+        .where((b) => b.playerId == playerId)
+        .firstOrNull;
+    final bowler = getTournamentTopBowlers(
+      tournamentId,
+      limit: 200,
+      includeZeroWickets: true,
+    ).where((bw) => bw.playerId == playerId).firstOrNull;
+    final fielder = getTournamentTopFielders(tournamentId, limit: 200)
+        .where((f) => f.playerId == playerId)
+        .firstOrNull;
+    final mvp = getTournamentMVPList(tournamentId, limit: 200)
+        .where((m) => m.playerId == playerId)
+        .firstOrNull;
+
+    final potmCount = matches
+        .where((m) =>
+            tournMatchIds.contains(m.id) && m.playerOfTheMatchId == playerId)
+        .length;
+
+    return TournamentPlayerProfile(
+      tournamentId: tournamentId,
+      playerId: playerId,
+      playerName: p.fullName,
+      teamName: t?.name ?? 'Tournament Team',
+      teamShortName: t?.shortName ?? 'TM',
+      teamColor: t?.primaryColor ?? const Color(0xFF009270),
+      photoUrl: p.photoUrl,
+      roleLabel: p.role.name.toUpperCase(),
+      matches: playerMatches,
+      innings: batter?.innings ?? 0,
+      runs: batter?.runs ?? 0,
+      balls: batter?.balls ?? 0,
+      fours: batter?.fours ?? 0,
+      sixes: batter?.sixes ?? 0,
+      notOuts: batter?.notOuts ?? 0,
+      fifties: batter?.fifties ?? 0,
+      hundreds: batter?.hundreds ?? 0,
+      highestScore: batter?.highScore ?? 0,
+      strikeRate: batter?.strikeRate ?? 0.0,
+      battingAverage: batter?.average ?? 0.0,
+      wickets: bowler?.wickets ?? 0,
+      oversBowled: bowler?.oversStr ?? '0.0',
+      runsConceded: bowler?.runsConceded ?? 0,
+      maidens: bowler?.maidens ?? 0,
+      economy: bowler?.economy ?? 0.0,
+      bestBowling: bowler?.bestBowling ?? '0/0',
+      catches: fielder?.catches ?? 0,
+      runOuts: fielder?.runOuts ?? 0,
+      stumpings: fielder?.stumpings ?? 0,
+      potmAwards: potmCount,
+      mvpPoints: mvp?.points ?? 0.0,
+    );
+  }
+
+  Future<MatchModel> createManualTournamentMatch({
+    required String tournamentId,
+    required String teamAId,
+    required String teamBId,
+    required String stage,
+    required int overs,
+    int? maxOversPerBowler,
+    int? playersPerTeam,
+    String? matchFormat,
+    String venue = 'Tournament Ground',
+    DateTime? dateTime,
+    List<String>? playingXIA,
+    List<String>? playingXIB,
+    String? captainAId,
+    String? captainBId,
+    String? keeperAId,
+    String? keeperBId,
+    String? tossWonBy,
+    String? tossDecision,
+    String groupId = '',
+    bool startImmediately = false,
+  }) async {
+    final id = 'm_${DateTime.now().millisecondsSinceEpoch}_${matches.length}';
+    final tourn = getTournament(tournamentId);
+    final xiA = playingXIA ??
+        players
+            .where((p) => p.teamId == teamAId)
+            .take(playersPerTeam ?? 11)
+            .map((p) => p.id)
+            .toList();
+    final xiB = playingXIB ??
+        players
+            .where((p) => p.teamId == teamBId)
+            .take(playersPerTeam ?? 11)
+            .map((p) => p.id)
+            .toList();
+
+    String? battingFirstId;
+    MatchStatus initialStatus = MatchStatus.scheduled;
+    if (tossWonBy != null &&
+        tossWonBy.isNotEmpty &&
+        tossDecision != null &&
+        tossDecision.isNotEmpty) {
+      if (tossDecision == 'bat') {
+        battingFirstId = tossWonBy;
+      } else {
+        battingFirstId = tossWonBy == teamAId ? teamBId : teamAId;
+      }
+      if (startImmediately) {
+        initialStatus = MatchStatus.live;
+      }
+    } else if (startImmediately) {
+      initialStatus = MatchStatus.toss;
+    }
+
+    final match = MatchModel(
+      id: id,
+      tournamentId: tournamentId,
+      stage: stage.trim().isEmpty ? 'Tournament Match' : stage.trim(),
+      teamAId: teamAId,
+      teamBId: teamBId,
+      venue: venue.trim().isEmpty
+          ? (tourn?.location ?? 'Tournament Ground')
+          : venue.trim(),
+      dateTime: dateTime ?? DateTime.now(),
+      overs: overs,
+      status: initialStatus,
+      tossWonBy: tossWonBy,
+      tossDecision: tossDecision,
+      battingFirstId: battingFirstId,
+      playingXIA: xiA,
+      playingXIB: xiB,
+      captainAId: captainAId,
+      captainBId: captainBId,
+      keeperAId: keeperAId,
+      keeperBId: keeperBId,
+      createdByUserId: currentUser?.id ?? (tourn?.createdByUserId ?? ''),
+      createdByEmail: currentUser?.email ?? (tourn?.createdByEmail ?? ''),
+      groupId: groupId,
+      maxOversPerBowler: maxOversPerBowler,
+      playersPerTeam: playersPerTeam,
+      matchFormat: matchFormat,
+    );
+
+    matches.insert(0, match);
+
+    // If toss is already decided and user chose Start Live Scoring, ensure Innings 1 exists
+    if (initialStatus == MatchStatus.live && battingFirstId != null) {
+      final bowlingFirstId = battingFirstId == teamAId ? teamBId : teamAId;
+      final existingInn = inningsList.any(
+        (i) => i.matchId == id && i.inningsNumber == 1,
+      );
+      if (!existingInn) {
+        inningsList.add(
+          Innings(
+            id: '${id}_inn1',
+            matchId: id,
+            inningsNumber: 1,
+            battingTeamId: battingFirstId,
+            bowlingTeamId: bowlingFirstId,
+          ),
+        );
+      }
+    }
+
+    notifyListeners();
+    await persistState();
+    await FirestoreDatabaseService.pushMatch(match);
+    if (initialStatus == MatchStatus.live) {
+      for (final inn in inningsList.where((i) => i.matchId == id)) {
+        await FirestoreDatabaseService.pushInnings(inn);
+      }
+    }
+    return match;
+  }
+
+  Future<void> abandonTournamentMatch(String matchId) async {
+    final m = matches.where((x) => x.id == matchId).firstOrNull;
+    if (m == null || m.status == MatchStatus.completed) return;
+    m.status = MatchStatus.abandoned;
+    notifyListeners();
+    await persistState();
+    await FirestoreDatabaseService.pushMatch(m);
   }
 
   List<TournamentStanding> getTournamentStandings(String tournamentId) {
