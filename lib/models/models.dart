@@ -1563,7 +1563,7 @@ class Auction {
     this.whatsappPhoneNumberId = 'WHATSAPP-CRIC-CLOUD-01',
     this.whatsappAccessToken = 'CRIC_WHATSAPP_TOKEN_SECURE',
     this.whatsappTemplateName = 'cricket_auction_player_sold_v1',
-    this.whatsappOrganizingCommittee = 'CricPavilion Organizing Committee',
+    this.whatsappOrganizingCommittee = 'CricBeat Organizing Committee',
   })  : auctionCode = auctionCode ?? 'AUC-${id.replaceAll("auc_", "").replaceAll("-", "").toUpperCase().padRight(4, "0").substring(0, 4)}-${id.hashCode.abs() % 9000 + 1000}',
         pendingRegistrations = pendingRegistrations ?? [],
         committeeUserIds = committeeUserIds ?? [],

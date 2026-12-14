@@ -95,7 +95,7 @@ class PrivacyPolicyDialog extends StatelessWidget {
 
                       _buildSectionTitle('6. Contact & Support'),
                       _buildParagraph(
-                        'For questions or privacy requests regarding your data, contact us at privacy@cricpavilion.com.',
+                        'For questions or privacy requests regarding your data, contact us at privacy@cricbeat.app.',
                       ),
                     ],
                   ),
