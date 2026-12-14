@@ -24,8 +24,13 @@ import 'create_tournament_dialog.dart';
 
 class TournamentHubScreen extends StatefulWidget {
   final String? initialTournamentId;
+  final bool publicBrowse;
 
-  const TournamentHubScreen({super.key, this.initialTournamentId});
+  const TournamentHubScreen({
+    super.key,
+    this.initialTournamentId,
+    this.publicBrowse = false,
+  });
 
   @override
   State<TournamentHubScreen> createState() => _TournamentHubScreenState();
@@ -71,15 +76,22 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
   Widget build(BuildContext context) {
     final db = context.watch<MockDatabase>();
 
-    final tournaments = db.tournaments;
+    // In Tournament Hub tab, only show tournaments created by the logged-in user.
+    // When opened via Home Page (publicBrowse: true), show the selected tournament.
+    final tournaments = widget.publicBrowse && widget.initialTournamentId != null
+        ? db.tournaments.where((t) => t.id == widget.initialTournamentId).toList()
+        : (db.isAuthenticated
+            ? db.tournaments.where((t) => db.isTournamentCreator(t.id)).toList()
+            : <Tournament>[]);
+
     if (tournaments.isEmpty) {
       return Scaffold(
         backgroundColor: NeoGlassTheme.bgCanvas,
         appBar: AppBar(
-          backgroundColor: NeoGlassTheme.bgSurface,
+          backgroundColor: Colors.white,
           elevation: 0,
-          shape: const Border(bottom: BorderSide(color: Color(0x18FFFFFF))),
-          title: const Text('Tournament Hub', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: GlassTokens.inkPrimary)),
+          shape: const Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+          title: const Text('My Tournament Hub', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: GlassTokens.inkPrimary)),
           actions: const [
             RoleSwitcherChip(compact: true),
             SizedBox(width: 8),
@@ -88,36 +100,62 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.emoji_events, size: 54, color: Color(0xFF009270)),
-                const SizedBox(height: 16),
-                const Text('No Tournaments Created Yet', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                const Text(
-                  'Organize a tournament to set up your teams, schedule matches, and begin live ball-by-ball scoring.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: GlassTokens.inkSecondary, fontSize: 12),
-                ),
-                const SizedBox(height: 20),
-                ElevatedButton.icon(
-                  onPressed: () {
-                    showDialog(
-                      context: context,
-                      builder: (ctx) => CreateTournamentDialog(db: db),
-                    );
-                  },
-                  icon: const Icon(Icons.add, size: 16),
-                  label: const Text('Organize Tournament Now', style: TextStyle(fontWeight: FontWeight.bold)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF009270),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 420),
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 60,
+                    height: 60,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: const Color(0xFF12B98A).withValues(alpha: 0.14),
+                    ),
+                    child: const Icon(Icons.emoji_events_rounded, size: 30, color: Color(0xFF059669)),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 16),
+                  Text(
+                    db.isAuthenticated
+                        ? 'No Tournaments Created by You'
+                        : 'Sign In to Manage Your Tournaments',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Color(0xFF0F172A), fontSize: 16, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    db.isAuthenticated
+                        ? 'Create your own tournament to add teams, schedule fixtures, and manage scoring. Browse other tournaments on the Home tab.'
+                        : 'Log in to create and manage your own tournaments. You can browse all Ongoing, Upcoming, and Completed tournaments on the Home tab.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Color(0xFF64748B), fontSize: 12.5, height: 1.4),
+                  ),
+                  const SizedBox(height: 20),
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      showDialog(
+                        context: context,
+                        builder: (ctx) => CreateTournamentDialog(db: db),
+                      );
+                    },
+                    icon: const Icon(Icons.add_rounded, size: 17),
+                    label: const Text('Organize Tournament Now', style: TextStyle(fontWeight: FontWeight.bold)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF12B98A),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -228,7 +266,8 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       // 1. Horizontal Tournament Switcher
-                      _buildTournamentSwitcher(db, activeTourn),
+                      if (!widget.publicBrowse)
+                        _buildTournamentSwitcher(db, activeTourn, tournaments),
 
                       // 2. Tournament Branding Banner & Stats Card
                       _buildTournamentBanner(context, db, activeTourn, isCreator, isUnlocked, canScore),
@@ -382,14 +421,14 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     return fallback();
   }
 
-  Widget _buildTournamentSwitcher(MockDatabase db, Tournament activeTourn) {
+  Widget _buildTournamentSwitcher(MockDatabase db, Tournament activeTourn, List<Tournament> tournaments) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            ...db.tournaments.map((t) {
+            ...tournaments.map((t) {
               final isSelected = t.id == activeTourn.id;
               return Padding(
                 padding: const EdgeInsets.only(right: 8),

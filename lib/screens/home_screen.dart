@@ -33,6 +33,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   String selectedFilter = 'featured'; // 'featured', 'live', 'upcoming', 'recent', 'auctions'
+  String _tournamentStageTab = 'ongoing'; // 'ongoing', 'upcoming', 'completed'
   final TextEditingController _tournamentSearchController = TextEditingController();
   String _selectedTournamentId = 'all';
 
@@ -249,6 +250,283 @@ class _HomeScreenState extends State<HomeScreen> {
               filterTitle: filterTitle,
             ),
           ),
+
+          const SizedBox(height: 18),
+
+          // ==========================================
+          // 5. TOURNAMENTS SECTION (ONGOING / UPCOMING / COMPLETED)
+          // ==========================================
+          _buildTournamentsDirectorySection(context, db),
+        ],
+      ),
+    );
+  }
+
+  String _classifyTournamentStatus(MockDatabase db, Tournament t) {
+    final s = t.status.trim().toLowerCase();
+    final tMatches = db.matches.where((m) => m.tournamentId == t.id).toList();
+    final slots = t.structureConfig?.bracketSlots.where((b) => !b.isBye).toList() ?? [];
+    final allSlotsDone = slots.isEmpty ||
+        slots.every((b) => b.winnerId != null && b.winnerId!.isNotEmpty);
+
+    if (s == 'completed' ||
+        (tMatches.isNotEmpty &&
+            tMatches.every((m) => m.status == MatchStatus.completed) &&
+            allSlotsDone)) {
+      return 'completed';
+    }
+    if (s == 'ongoing' ||
+        s == 'live' ||
+        tMatches.any((m) =>
+            m.status == MatchStatus.live ||
+            m.status == MatchStatus.toss ||
+            m.status == MatchStatus.completed)) {
+      return 'ongoing';
+    }
+    return 'upcoming';
+  }
+
+  Widget _buildTournamentsDirectorySection(BuildContext context, MockDatabase db) {
+    final q = _tournamentSearchController.text.trim().toLowerCase();
+    final allTourns = db.tournaments.where((t) {
+      if (q.isEmpty) return true;
+      return t.name.toLowerCase().contains(q) ||
+          t.shortName.toLowerCase().contains(q) ||
+          t.location.toLowerCase().contains(q);
+    }).toList();
+
+    final ongoing = <Tournament>[];
+    final upcoming = <Tournament>[];
+    final completed = <Tournament>[];
+    for (final t in allTourns) {
+      switch (_classifyTournamentStatus(db, t)) {
+        case 'completed':
+          completed.add(t);
+          break;
+        case 'ongoing':
+          ongoing.add(t);
+          break;
+        default:
+          upcoming.add(t);
+      }
+    }
+
+    final list = _tournamentStageTab == 'ongoing'
+        ? ongoing
+        : (_tournamentStageTab == 'upcoming' ? upcoming : completed);
+
+    Widget buildTabPill(String key, String label, int count, Color activeColor) {
+      final isSel = _tournamentStageTab == key;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => setState(() => _tournamentStageTab = key),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+            decoration: BoxDecoration(
+              color: isSel ? activeColor : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Center(
+              child: Text(
+                '$label ($count)',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: isSel ? Colors.white : const Color(0xFF475569),
+                  fontSize: 11.5,
+                  fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF12B98A).withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.emoji_events_rounded, size: 17, color: Color(0xFF059669)),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Tournaments',
+                  style: TextStyle(
+                    color: GlassTokens.inkPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              Text(
+                '${allTourns.length} Total',
+                style: const TextStyle(
+                  color: GlassTokens.inkSecondary,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Row(
+              children: [
+                buildTabPill('ongoing', 'Ongoing', ongoing.length, const Color(0xFF12B98A)),
+                buildTabPill('upcoming', 'Upcoming', upcoming.length, const Color(0xFF2563EB)),
+                buildTabPill('completed', 'Completed', completed.length, const Color(0xFF334155)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (list.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Text(
+                'No $_tournamentStageTab tournaments right now.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Color(0xFF64748B), fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
+            )
+          else
+            ...list.map((t) {
+              final teamCount = db.teams.where((tm) => tm.tournamentId == t.id).length;
+              final matchCount = db.matches.where((m) => m.tournamentId == t.id).length;
+              final statusKey = _classifyTournamentStatus(db, t);
+              final statusColor = statusKey == 'ongoing'
+                  ? const Color(0xFF059669)
+                  : (statusKey == 'upcoming' ? const Color(0xFF2563EB) : const Color(0xFF475569));
+              final statusBg = statusKey == 'ongoing'
+                  ? const Color(0xFFD1FAE5)
+                  : (statusKey == 'upcoming' ? const Color(0xFFDBEAFE) : const Color(0xFFF1F5F9));
+              final logoImg = safeImageProvider(t.logoUrl);
+
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF0F172A).withValues(alpha: 0.035),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => TournamentHubScreen(
+                          initialTournamentId: t.id,
+                          publicBrowse: true,
+                        ),
+                      ),
+                    );
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 46,
+                          height: 46,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF12B98A), Color(0xFF059669)],
+                            ),
+                            image: logoImg != null
+                                ? DecorationImage(image: logoImg, fit: BoxFit.cover)
+                                : null,
+                          ),
+                          child: logoImg == null
+                              ? Center(
+                                  child: Text(
+                                    t.shortName.length > 3 ? t.shortName.substring(0, 3) : t.shortName,
+                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13),
+                                  ),
+                                )
+                              : null,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                t.name,
+                                style: const TextStyle(
+                                  color: Color(0xFF0F172A),
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '${t.location} • ${t.overs} Ov • $teamCount Teams • $matchCount Matches',
+                                style: const TextStyle(
+                                  color: Color(0xFF64748B),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: statusBg,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            statusKey.toUpperCase(),
+                            style: TextStyle(
+                              color: statusColor,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
         ],
       ),
     );
