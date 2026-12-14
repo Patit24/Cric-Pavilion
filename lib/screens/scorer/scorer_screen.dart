@@ -526,13 +526,26 @@ class _ScorerScreenState extends State<ScorerScreen> {
     );
   }
 
+  List<MatchModel> _getCreatorUpcomingFixtures(MockDatabase db) {
+    if (!db.isAuthenticated) return [];
+    return db.matches.where((m) {
+      final isScheduled = m.status == MatchStatus.scheduled || m.status == MatchStatus.toss;
+      if (!isScheduled) return false;
+      if (!db.isTournamentCreator(m.tournamentId) && !db.isMatchCreator(m.id)) {
+        return false;
+      }
+      // Hide orphaned placeholder matches whose teams were deleted & have no sourceA/sourceB
+      if (m.sourceA.isEmpty &&
+          m.sourceB.isEmpty &&
+          (db.getTeam(m.teamAId) == null || db.getTeam(m.teamBId) == null)) {
+        return false;
+      }
+      return true;
+    }).toList();
+  }
+
   Widget _buildScorerTopTabs(MockDatabase db) {
-    final myUpcomingCount = db.isAuthenticated
-        ? db.matches.where((m) {
-            final isScheduled = m.status == MatchStatus.scheduled || m.status == MatchStatus.toss;
-            return isScheduled && (db.isTournamentCreator(m.tournamentId) || db.isMatchCreator(m.id));
-          }).length
-        : 0;
+    final myUpcomingCount = _getCreatorUpcomingFixtures(db).length;
 
     Widget buildTab(int idx, String label, IconData icon) {
       final isSel = _scorerTab == idx;
@@ -589,12 +602,7 @@ class _ScorerScreenState extends State<ScorerScreen> {
   }
 
   Widget _buildMyUpcomingFixturesTab(BuildContext context, MockDatabase db) {
-    final myUpcoming = db.isAuthenticated
-        ? db.matches.where((m) {
-            final isScheduled = m.status == MatchStatus.scheduled || m.status == MatchStatus.toss;
-            return isScheduled && (db.isTournamentCreator(m.tournamentId) || db.isMatchCreator(m.id));
-          }).toList()
-        : <MatchModel>[];
+    final myUpcoming = _getCreatorUpcomingFixtures(db);
 
     if (!db.isAuthenticated || myUpcoming.isEmpty) {
       return Center(
@@ -790,24 +798,36 @@ class _ScorerScreenState extends State<ScorerScreen> {
               const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerRight,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    setState(() {
-                      selectedMatchId = m.id;
-                      selectedInningsNum = 1;
-                      _scorerTab = 0;
-                    });
-                    FirestoreDatabaseService.subscribeToMatchDeliveries(db, m.id);
-                  },
-                  icon: const Icon(Icons.sports_score, size: 15),
-                  label: const Text('Conduct Toss & Score', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF12B98A),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                ),
+                child: (db.getTeam(m.teamAId) != null && db.getTeam(m.teamBId) != null)
+                    ? ElevatedButton.icon(
+                        onPressed: () {
+                          setState(() {
+                            selectedMatchId = m.id;
+                            selectedInningsNum = 1;
+                            _scorerTab = 0;
+                          });
+                          FirestoreDatabaseService.subscribeToMatchDeliveries(db, m.id);
+                        },
+                        icon: const Icon(Icons.sports_score, size: 15),
+                        label: const Text('Conduct Toss & Score', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF12B98A),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      )
+                    : Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Text(
+                          'Awaiting Source Match',
+                          style: TextStyle(color: Color(0xFF64748B), fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                      ),
               ),
             ],
           ),
