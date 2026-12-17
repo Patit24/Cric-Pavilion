@@ -134,7 +134,7 @@
         <line x1="12" y1="4" x2="17" y2="4" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
       </g>
     </svg>
-    <div class="cb-splash-title">Cric<span>Beat</span></div>
+    <div class="cb-splash-title">Score<span> Io</span></div>
     <div class="cb-splash-bar"></div>
   </div>
 
@@ -143,7 +143,7 @@
     // Force-clear stale Service Worker caches when a new build version is deployed
     (function() {
       try {
-        var buildTag = '20261212_1';
+        var buildTag = '20261217_scoreio_1';
         if (window.localStorage && localStorage.getItem('cricbeat_build_v') !== buildTag) {
           localStorage.setItem('cricbeat_build_v', buildTag);
           if ('serviceWorker' in navigator) {

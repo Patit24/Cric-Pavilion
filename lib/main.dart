@@ -172,7 +172,7 @@ class CricPavilionApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'CricBeat',
+      title: 'Score Io',
       debugShowCheckedModeBanner: false,
       theme: NeoGlassTheme.themeData,
       onGenerateRoute: (settings) {
@@ -420,7 +420,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'CricBeat',
+                            'Score Io',
                             style: TextStyle(
                               color: GlassTokens.inkPrimary,
                               fontSize: 17,
