@@ -41,4 +41,9 @@ data/*.tmp
 data/*.json
 .firebase/
 
+# Android Release Signing Secrets
+android/key.properties
+android/**/*.jks
+android/**/*.keystore
+
 
