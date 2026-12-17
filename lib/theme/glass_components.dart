@@ -67,10 +67,11 @@ class GlassTokens {
           ),
       ];
 
-  /// Responsive blur sigma: 20px on desktop/web, 14px on mobile for smooth 60fps
+  /// Responsive blur sigma: 18px on Web, 0px on native mobile for silky 120Hz scrolling
   static double blurSigma(BuildContext context) {
+    if (!kIsWeb) return 0.0;
     final width = MediaQuery.maybeOf(context)?.size.width ?? 1024;
-    if (!kIsWeb && width < 600) return 14.0;
+    if (width < 600) return 0.0;
     return 18.0;
   }
 }
@@ -169,8 +170,9 @@ class _GlassCardState extends State<GlassCard> {
   Widget build(BuildContext context) {
     final sigma = widget.enableBlur ? GlassTokens.blurSigma(context) : 0.0;
     final scale = _pressed ? 0.985 : (_hovered && widget.onTap != null ? 1.005 : 1.0);
-    final box = AnimatedScale(
-      scale: scale,
+    final box = RepaintBoundary(
+      child: AnimatedScale(
+        scale: scale,
       duration: const Duration(milliseconds: 160),
       curve: Curves.easeOutCubic,
       child: AnimatedContainer(
@@ -195,6 +197,7 @@ class _GlassCardState extends State<GlassCard> {
                 )
               : Padding(padding: widget.padding, child: widget.child),
         ),
+      ),
       ),
     );
 
@@ -774,22 +777,24 @@ class GlassNavbar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final appBar = AppBar(
+      backgroundColor: kIsWeb ? GlassTokens.glassFillHigh : const Color(0xF5FFFFFF),
+      foregroundColor: GlassTokens.inkPrimary,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      leading: leading,
+      title: title,
+      actions: actions,
+      bottom: bottom,
+      shape: const Border(
+        bottom: BorderSide(color: GlassTokens.glassHairline),
+      ),
+    );
+    if (!kIsWeb) return appBar;
     return ClipRRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: AppBar(
-          backgroundColor: GlassTokens.glassFillHigh,
-          foregroundColor: GlassTokens.inkPrimary,
-          elevation: 0,
-          surfaceTintColor: Colors.transparent,
-          leading: leading,
-          title: title,
-          actions: actions,
-          bottom: bottom,
-          shape: const Border(
-            bottom: BorderSide(color: GlassTokens.glassHairline),
-          ),
-        ),
+        child: appBar,
       ),
     );
   }

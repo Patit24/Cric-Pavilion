@@ -243,6 +243,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       body: ListView(
+        cacheExtent: 900,
         padding: const EdgeInsets.only(bottom: 30),
         children: [
           // ==========================================

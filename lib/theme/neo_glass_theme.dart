@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'glass_components.dart';
 
@@ -204,13 +205,18 @@ class NeoGlassCard extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-          child: Padding(
-            padding: padding,
-            child: child,
-          ),
-        ),
+        child: (kIsWeb && sigma > 0)
+            ? BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+                child: Padding(
+                  padding: padding,
+                  child: child,
+                ),
+              )
+            : Padding(
+                padding: padding,
+                child: child,
+              ),
       ),
     );
 

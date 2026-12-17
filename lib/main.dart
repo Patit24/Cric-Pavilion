@@ -175,6 +175,11 @@ class CricPavilionApp extends StatelessWidget {
       title: 'Score Io',
       debugShowCheckedModeBanner: false,
       theme: NeoGlassTheme.themeData,
+      scrollBehavior: const MaterialScrollBehavior().copyWith(
+        physics: const BouncingScrollPhysics(
+          decelerationRate: ScrollDecelerationRate.fast,
+        ),
+      ),
       onGenerateRoute: (settings) {
         if (isWebAdminRoute(settings.name)) {
           return MaterialPageRoute(
@@ -312,28 +317,49 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(24),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
-                          children: [
-                            _buildNavTab(0, Icons.home_rounded, Icons.home_outlined, 'Home'),
-                            _buildNavTab(1, Icons.radio_button_checked, Icons.radio_button_unchecked, 'Scorer'),
-                            _buildNavTab(2, Icons.sports_cricket, Icons.sports_cricket_outlined, 'Results'),
-                            _buildNavTab(
-                              3,
-                              isAuth ? Icons.person_rounded : Icons.people_rounded,
-                              isAuth ? Icons.person_outline : Icons.people_outline,
-                              isAuth ? 'My Profile' : 'Players',
+                    child: kIsWeb
+                        ? BackdropFilter(
+                            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                                children: [
+                                  _buildNavTab(0, Icons.home_rounded, Icons.home_outlined, 'Home'),
+                                  _buildNavTab(1, Icons.radio_button_checked, Icons.radio_button_unchecked, 'Scorer'),
+                                  _buildNavTab(2, Icons.sports_cricket, Icons.sports_cricket_outlined, 'Results'),
+                                  _buildNavTab(
+                                    3,
+                                    isAuth ? Icons.person_rounded : Icons.people_rounded,
+                                    isAuth ? Icons.person_outline : Icons.people_outline,
+                                    isAuth ? 'My Profile' : 'Players',
+                                  ),
+                                  _buildNavTab(4, Icons.emoji_events, Icons.emoji_events_outlined, 'Hub'),
+                                  _buildNavTab(5, Icons.auto_awesome_rounded, Icons.auto_awesome_outlined, 'Creations'),
+                                ],
+                              ),
                             ),
-                            _buildNavTab(4, Icons.emoji_events, Icons.emoji_events_outlined, 'Hub'),
-                            _buildNavTab(5, Icons.auto_awesome_rounded, Icons.auto_awesome_outlined, 'Creations'),
-                          ],
-                        ),
-                      ),
-                    ),
+                          )
+                        : Container(
+                            color: const Color(0xF5FFFFFF),
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceAround,
+                              children: [
+                                _buildNavTab(0, Icons.home_rounded, Icons.home_outlined, 'Home'),
+                                _buildNavTab(1, Icons.radio_button_checked, Icons.radio_button_unchecked, 'Scorer'),
+                                _buildNavTab(2, Icons.sports_cricket, Icons.sports_cricket_outlined, 'Results'),
+                                _buildNavTab(
+                                  3,
+                                  isAuth ? Icons.person_rounded : Icons.people_rounded,
+                                  isAuth ? Icons.person_outline : Icons.people_outline,
+                                  isAuth ? 'My Profile' : 'Players',
+                                ),
+                                _buildNavTab(4, Icons.emoji_events, Icons.emoji_events_outlined, 'Hub'),
+                                _buildNavTab(5, Icons.auto_awesome_rounded, Icons.auto_awesome_outlined, 'Creations'),
+                              ],
+                            ),
+                          ),
                   ),
                 ),
               ),
