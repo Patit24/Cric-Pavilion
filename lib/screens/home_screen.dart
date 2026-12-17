@@ -47,15 +47,18 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   String _getFilterTitle(MockDatabase db) {
+    if (_selectedTournamentId == 'quick') {
+      return 'Quick Matches';
+    }
     if (_selectedTournamentId != 'all') {
       final t = db.getTournament(_selectedTournamentId);
       if (t != null) return t.name;
     }
     final q = _tournamentSearchController.text.trim();
     if (q.isNotEmpty) {
-      return 'Tournament "$q"';
+      return 'Matches "$q"';
     }
-    return 'All Tournaments';
+    return 'All Matches';
   }
 
   @override
@@ -70,9 +73,12 @@ class _HomeScreenState extends State<HomeScreen> {
         .where((t) => tournamentIdsWithMatches.contains(t.id) || t.status.toLowerCase() == 'upcoming')
         .toList();
 
-    // 2. Filter matches based on tournament search query & selected tournament chip
+    // 2. Filter matches based on tournament/quick-match filter & search query
     final filteredMatches = db.matches.where((m) {
-      if (_selectedTournamentId != 'all' && m.tournamentId != _selectedTournamentId) {
+      if (_selectedTournamentId == 'quick') {
+        if (!m.isStandalone) return false;
+      } else if (_selectedTournamentId != 'all' &&
+          m.tournamentId != _selectedTournamentId) {
         return false;
       }
       if (searchQuery.isNotEmpty) {
@@ -240,22 +246,14 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.only(bottom: 30),
         children: [
           // ==========================================
-          // 1. TOURNAMENT SEARCH & FILTER BAR
+          // 1. SEARCH & ORGANIZED MATCH/TOURNAMENT FILTERS
           // ==========================================
           _buildTournamentSearchBar(context, db, activeTournaments),
 
-          // ==========================================
-          // QUICK MATCH BANNER
-          // ==========================================
-          _buildQuickMatchBanner(context, db),
+          const SizedBox(height: 8),
 
           // ==========================================
-          // 2. CRICBUZZ HORIZONTAL MATCHES CAROUSEL
-          // ==========================================
-          _buildFeaturedMatchesCarousel(context, db, filteredMatches),
-
-          // ==========================================
-          // 3. CRICBUZZ SUB-NAVIGATION TABS
+          // 2. SUB-NAVIGATION TABS (FEATURED / LIVE / UPCOMING / RESULTS / AUCTIONS)
           // ==========================================
           _buildCricbuzzSubTabs(liveMatches.length, upcomingMatches.length, pastMatches.length, db.auctions.length),
 
@@ -565,58 +563,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // =========================================================================
-  // QUICK MATCH BANNER
-  // =========================================================================
-  Widget _buildQuickMatchBanner(BuildContext context, MockDatabase db) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
-      child: GlassCard(
-        padding: const EdgeInsets.all(16),
-        borderRadius: 20,
-        glowColor: const Color(0xFF13B98A),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(
-                color: const Color(0xFF13B98A).withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFF13B98A).withValues(alpha: 0.35)),
-              ),
-              child: const Icon(Icons.flash_on, color: Color(0xFF13B98A), size: 22),
-            ),
-            const SizedBox(width: 14),
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Start a Quick Match',
-                    style: TextStyle(color: Color(0xFF18243A), fontSize: 14.5, fontWeight: FontWeight.w800),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    'Friendly 2-team match with custom overs & live scoring.',
-                    style: TextStyle(color: Color(0xFF74829A), fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            GlassButton(
-              onPressed: () => _openQuickMatch(context, db),
-              color: const Color(0xFF13B98A),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              borderRadius: 12,
-              child: const Text('Play Now', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   void _openFullScorecard(BuildContext context, MockDatabase db, MatchModel match) {
     if (!db.isAuthenticated) {
       showDialog(
@@ -659,256 +605,6 @@ class _HomeScreenState extends State<HomeScreen> {
     showDialog(
       context: context,
       builder: (ctx) => CreateDirectMatchDialog(db: db),
-    );
-  }
-
-  // =========================================================================
-  // CRICBUZZ HORIZONTAL MATCHES CAROUSEL
-  // =========================================================================
-  Widget _buildFeaturedMatchesCarousel(BuildContext context, MockDatabase db, List<MatchModel> allMatches) {
-    if (allMatches.isEmpty) {
-      return Container(
-        height: 135,
-        margin: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1F2937),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFF374151)),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.sports_cricket, size: 28, color: Color(0xFF009270)),
-            const SizedBox(height: 6),
-            const Text(
-              'No matches scheduled yet',
-              style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Organize a tournament to schedule fixtures, conduct toss, and broadcast live scoring.',
-              style: TextStyle(color: Colors.white60, fontSize: 11),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Container(
-      height: 152,
-      margin: const EdgeInsets.only(top: 8, bottom: 4),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        itemCount: allMatches.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
-        itemBuilder: (context, index) {
-          final m = allMatches[index];
-          final teamA = db.getTeam(m.teamAId) ?? MockDatabase.emptyTeam;
-          final teamB = db.getTeam(m.teamBId) ?? MockDatabase.emptyTeam;
-          final inn1 = db.inningsList.where((i) => i.matchId == m.id && i.inningsNumber == 1).firstOrNull;
-          final inn2 = db.inningsList.where((i) => i.matchId == m.id && i.inningsNumber == 2).firstOrNull;
-          final tourn = db.getTournament(m.tournamentId);
-
-          final isLive = m.status == MatchStatus.live;
-          final isCompleted = m.status == MatchStatus.completed;
-
-          final activeInn = inn2 ?? inn1;
-          final matchDeliveries = activeInn != null
-              ? db.deliveries.where((d) => d.matchId == m.id && d.inningsId == activeInn.id && !d.isUndone).toList()
-              : <Delivery>[];
-          final recentBalls = matchDeliveries.reversed.take(4).toList().reversed.toList();
-
-          String statusText;
-          Color statusColor;
-
-          if (isLive) {
-            if (inn2 != null && inn1 != null) {
-              final target = inn1.totalRuns + 1;
-              final need = (target - inn2.totalRuns).clamp(0, 9999);
-              final ballsLeft = ((m.overs * 6) - inn2.legalBalls).clamp(0, m.overs * 6);
-              final chaseTeam = inn2.battingTeamId == teamA.id ? teamA.shortName : teamB.shortName;
-              statusText = need <= 0
-                  ? '$chaseTeam reached target ($target)'
-                  : '$chaseTeam need $need runs in $ballsLeft balls • Target $target';
-            } else {
-              statusText = activeInn != null
-                  ? 'CRR: ${activeInn.runRate.toStringAsFixed(1)} • ${activeInn.oversStr} ov'
-                  : 'Match in progress';
-            }
-            statusColor = const Color(0xFF10B981);
-          } else if (isCompleted) {
-            statusText = m.winnerId != null
-                ? '${db.getTeam(m.winnerId)?.shortName ?? "Winner"} won by ${m.winMargin ?? "runs"}'
-                : 'Match Completed';
-            statusColor = const Color(0xFF059669);
-          } else {
-            statusText = '${m.venue} • Starts soon';
-            statusColor = const Color(0xFF64748B);
-          }
-
-          return SizedBox(
-            width: 304,
-            child: GlassCard(
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (ctx) => MatchDetailScreen(matchId: m.id)),
-                );
-              },
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              borderRadius: 20,
-              borderColor: isLive ? const Color(0x66FF5662) : Colors.white,
-              glowColor: isLive ? const Color(0xFFFF5662) : const Color(0xFF426BFA),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  // Top Row: Series & State Pill
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          '${tourn?.shortName ?? "CRICKET"} • ${m.stage.toUpperCase()}',
-                          style: const TextStyle(color: Color(0xFF74829A), fontSize: 10, fontWeight: FontWeight.w700),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      if (isLive)
-                        const PulsingLiveBadge(label: 'LIVE', color: Color(0xFFFF5662))
-                      else
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: isCompleted ? const Color(0xFF13B98A).withValues(alpha: 0.14) : const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: isCompleted ? const Color(0xFF13B98A).withValues(alpha: 0.4) : const Color(0xFFCBD5E1),
-                            ),
-                          ),
-                          child: Text(
-                            isCompleted ? 'RESULT' : 'UPCOMING',
-                            style: TextStyle(
-                              color: isCompleted ? const Color(0xFF0F766E) : const Color(0xFF74829A),
-                              fontSize: 8.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-
-                  // Team A Score Row
-                  Row(
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: teamA.primaryColor,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          teamA.name,
-                          style: const TextStyle(color: Color(0xFF18243A), fontSize: 13, fontWeight: FontWeight.w700),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      Text(
-                        inn1 != null ? '${inn1.totalRuns}/${inn1.wickets} (${inn1.oversStr})' : '--',
-                        style: const TextStyle(
-                          color: Color(0xFF18243A),
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  // Team B Score Row
-                  Row(
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: teamB.primaryColor,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          teamB.name,
-                          style: const TextStyle(color: Color(0xFF74829A), fontSize: 13, fontWeight: FontWeight.w600),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      Text(
-                        inn2 != null ? '${inn2.totalRuns}/${inn2.wickets} (${inn2.oversStr})' : '--',
-                        style: const TextStyle(
-                          color: Color(0xFF74829A),
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  // Result / Target Status String & Recent Balls
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          statusText,
-                          style: TextStyle(color: statusColor, fontSize: 10.5, fontWeight: FontWeight.bold),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      if (recentBalls.isNotEmpty) ...[
-                        const SizedBox(width: 6),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: recentBalls.map((d) {
-                            final label = _getDeliveryLabel(d);
-                            final isW = d.isWicket;
-                            final isBdry = d.runsBatter == 4 || d.runsBatter == 6;
-                            return Container(
-                              margin: const EdgeInsets.only(left: 3),
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                              decoration: BoxDecoration(
-                                color: isW
-                                    ? const Color(0xFFDC2626)
-                                    : (isBdry
-                                        ? (d.runsBatter == 6 ? const Color(0xFF7C3AED) : const Color(0xFF0284C7))
-                                        : const Color(0xFF374151)),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                label,
-                                style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
     );
   }
 
@@ -1050,7 +746,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       _buildTournamentChip(
                         id: 'all',
-                        name: 'All Tournaments',
+                        name: 'All Matches',
                         matchCount: db.matches.length,
                         hasLive:
                             db.matches.any((m) => m.status == MatchStatus.live),
@@ -1063,6 +759,25 @@ class _HomeScreenState extends State<HomeScreen> {
                           });
                         },
                       ),
+                      if (db.matches.any((m) => m.isStandalone))
+                        _buildTournamentChip(
+                          id: 'quick',
+                          name: 'Quick Matches',
+                          matchCount:
+                              db.matches.where((m) => m.isStandalone).length,
+                          hasLive: db.matches.any((m) =>
+                              m.isStandalone && m.status == MatchStatus.live),
+                          isSelected: _selectedTournamentId == 'quick',
+                          onTap: () {
+                            setState(() {
+                              _selectedTournamentId =
+                                  _selectedTournamentId == 'quick'
+                                      ? 'all'
+                                      : 'quick';
+                              _tournamentSearchController.clear();
+                            });
+                          },
+                        ),
                       ...topTournaments.map((tourn) {
                     final tourMatches = db.matches.where((m) => m.tournamentId == tourn.id).toList();
                     final hasLive = tourMatches.any((m) => m.status == MatchStatus.live);
