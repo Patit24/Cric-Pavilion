@@ -16,6 +16,7 @@ import 'tournaments/create_tournament_dialog.dart';
 import 'tournaments/tournament_hub_screen.dart';
 import 'auction/auction_screen.dart';
 import 'matches/match_detail_screen.dart';
+import 'matches/all_live_matches_screen.dart';
 import 'matches/create_direct_match_dialog.dart';
 import '../../widgets/activity_audit_dialog.dart';
 import '../../widgets/organize_hub_modal.dart';
@@ -78,13 +79,20 @@ class _HomeScreenState extends State<HomeScreen> {
         final tourn = db.getTournament(m.tournamentId);
         final tournName = tourn?.name.toLowerCase() ?? '';
         final tournShort = tourn?.shortName.toLowerCase() ?? '';
-        final teamA = db.getTeam(m.teamAId)?.name.toLowerCase() ?? '';
-        final teamB = db.getTeam(m.teamBId)?.name.toLowerCase() ?? '';
+        final teamAObj = db.getTeam(m.teamAId);
+        final teamBObj = db.getTeam(m.teamBId);
+        final teamA = teamAObj?.name.toLowerCase() ?? '';
+        final teamB = teamBObj?.name.toLowerCase() ?? '';
+        final teamAShort = teamAObj?.shortName.toLowerCase() ?? '';
+        final teamBShort = teamBObj?.shortName.toLowerCase() ?? '';
         final venue = m.venue.toLowerCase();
         final stage = m.stage.toLowerCase();
 
         final matchesTourn = tournName.contains(searchQuery) || tournShort.contains(searchQuery);
-        final matchesTeam = teamA.contains(searchQuery) || teamB.contains(searchQuery);
+        final matchesTeam = teamA.contains(searchQuery) ||
+            teamB.contains(searchQuery) ||
+            teamAShort.contains(searchQuery) ||
+            teamBShort.contains(searchQuery);
         final matchesOther = venue.contains(searchQuery) || stage.contains(searchQuery);
 
         return matchesTourn || matchesTeam || matchesOther;
@@ -92,7 +100,14 @@ class _HomeScreenState extends State<HomeScreen> {
       return true;
     }).toList();
 
-    final liveMatches = filteredMatches.where((m) => m.status == MatchStatus.live).toList();
+    final liveMatches = filteredMatches
+        .where((m) => m.status == MatchStatus.live)
+        .toList()
+      ..sort((a, b) {
+        final cmp = b.viewCount.compareTo(a.viewCount);
+        if (cmp != 0) return cmp;
+        return b.dateTime.compareTo(a.dateTime);
+      });
     final pastMatches = filteredMatches.where((m) => m.status == MatchStatus.completed).toList();
     final upcomingMatches = filteredMatches.where((m) => m.status == MatchStatus.scheduled || m.status == MatchStatus.toss).toList();
 
@@ -975,7 +990,7 @@ class _HomeScreenState extends State<HomeScreen> {
               controller: _tournamentSearchController,
               style: const TextStyle(color: Color(0xFF18243A), fontSize: 13.5, fontWeight: FontWeight.w500),
               decoration: InputDecoration(
-                hintText: 'Search live matches & results by tournament (e.g. BPL, IPL)...',
+                hintText: 'Search matches by match name, team, or tournament...',
                 hintStyle: const TextStyle(color: Color(0xFFA0AABD), fontSize: 12.5),
                 prefixIcon: const Icon(Icons.search, color: Color(0xFF426BFA), size: 19),
                 suffixIcon: hasFilter
@@ -1189,85 +1204,149 @@ class _HomeScreenState extends State<HomeScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Live Matches Section (Handles multiple simultaneous live matches)
+          // Live Matches Section (Top 4 by views on Home + View All Live page)
           if (liveMatches.isNotEmpty) ...[
-            if (liveMatches.length > 1 || hasSearchFilter)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        const PulsingLiveDot(color: Color(0xFFEF4444), size: 7.5),
-                        const SizedBox(width: 6),
-                        Text(
-                          hasSearchFilter
-                              ? '${liveMatches.length} LIVE IN $filterTitle'.toUpperCase()
-                              : '${liveMatches.length} MATCHES LIVE NOW',
-                          style: const TextStyle(
-                            color: Color(0xFF0F172A),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 0.6,
+            Builder(builder: (context) {
+              final displayedLive = liveMatches.take(4).toList();
+              final hasMoreLive = liveMatches.length > 4;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (liveMatches.length > 1 || hasSearchFilter)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              const PulsingLiveDot(color: Color(0xFFEF4444), size: 7.5),
+                              const SizedBox(width: 6),
+                              Text(
+                                hasSearchFilter
+                                    ? '${liveMatches.length} LIVE IN $filterTitle'.toUpperCase()
+                                    : (hasMoreLive
+                                        ? 'TOP ${displayedLive.length} LIVE (${liveMatches.length} TOTAL)'
+                                        : '${liveMatches.length} MATCHES LIVE NOW'),
+                                style: const TextStyle(
+                                  color: Color(0xFF0F172A),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.6,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                      ],
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (hasSearchFilter)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 10),
+                                  child: InkWell(
+                                    onTap: () {
+                                      setState(() {
+                                        _tournamentSearchController.clear();
+                                        _selectedTournamentId = 'all';
+                                      });
+                                    },
+                                    child: const Text(
+                                      'Clear Filter',
+                                      style: TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold),
+                                    ),
+                                  ),
+                                ),
+                              InkWell(
+                                onTap: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (_) => const AllLiveMatchesScreen()),
+                                  );
+                                },
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'All Live (${liveMatches.length})',
+                                      style: const TextStyle(
+                                        color: Color(0xFF009270),
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    const Icon(Icons.chevron_right, size: 15, color: Color(0xFF009270)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                    if (hasSearchFilter)
-                      InkWell(
-                        onTap: () {
-                          setState(() {
-                            _tournamentSearchController.clear();
-                            _selectedTournamentId = 'all';
-                          });
+                  ...displayedLive.map((lm) {
+                    final inn1 = db.inningsList.where((i) => i.matchId == lm.id && i.inningsNumber == 1).firstOrNull;
+                    final inn2 = db.inningsList.where((i) => i.matchId == lm.id && i.inningsNumber == 2).firstOrNull;
+                    final activeInn = inn2 ?? inn1;
+                    final teamA = db.getTeam(lm.teamAId) ?? MockDatabase.emptyTeam;
+                    final teamB = db.getTeam(lm.teamBId) ?? MockDatabase.emptyTeam;
+                    final striker = activeInn != null ? db.getPlayer(activeInn.currentStrikerId) : null;
+                    final nonStriker = activeInn != null ? db.getPlayer(activeInn.currentNonStrikerId) : null;
+                    final bowler = activeInn != null ? db.getPlayer(activeInn.currentBowlerId) : null;
+
+                    final strikerCard = db.battingScorecards
+                        .where((b) => b.inningsId == activeInn?.id && b.playerId == striker?.id)
+                        .firstOrNull;
+                    final nonStrikerCard = db.battingScorecards
+                        .where((b) => b.inningsId == activeInn?.id && b.playerId == nonStriker?.id)
+                        .firstOrNull;
+                    final bowlerCard = db.bowlingScorecards
+                        .where((b) => b.inningsId == activeInn?.id && b.playerId == bowler?.id)
+                        .firstOrNull;
+
+                    if (activeInn == null) return const SizedBox.shrink();
+
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: _buildCricbuzzLiveScorecard(
+                        context,
+                        db,
+                        lm,
+                        activeInn,
+                        teamA,
+                        teamB,
+                        striker,
+                        nonStriker,
+                        bowler,
+                        strikerCard,
+                        nonStrikerCard,
+                        bowlerCard,
+                      ),
+                    );
+                  }),
+                  if (hasMoreLive)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const AllLiveMatchesScreen()),
+                          );
                         },
-                        child: const Text(
-                          'Show All Live',
-                          style: TextStyle(color: Color(0xFF00F5A0), fontSize: 11, fontWeight: FontWeight.bold),
+                        icon: const Icon(Icons.live_tv_rounded, size: 17),
+                        label: Text(
+                          'View All ${liveMatches.length} Live Matches (${liveMatches.length - 4} more)',
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF009270),
+                          side: const BorderSide(color: Color(0xFF10B981)),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         ),
                       ),
-                  ],
-                ),
-              ),
-            ...liveMatches.map((lm) {
-              final inn1 = db.inningsList.where((i) => i.matchId == lm.id && i.inningsNumber == 1).firstOrNull;
-              final inn2 = db.inningsList.where((i) => i.matchId == lm.id && i.inningsNumber == 2).firstOrNull;
-              final activeInn = inn2 ?? inn1;
-              final teamA = db.getTeam(lm.teamAId) ?? MockDatabase.emptyTeam;
-              final teamB = db.getTeam(lm.teamBId) ?? MockDatabase.emptyTeam;
-              final striker = activeInn != null ? db.getPlayer(activeInn.currentStrikerId) : null;
-              final nonStriker = activeInn != null ? db.getPlayer(activeInn.currentNonStrikerId) : null;
-              final bowler = activeInn != null ? db.getPlayer(activeInn.currentBowlerId) : null;
-
-              final strikerCard = db.battingScorecards
-                  .where((b) => b.inningsId == activeInn?.id && b.playerId == striker?.id)
-                  .firstOrNull;
-              final nonStrikerCard = db.battingScorecards
-                  .where((b) => b.inningsId == activeInn?.id && b.playerId == nonStriker?.id)
-                  .firstOrNull;
-              final bowlerCard = db.bowlingScorecards
-                  .where((b) => b.inningsId == activeInn?.id && b.playerId == bowler?.id)
-                  .firstOrNull;
-
-              if (activeInn == null) return const SizedBox.shrink();
-
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: _buildCricbuzzLiveScorecard(
-                  context,
-                  db,
-                  lm,
-                  activeInn,
-                  teamA,
-                  teamB,
-                  striker,
-                  nonStriker,
-                  bowler,
-                  strikerCard,
-                  nonStrikerCard,
-                  bowlerCard,
-                ),
+                    ),
+                ],
               );
             }),
           ] else if (selectedFilter == 'live') ...[
