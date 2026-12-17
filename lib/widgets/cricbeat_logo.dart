@@ -106,33 +106,30 @@ class CricBeatBallMark extends StatelessWidget {
     return Container(
       width: size,
       height: size,
+      padding: EdgeInsets.all(size * 0.06),
       decoration: BoxDecoration(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(size * 0.28),
-        gradient: LinearGradient(
-          colors: inverted
-              ? [Colors.white, const Color(0xFFECFDF5)]
-              : [const Color(0xFF12B98A), const Color(0xFF0B936D)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
         border: Border.all(
-          color: inverted
-              ? const Color(0xFF12B98A).withValues(alpha: 0.45)
-              : Colors.white.withValues(alpha: 0.45),
-          width: math.max(1.2, size * 0.04),
+          color: const Color(0xFF12B98A).withValues(alpha: inverted ? 0.45 : 0.28),
+          width: math.max(1.0, size * 0.035),
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF065F46).withValues(alpha: inverted ? 0.14 : 0.28),
-            blurRadius: size * 0.32,
-            offset: Offset(0, size * 0.1),
+            color: const Color(0xFF065F46).withValues(alpha: inverted ? 0.14 : 0.18),
+            blurRadius: size * 0.28,
+            offset: Offset(0, size * 0.08),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(size * 0.26),
-        child: CustomPaint(
-          painter: _CricBeatEmblemPainter(inverted: inverted),
+        borderRadius: BorderRadius.circular(size * 0.22),
+        child: Image.asset(
+          'assets/images/scoreio_logo.png',
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => CustomPaint(
+            painter: _CricBeatEmblemPainter(inverted: inverted),
+          ),
         ),
       ),
     );
