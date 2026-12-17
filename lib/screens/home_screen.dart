@@ -694,9 +694,19 @@ class _HomeScreenState extends State<HomeScreen> {
           Color statusColor;
 
           if (isLive) {
-            statusText = activeInn != null
-                ? 'CRR: ${activeInn.runRate.toStringAsFixed(1)} • ${activeInn.oversStr} ov'
-                : 'Match in progress';
+            if (inn2 != null && inn1 != null) {
+              final target = inn1.totalRuns + 1;
+              final need = (target - inn2.totalRuns).clamp(0, 9999);
+              final ballsLeft = ((m.overs * 6) - inn2.legalBalls).clamp(0, m.overs * 6);
+              final chaseTeam = inn2.battingTeamId == teamA.id ? teamA.shortName : teamB.shortName;
+              statusText = need <= 0
+                  ? '$chaseTeam reached target ($target)'
+                  : '$chaseTeam need $need runs in $ballsLeft balls • Target $target';
+            } else {
+              statusText = activeInn != null
+                  ? 'CRR: ${activeInn.runRate.toStringAsFixed(1)} • ${activeInn.oversStr} ov'
+                  : 'Match in progress';
+            }
             statusColor = const Color(0xFF10B981);
           } else if (isCompleted) {
             statusText = m.winnerId != null
@@ -1652,15 +1662,126 @@ class _HomeScreenState extends State<HomeScreen> {
         .toList();
     final recent6 = recentDeliveries.reversed.take(6).toList().reversed.toList();
 
+    final inn1 = db.inningsList
+        .where((i) => i.matchId == match.id && i.inningsNumber == 1)
+        .firstOrNull;
+    final inn2 = db.inningsList
+        .where((i) => i.matchId == match.id && i.inningsNumber == 2)
+        .firstOrNull;
+
+    Innings? inningsForTeam(String teamId) {
+      if (inn2 != null && inn2.battingTeamId == teamId) return inn2;
+      if (inn1 != null && inn1.battingTeamId == teamId) return inn1;
+      return null;
+    }
+
+    final teamAInn = inningsForTeam(teamA.id);
+    final teamBInn = inningsForTeam(teamB.id);
+
+    final bool isSecondInnings = inn2 != null && inn1 != null;
+    final String battingTeamName =
+        innings.battingTeamId == teamA.id ? teamA.name : teamB.name;
+    String statusLine;
+    if (isSecondInnings) {
+      final target = inn1.totalRuns + 1;
+      final runsNeeded = (target - inn2.totalRuns).clamp(0, 9999);
+      final totalBalls = match.overs * 6;
+      final ballsRemaining = (totalBalls - inn2.legalBalls).clamp(0, totalBalls);
+      statusLine = runsNeeded <= 0
+          ? '$battingTeamName reached target ($target)'
+          : '$battingTeamName need $runsNeeded runs in $ballsRemaining balls • Target $target';
+    } else {
+      statusLine =
+          '$battingTeamName batting • CRR ${innings.runRate.toStringAsFixed(2)}';
+    }
+
+    Widget buildTeamColumn(Team t, Innings? tInn, bool isBattingNow) {
+      final img = safeImageProvider(t.logoUrl);
+      return Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: isBattingNow
+                    ? const Color(0xFF10B981)
+                    : const Color(0xFFE2E8F0),
+                width: isBattingNow ? 2 : 1.2,
+              ),
+            ),
+            child: CircleAvatar(
+              radius: 22,
+              backgroundColor: t.primaryColor.withValues(alpha: 0.14),
+              backgroundImage: img,
+              child: img == null
+                  ? Text(
+                      t.shortName,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                        color: t.primaryColor,
+                      ),
+                    )
+                  : null,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            t.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Color(0xFF0F172A),
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 3),
+          if (tInn != null) ...[
+            ScoreNumberTicker(
+              text: '${tInn.totalRuns}/${tInn.wickets}',
+              style: TextStyle(
+                color: isBattingNow
+                    ? const Color(0xFF059669)
+                    : const Color(0xFF0F172A),
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            Text(
+              '(${tInn.oversStr})',
+              style: const TextStyle(
+                color: Color(0xFF64748B),
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ] else
+            const Text(
+              'Yet to bat',
+              style: TextStyle(
+                color: Color(0xFF94A3B8),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+        ],
+      );
+    }
+
     return GlassCard(
       padding: EdgeInsets.zero,
       borderRadius: 22,
-      borderColor: const Color(0x55FF5662),
-      glowColor: const Color(0xFFFF5662),
+      borderColor: const Color(0x3310B981),
+      glowColor: const Color(0xFF10B981),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header Bar
+          // Top Header: ★ LIVE pill + Format / Overs
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
             decoration: const BoxDecoration(
@@ -1672,34 +1793,64 @@ class _HomeScreenState extends State<HomeScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    const PulsingLiveDot(color: Color(0xFFFF5662), size: 7.5),
-                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 3.5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.star_rounded,
+                              color: Colors.white, size: 12),
+                          SizedBox(width: 4),
+                          Text(
+                            'LIVE',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     if (tourn != null) ...[
+                      const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        margin: const EdgeInsets.only(right: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 2.5),
                         decoration: BoxDecoration(
                           color: const Color(0xFF13B98A).withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(5),
-                          border: Border.all(color: const Color(0xFF13B98A).withValues(alpha: 0.4), width: 0.8),
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                          tourn.shortName.isNotEmpty ? tourn.shortName.toUpperCase() : tourn.name.toUpperCase(),
-                          style: const TextStyle(color: Color(0xFF0F766E), fontSize: 9.5, fontWeight: FontWeight.w800),
+                          tourn.shortName.isNotEmpty
+                              ? tourn.shortName.toUpperCase()
+                              : tourn.name.toUpperCase(),
+                          style: const TextStyle(
+                              color: Color(0xFF0F766E),
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800),
                         ),
                       ),
                     ],
-                    Text(
-                      '${match.stage.toUpperCase()} • LIVE',
-                      style: const TextStyle(color: Color(0xFFFF5662), fontSize: 11, fontWeight: FontWeight.w800),
-                    ),
                   ],
                 ),
                 Flexible(
                   child: Text(
-                    tourn != null ? '${tourn.name} • ${match.venue}' : match.venue,
-                    style: const TextStyle(color: Color(0xFF74829A), fontSize: 11.5, fontWeight: FontWeight.w600),
+                    '${match.matchFormat ?? "${match.overs} Ov"} • ${innings.oversStr} Ov',
+                    style: const TextStyle(
+                      color: Color(0xFF475569),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -1712,56 +1863,72 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Live Teams & Overs
+                // 3-Column Team Matchup with Logos
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
-                      child: Text(
-                        teamA.name,
-                        style: const TextStyle(color: Color(0xFF18243A), fontSize: 17, fontWeight: FontWeight.w800),
-                        overflow: TextOverflow.ellipsis,
+                      child: buildTeamColumn(
+                        teamA,
+                        teamAInn,
+                        innings.battingTeamId == teamA.id,
                       ),
                     ),
-                    Row(
-                      children: [
-                        ScoreNumberTicker(
-                          text: '${innings.totalRuns}/${innings.wickets} ',
-                          style: const TextStyle(
-                            color: Color(0xFF13B98A),
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
+                    Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 8),
+                      padding: const EdgeInsets.all(9),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFF1F5F9),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Text(
+                        'VS',
+                        style: TextStyle(
+                          color: Color(0xFF64748B),
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w900,
                         ),
-                        Text(
-                          '(${innings.oversStr} ov)',
-                          style: const TextStyle(
-                            color: Color(0xFF74829A),
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
+                      ),
+                    ),
+                    Expanded(
+                      child: buildTeamColumn(
+                        teamB,
+                        teamBInn,
+                        innings.battingTeamId == teamB.id,
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 3),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(teamB.name, style: const TextStyle(color: Color(0xFF74829A), fontSize: 13.5, fontWeight: FontWeight.w600)),
-                    Text(
-                      'CRR: ${innings.runRate.toStringAsFixed(2)}',
-                      style: const TextStyle(
-                        color: Color(0xFF74829A),
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: [FontFeature.tabularFigures()],
+                const SizedBox(height: 12),
+
+                // Mint-Emerald Status Pill (1st Inn: Runs/CRR | 2nd Inn: Target & Runs in Balls)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD1FAE5).withValues(alpha: 0.65),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.bolt_rounded,
+                          size: 15, color: Color(0xFF059669)),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          statusLine,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Color(0xFF065F46),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
 
                 const Divider(color: Color(0x1418243A), height: 20),
