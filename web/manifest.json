@@ -1,11 +1,11 @@
 {
-    "name": "CricBeat",
-    "short_name": "CricBeat",
+    "name": "Score Io",
+    "short_name": "Score Io",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#12B98A",
     "theme_color": "#12B98A",
-    "description": "CricBeat - Live Cricket Match Centre, Real-Time Ball-by-Ball Scoring & Tournament Management",
+    "description": "Score Io - Live Cricket Match Centre, Real-Time Ball-by-Ball Scoring & Tournament Management",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

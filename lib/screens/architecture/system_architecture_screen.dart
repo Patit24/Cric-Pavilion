@@ -11,7 +11,7 @@ class SystemArchitectureScreen extends StatefulWidget {
 
 class _SystemArchitectureScreenState extends State<SystemArchitectureScreen> {
   String _selectedCategory = 'all';
-  String _lastProbeOutput = 'Tap any live probe button below to exercise CricBeat runtime primitives.';
+  String _lastProbeOutput = 'Tap any live probe button below to exercise Score Io runtime primitives.';
   final _keyController = TextEditingController(text: 'match_live_101');
 
   static const List<_ArchPillar> _pillars = [
@@ -205,7 +205,7 @@ class _SystemArchitectureScreenState extends State<SystemArchitectureScreen> {
             SizedBox(width: 8),
             Expanded(
               child: Text(
-                'CricBeat System Architecture',
+                'Score Io System Architecture',
                 style: TextStyle(color: GlassTokens.inkPrimary, fontSize: 16, fontWeight: FontWeight.w900),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -406,7 +406,7 @@ class _SystemArchitectureScreenState extends State<SystemArchitectureScreen> {
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
-                                  'CricBeat: ${p.inCricBeat}',
+                                  'Score Io: ${p.inCricBeat}',
                                   style: const TextStyle(color: GlassTokens.inkPrimary, fontSize: 10.5, fontWeight: FontWeight.w600),
                                 ),
                               ),

@@ -1410,7 +1410,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 _buildEmptySearchResultsCard(context, searchQuery)
               else if (liveAuction == null)
                 _buildEmptyStateCard(
-                  title: 'Welcome to CricBeat',
+                  title: 'Welcome to Score Io',
                   subtitle: 'No live matches or auctions at this moment. Match results and active auctions will appear here automatically.',
                   actionLabel: 'Organize Match / Tournament',
                   onAction: () => OrganizeHubModal.show(context),

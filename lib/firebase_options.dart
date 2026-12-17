@@ -45,7 +45,7 @@ class DefaultFirebaseOptions {
     appId: '1:353831839667:web:9e36297e8a565b6a2f0dc6',
     messagingSenderId: '353831839667',
     projectId: 'cricpavilion-750c5',
-    authDomain: 'cricpavilion-750c5.firebaseapp.com',
+    authDomain: 'scoreio.live',
     storageBucket: 'cricpavilion-750c5.firebasestorage.app',
     measurementId: 'G-1NF4LFZEV8',
   );
@@ -81,7 +81,7 @@ class DefaultFirebaseOptions {
     appId: '1:353831839667:web:9db4775e4c80f90d2f0dc6',
     messagingSenderId: '353831839667',
     projectId: 'cricpavilion-750c5',
-    authDomain: 'cricpavilion-750c5.firebaseapp.com',
+    authDomain: 'scoreio.live',
     storageBucket: 'cricpavilion-750c5.firebasestorage.app',
     measurementId: 'G-R4H7T58QHH',
   );

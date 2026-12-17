@@ -4311,7 +4311,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                                       constraints: const BoxConstraints(),
                                       onPressed: () {
                                         final link =
-                                            'https://cricpavilion-750c5.web.app/?teamJoin=${t.id}&tournId=${tourn.id}';
+                                            'https://scoreio.live/?teamJoin=${t.id}&tournId=${tourn.id}';
                                         Clipboard.setData(ClipboardData(text: link));
                                         ScaffoldMessenger.of(context).showSnackBar(
                                           SnackBar(
@@ -5989,7 +5989,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
                   captainMobile: captainMobileCtrl.text.trim(),
                 );
                 final joinLink =
-                    'https://cricpavilion-750c5.web.app/?teamJoin=${added.id}&tournId=${tourn.id}';
+                    'https://scoreio.live/?teamJoin=${added.id}&tournId=${tourn.id}';
                 Clipboard.setData(ClipboardData(text: joinLink));
                 Navigator.pop(ctx);
                 ScaffoldMessenger.of(context).showSnackBar(

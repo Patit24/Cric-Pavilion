@@ -63,7 +63,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen>
     final origin = Uri.base.origin;
     final base = (kIsWeb && origin.isNotEmpty && !origin.startsWith('file://'))
         ? origin
-        : 'https://cricpavilion-750c5.web.app';
+        : 'https://scoreio.live';
     return '$base/match/${match.id}/live';
   }
 

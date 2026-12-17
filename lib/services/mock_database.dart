@@ -4881,8 +4881,8 @@ class MockDatabase extends ChangeNotifier {
     }
   }
 
-  static const String websiteUrl = 'https://cricpavilion-750c5.web.app';
-  static const String appDownloadUrl = 'https://cricpavilion-750c5.web.app/#download';
+  static const String websiteUrl = 'https://scoreio.live';
+  static const String appDownloadUrl = 'https://scoreio.live/#download';
   static const String whatsappSenderNumber = '919609079663';
 
   List<WhatsAppNotification> getMatchResultNotifications(String matchId) {

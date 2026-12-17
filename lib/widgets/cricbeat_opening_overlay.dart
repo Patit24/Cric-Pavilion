@@ -173,11 +173,11 @@ class _CricBeatOpeningOverlayState extends State<CricBeatOpeningOverlay>
                                 ),
                                 children: [
                                   TextSpan(
-                                    text: 'Cric',
+                                    text: 'Score',
                                     style: TextStyle(color: Colors.white),
                                   ),
                                   TextSpan(
-                                    text: 'Beat',
+                                    text: ' Io',
                                     style: TextStyle(color: Color(0xFF052E24)),
                                   ),
                                 ],
@@ -198,7 +198,7 @@ class _CricBeatOpeningOverlayState extends State<CricBeatOpeningOverlay>
                               ),
                             ),
                             child: const Text(
-                              'LIVE SCORING  •  TOURNAMENTS  •  AUCTIONS',
+                              'LIVE SCORING  •  TOURNAMENTS  •  SCOREIO.LIVE',
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 10.5,

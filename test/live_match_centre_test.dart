@@ -263,8 +263,8 @@ void main() {
       for (final n in notifs) {
         expect(n.messageType, equals('MATCH_RESULT'));
         expect(n.status, equals(WhatsAppNotificationStatus.sent));
-        expect(n.messageBody, contains('https://cricpavilion-750c5.web.app'));
-        expect(n.messageBody, contains('https://cricpavilion-750c5.web.app/#download'));
+        expect(n.messageBody, contains('https://scoreio.live'));
+        expect(n.messageBody, contains('https://scoreio.live/#download'));
         expect(n.messageBody, contains('/match/${match.id}/live'));
       }
     });

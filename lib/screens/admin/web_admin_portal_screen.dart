@@ -22,7 +22,7 @@ class _WebAdminPortalScreenState extends State<WebAdminPortalScreen>
 
   late final TabController _tabController;
   final TextEditingController _emailCtrl =
-      TextEditingController(text: 'admin@cricbeat.app');
+      TextEditingController(text: 'admin@scoreio.live');
   final TextEditingController _pinCtrl = TextEditingController();
   final TextEditingController _searchCtrl = TextEditingController();
 
@@ -66,7 +66,7 @@ class _WebAdminPortalScreenState extends State<WebAdminPortalScreen>
     if (db.currentUser == null) {
       final adminUser = UserAccount(
         id: 'admin_web_portal',
-        fullName: 'CricBeat Web Admin',
+        fullName: 'Score Io Web Admin',
         email: email,
         mobileNumber: '',
         passwordHash: 'CricAdmin!2026',
@@ -135,7 +135,7 @@ class _WebAdminPortalScreenState extends State<WebAdminPortalScreen>
                 color: Color(0xFF34D399), size: 22),
             const SizedBox(width: 10),
             const Text(
-              'CricBeat Web Admin Portal',
+              'Score Io Web Admin Portal',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
             ),
             const SizedBox(width: 10),
@@ -296,7 +296,7 @@ class _WebAdminPortalScreenState extends State<WebAdminPortalScreen>
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'CricBeat Web Admin',
+                          'Score Io Web Admin',
                           style: TextStyle(
                               fontSize: 18, fontWeight: FontWeight.w900),
                         ),

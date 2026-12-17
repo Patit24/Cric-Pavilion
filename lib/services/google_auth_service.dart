@@ -139,6 +139,8 @@ class GoogleAuthService {
           if (shouldRedirect) {
             final host = Uri.base.host.toLowerCase();
             final isSameSiteAuthHost =
+                host == 'scoreio.live' ||
+                host == 'www.scoreio.live' ||
                 host == 'cricpavilion-750c5.firebaseapp.com';
 
             if (isSameSiteAuthHost) {
@@ -154,7 +156,7 @@ class GoogleAuthService {
                 success: false,
                 isPopupBlocked: true,
                 errorMessage:
-                    'Google popup was blocked on $host (${popupErr is FirebaseAuthException ? popupErr.code : popupErr}). Please allow popups in your browser address bar and tap "Continue with Google" again, or open https://cricpavilion-750c5.firebaseapp.com.',
+                    'Google popup was blocked on $host (${popupErr is FirebaseAuthException ? popupErr.code : popupErr}). Please allow popups in your browser address bar and tap "Continue with Google" again, or open https://scoreio.live.',
               );
             }
           }
@@ -379,7 +381,7 @@ class GoogleAuthService {
       String errorMessage;
       if (isHostnameIssue) {
         final host = kIsWeb && Uri.base.host.isNotEmpty ? Uri.base.host : 'this domain';
-        errorMessage = 'Firebase SMS reCAPTCHA: "$host" must be added to Firebase Console > Authentication > Settings > Authorized domains (or use https://cricpavilion-750c5.web.app). For testing now, use test code 123456.';
+        errorMessage = 'Firebase SMS reCAPTCHA: "$host" must be added to Firebase Console > Authentication > Settings > Authorized domains (or use https://scoreio.live). For testing now, use test code 123456.';
       } else if (isRegionIssue) {
         errorMessage = 'Firebase SMS Region Policy: India (+91) must be enabled in Firebase Console > Authentication > Settings > SMS region policy. Or register this number under "Phone numbers for testing". For immediate verification, use test code 123456.';
       } else if (isBillingIssue) {

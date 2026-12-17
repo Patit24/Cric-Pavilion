@@ -150,7 +150,7 @@ class _TeamSelfRegisterScreenState extends State<TeamSelfRegisterScreen> {
     final team = db.getTeam(widget.teamId);
     final tournId = widget.tournamentId ?? team?.tournamentId ?? '';
     final tourn = tournId.isNotEmpty ? db.getTournament(tournId) : null;
-    final joinUrl = 'https://cricpavilion-750c5.web.app/?teamJoin=${widget.teamId}'
+    final joinUrl = 'https://scoreio.live/?teamJoin=${widget.teamId}'
         '${tournId.isNotEmpty ? '&tournId=$tournId' : ''}';
 
     return GlassScaffoldBackground(
@@ -209,7 +209,7 @@ class _TeamSelfRegisterScreenState extends State<TeamSelfRegisterScreen> {
                         ElevatedButton(
                           onPressed: () => Navigator.of(context).pushReplacementNamed('/'),
                           style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF009270), foregroundColor: Colors.white),
-                          child: const Text('Go to CricBeat Home'),
+                          child: const Text('Go to Score Io Home'),
                         ),
                       ],
                     ],

@@ -32,7 +32,7 @@ class TotpService {
   static String generateOtpAuthUri({
     required String email,
     required String secret,
-    String issuer = 'CricBeat',
+    String issuer = 'Score Io',
   }) {
     final cleanSecret = secret.replaceAll(' ', '').toUpperCase();
     final encodedIssuer = Uri.encodeComponent(issuer);

@@ -52,7 +52,7 @@ class PrivacyPolicyDialog extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               const Text(
-                'Effective Date: April 2026 • Google Play Compliant',
+                'Effective Date: December 2026 • Google Play Compliant • scoreio.live',
                 style: TextStyle(color: GlassTokens.inkMuted, fontSize: 11),
               ),
               const Divider(color: GlassTokens.glassHairline, height: 20),
@@ -65,14 +65,14 @@ class PrivacyPolicyDialog extends StatelessWidget {
                     children: [
                       _buildSectionTitle('1. Overview & Transparency'),
                       _buildParagraph(
-                        'CricBeat ("we", "our", or "us") respects your privacy and is committed to protecting your personal data in accordance with Google Play Developer Program Policies. This privacy policy describes how we collect, store, and protect your information.',
+                        'Score Io ("we", "our", or "us"), operated at https://scoreio.live, respects your privacy and is committed to protecting your personal data in accordance with Google Play Developer Program Policies. This privacy policy & terms notice describes how we collect, store, and protect your information.',
                       ),
                       const SizedBox(height: 14),
 
                       _buildSectionTitle('2. Information We Collect'),
                       _buildBulletPoint('Personal Identifiers: Full name and contact mobile number provided during optional registration.'),
                       _buildBulletPoint('Player Career Data: Batting, bowling, and fielding scores generated during certified tournament matches.'),
-                      _buildBulletPoint('Device & Session Data: Non-sensitive device identifiers used strictly to prevent unauthorized PIN tampering or fraud during live auctions.'),
+                      _buildBulletPoint('Third-Party Services (Firebase & AdMob): We use Google Firebase (Authentication and Cloud Firestore) to store tournament/match data securely, and Google AdMob to display non-intrusive banner ads on mobile.'),
                       const SizedBox(height: 14),
 
                       _buildSectionTitle('3. Purpose of Data Processing'),
@@ -95,7 +95,7 @@ class PrivacyPolicyDialog extends StatelessWidget {
 
                       _buildSectionTitle('6. Contact & Support'),
                       _buildParagraph(
-                        'For questions or privacy requests regarding your data, contact us at privacy@cricbeat.app.',
+                        'For questions, terms inquiries, or privacy/deletion requests regarding your data, contact us at privacy@scoreio.live or visit https://scoreio.live.',
                       ),
                     ],
                   ),

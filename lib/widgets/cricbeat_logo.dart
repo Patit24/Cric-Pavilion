@@ -51,8 +51,8 @@ class CricBeatLogo extends StatelessWidget {
                   height: 1.0,
                 ),
                 children: const [
-                  TextSpan(text: 'Cric', style: TextStyle(color: Colors.white)),
-                  TextSpan(text: 'Beat', style: TextStyle(color: Color(0xFF12B98A))),
+                  TextSpan(text: 'Score', style: TextStyle(color: Colors.white)),
+                  TextSpan(text: ' Io', style: TextStyle(color: Color(0xFF12B98A))),
                 ],
               ),
             ),
@@ -78,8 +78,8 @@ class CricBeatLogo extends StatelessWidget {
                 height: 1.0,
               ),
               children: const [
-                TextSpan(text: 'Cric', style: TextStyle(color: GlassTokens.inkPrimary)),
-                TextSpan(text: 'Beat', style: TextStyle(color: Color(0xFF12B98A))),
+                TextSpan(text: 'Score', style: TextStyle(color: GlassTokens.inkPrimary)),
+                TextSpan(text: ' Io', style: TextStyle(color: Color(0xFF12B98A))),
               ],
             ),
           ),
