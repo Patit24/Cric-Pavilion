@@ -3,21 +3,26 @@ import 'package:provider/provider.dart';
 import '../models/models.dart';
 import '../services/mock_database.dart';
 import '../theme/neo_glass_theme.dart';
+import '../utils/image_provider_helper.dart';
 import 'auth_modal_dialog.dart';
 import 'privacy_policy_dialog.dart';
 import 'google_auth_setup_dialog.dart';
 
 class AccountAuthPill extends StatelessWidget {
   final bool compact;
+  final bool avatarOnly;
 
-  const AccountAuthPill({super.key, this.compact = false});
+  const AccountAuthPill({
+    super.key,
+    this.compact = false,
+    this.avatarOnly = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final db = context.watch<MockDatabase>();
     final isAuth = db.isAuthenticated;
     final user = db.currentUser;
-    final role = db.currentRole;
 
     if (!isAuth) {
       return InkWell(
@@ -28,75 +33,152 @@ class AccountAuthPill extends StatelessWidget {
           );
         },
         borderRadius: BorderRadius.circular(20),
-        child: Container(
-          padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12, vertical: 5),
-          decoration: BoxDecoration(
-            color: NeoGlassTheme.neonEmerald.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: NeoGlassTheme.neonEmerald.withValues(alpha: 0.6), width: 1.2),
-            boxShadow: [
-              NeoGlassTheme.neoDarkShadow,
-              NeoGlassTheme.neoGlowShadow(NeoGlassTheme.neonEmerald, opacity: 0.15),
-            ],
-          ),
+        child: avatarOnly
+            ? Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircleAvatar(
+                      radius: 14,
+                      backgroundColor: Color(0xFFECFDF5),
+                      child: Icon(Icons.person_outline,
+                          size: 16, color: Color(0xFF059669)),
+                    ),
+                    SizedBox(width: 2),
+                    Icon(Icons.keyboard_arrow_down,
+                        size: 15, color: Color(0xFF475569)),
+                  ],
+                ),
+              )
+            : Container(
+                padding: EdgeInsets.symmetric(
+                    horizontal: compact ? 10 : 14, vertical: compact ? 6 : 10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x0D0F172A),
+                      blurRadius: 10,
+                      offset: Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const CircleAvatar(
+                      radius: 14,
+                      backgroundColor: Color(0xFFECFDF5),
+                      child: Icon(Icons.lock_outline,
+                          size: 14, color: Color(0xFF059669)),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        compact ? 'Login' : 'Sign In',
+                        style: const TextStyle(
+                          color: Color(0xFF0F172A),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.keyboard_arrow_down,
+                        size: 16, color: Color(0xFF64748B)),
+                  ],
+                ),
+              ),
+      );
+    }
+
+    final linkedPlayer = user?.linkedPlayerId != null
+        ? db.getPlayer(user!.linkedPlayerId!)
+        : null;
+    final avatarImg = safeImageProvider(linkedPlayer?.photoUrl ?? '');
+    final initials = (user?.fullName.trim().isNotEmpty == true)
+        ? user!.fullName.trim()[0].toUpperCase()
+        : 'U';
+
+    Widget buildAvatar(double radius) => CircleAvatar(
+          radius: radius,
+          backgroundColor: const Color(0xFFE2E8F0),
+          backgroundImage: avatarImg,
+          child: avatarImg == null
+              ? Text(
+                  initials,
+                  style: TextStyle(
+                    color: const Color(0xFF0F172A),
+                    fontSize: radius * 0.85,
+                    fontWeight: FontWeight.w800,
+                  ),
+                )
+              : null,
+        );
+
+    if (avatarOnly) {
+      return InkWell(
+        onTap: () => _showUserProfileSheet(context, db),
+        borderRadius: BorderRadius.circular(22),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.lock_outline, size: 12, color: NeoGlassTheme.neonEmerald),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  compact ? 'Login' : 'Organizer Login',
-                  style: const TextStyle(
-                    color: NeoGlassTheme.neonEmerald,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.4,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
+              buildAvatar(16),
+              const SizedBox(width: 3),
+              const Icon(Icons.keyboard_arrow_down,
+                  size: 16, color: Color(0xFF475569)),
             ],
           ),
         ),
       );
     }
 
-    final firstName = user?.fullName.split(' ').first ?? 'User';
-
     return InkWell(
       onTap: () => _showUserProfileSheet(context, db),
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
-          color: role.color.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: role.color.withValues(alpha: 0.8), width: 1.2),
-          boxShadow: [
-            NeoGlassTheme.neoDarkShadow,
-            NeoGlassTheme.neoGlowShadow(role.color, opacity: 0.2),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x0D0F172A),
+              blurRadius: 10,
+              offset: Offset(0, 3),
+            ),
           ],
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 7,
-              height: 7,
-              decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF10B981)),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              compact ? '$firstName (${role.shortDisplayName})' : '${user?.fullName} • ${role.shortDisplayName}',
-              style: TextStyle(
-                color: role.color,
-                fontSize: compact ? 10.5 : 12,
-                fontWeight: FontWeight.w900,
+            buildAvatar(16),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                user?.fullName ?? 'Player',
+                style: const TextStyle(
+                  color: Color(0xFF0F172A),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                ),
+                overflow: TextOverflow.ellipsis,
               ),
             ),
             const SizedBox(width: 4),
-            Icon(Icons.keyboard_arrow_down, size: 14, color: role.color),
+            const Icon(Icons.keyboard_arrow_down,
+                size: 17, color: Color(0xFF475569)),
           ],
         ),
       ),
