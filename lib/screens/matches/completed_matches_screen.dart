@@ -33,7 +33,10 @@ class _CompletedMatchesScreenState extends State<CompletedMatchesScreen> {
     final completedTournaments = db.tournaments.where((t) => tournamentIdsWithCompleted.contains(t.id)).toList();
 
     final filtered = completed.where((m) {
-      if (_selectedTournamentId != 'all' && m.tournamentId != _selectedTournamentId) {
+      if (_selectedTournamentId == 'quick') {
+        if (!m.isStandalone) return false;
+      } else if (_selectedTournamentId != 'all' &&
+          m.tournamentId != _selectedTournamentId) {
         return false;
       }
       if (query.isNotEmpty) {
@@ -101,7 +104,7 @@ class _CompletedMatchesScreenState extends State<CompletedMatchesScreen> {
                   controller: _searchController,
                   style: const TextStyle(color: Color(0xFF0F172A), fontSize: 13.5),
                   decoration: InputDecoration(
-                    hintText: 'Search match results by tournament, team, or venue...',
+                    hintText: 'Search results by match name, team, tournament, or ground...',
                     hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
                     prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF009270), size: 20),
                     suffixIcon: (_searchController.text.isNotEmpty || _selectedTournamentId != 'all')
@@ -127,14 +130,14 @@ class _CompletedMatchesScreenState extends State<CompletedMatchesScreen> {
                   ),
                   onChanged: (_) => setState(() {}),
                 ),
-                if (completedTournaments.isNotEmpty) ...[
+                if (completedTournaments.isNotEmpty || completed.any((m) => m.isStandalone)) ...[
                   const SizedBox(height: 10),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
                         _buildTournChip(
-                          label: 'All Tournaments (${completed.length})',
+                          label: 'All Results (${completed.length})',
                           isSelected: _selectedTournamentId == 'all' && query.isEmpty,
                           onTap: () {
                             setState(() {
@@ -143,6 +146,18 @@ class _CompletedMatchesScreenState extends State<CompletedMatchesScreen> {
                             });
                           },
                         ),
+                        if (completed.any((m) => m.isStandalone))
+                          _buildTournChip(
+                            label: 'Quick Matches (${completed.where((m) => m.isStandalone).length})',
+                            isSelected: _selectedTournamentId == 'quick',
+                            onTap: () {
+                              setState(() {
+                                _selectedTournamentId =
+                                    _selectedTournamentId == 'quick' ? 'all' : 'quick';
+                                _searchController.clear();
+                              });
+                            },
+                          ),
                         ...completedTournaments.map((tourn) {
                           final count = completed.where((m) => m.tournamentId == tourn.id).length;
                           final isSelected = _selectedTournamentId == tourn.id;

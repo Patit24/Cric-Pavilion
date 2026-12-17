@@ -625,7 +625,7 @@ class _HomeScreenState extends State<HomeScreen> {
               _buildPillTab('featured', 'Featured'),
               _buildPillTab('live', 'Live ($liveCount)'),
               _buildPillTab('upcoming', 'Upcoming ($upcomingCount)'),
-              _buildPillTab('recent', 'Recent ($recentCount)'),
+              _buildPillTab('recent', 'Results ($recentCount)'),
               _buildPillTab('auctions', 'Auctions (Soon)'),
             ],
           ),
